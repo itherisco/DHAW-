@@ -1,5 +1,6 @@
 package com.dhaw.game;
 
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.webkit.WebSettings;
@@ -19,6 +20,9 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+
+        // Enable WebView debugging for chrome://inspect
+        android.webkit.WebView.setWebContentsDebuggingEnabled(true);
 
         // Keep screen awake
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

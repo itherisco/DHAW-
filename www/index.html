@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Dhaw">
 <meta name="format-detection" content="telephone=no">
-<title>Dhaw</title>
+<title>Dhaw — The Sleeping City</title>
 <style>
   html, body {
     position: fixed;
@@ -32,7 +32,6 @@
     height: 100%;
     touch-action: none;
   }
-  /* Debug error overlay - triple-tap bottom-left to toggle */
   #debugOverlay {
     position: fixed;
     bottom: 0; left: 0; right: 0;
@@ -57,1813 +56,2282 @@
   'use strict';
 
   /* ============================================================
-     CONFIG — every tuning number lives here.
-     Change these first; the rest of the code reads from here.
+     DHAW ENGINE — CONFIG
+     All tuning numbers in one place.
      ============================================================ */
   var CONFIG = {
-    TITLE: "Dhaw",
+    TITLE: "Dhaw — The Sleeping City",
+    VERSION: "0.3.0-stage3",
 
-    // --- Swarm size ---
-    START_PARTICLES: 80,
-    MAX_PARTICLES: 140,
+    ENABLE_ENGINE: true,
+    ENABLE_PARTICLES: true,
+    ENABLE_MOTHS: true,
+    ENABLE_NIGHT_BLOOMS: true,
+    ENABLE_WALL_PLANTS: true,
+    ENABLE_DUST: true,
+    ENABLE_AUDIO: true,
+    ENABLE_DIAGNOSTICS: true,
+    ENABLE_AUTO_QUALITY: true,
 
-    // --- Gathering (hold still) ---
-    GATHER_SPEED: 25,
-    SPEED_REF_WIDTH: 400,
-    GATHER_DELAY: 0.45,
-    GATHER_FILL_TIME: 1.1,
-    MIN_PULSE_ENERGY: 0.35,
-
-    // --- Motion feel ---
-    LEADER_SMOOTHING: 10,
-    SPRING_MIN: 18,
-    SPRING_MAX: 34,
-    DAMP_MIN: 5,
-    DAMP_MAX: 7,
-    BASE_SPREAD: 0.06,
-    GATHER_SPREAD: 0.05,
-    SPEED_STRETCH: 0.9,
-    IDLE_ORBIT_SPEED: 0.35,
-    IDLE_DRIFT: 0.004,
-    BREATHE_SPEED: 1.5,
-    BREATHE_AMOUNT: 0.08,
-
-    // --- Pulse ---
-    PULSE_DURATION: 0.7,
-    PULSE_MIN_RADIUS: 0.35,
-    PULSE_RANGE: 0.55,
-    PULSE_BURST: 1.1,
-    PULSE_MAX: 4,
-
-    // --- Light reveal ---
-    LIGHT_RADIUS: 0.09,
-    LIGHT_RADIUS_GATHER: 0.15,
-    AMBIENT_BRIGHTNESS: 0.12,
-    DARKNESS_HALF_RES: false,
-
-    // --- Sky ---
-    STAR_COUNT: 60,
-
-    // --- Palms ---
-    PALM_COUNT: 4,
-    PALM_SWAY_SPEED: 0.6,
-    PALM_SWAY_AMOUNT: 0.08,
-
-    // --- Dust motes ---
-    DUST_COUNT: 25,
-    DUST_SPEED: 0.02,
-
-    // --- Moths ---
-    MOTH_COUNT: 15,
-    MOTH_SPEED: 0.03,
-    MOTH_WING_SPEED: 12,
-
-    // --- Lamps ---
-    LAMP_POSITIONS: [
-      { x: 0.55, y: 0.62 },
-      { x: 0.20, y: 0.42 },
-      { x: 0.78, y: 0.24 }
-    ],
-    LAMP_HINT_RADIUS: 0.55,
-    LAMP_WAKE_STRENGTH: 0.35,
-    LAMP_LIGHT_RADIUS: 0.12,
-    LAMP_WAKE_DURATION: 0.8,
-    LAMP_PARTICLES_GAIN: 18,
-    LAMP_GLIMMER_TIME: 90,
-
-    // --- Wall Pictures ---
-    PICTURE_DRAW_DURATION: 2.0,
-    PICTURE_SCALE: 0.12,
-    WELL_PICTURE_X: 0.20,
-    PALM_PICTURE_X: 0.50,
-    DOOR_PICTURE_X: 0.80,
-
-    // --- Ending Sequence ---
-    ENDING_CONNECT_DURATION: 2.0,
-    ENDING_DOOR_DURATION: 3.0,
-    ENDING_DAWN_DURATION: 6.0,
-    ENDING_SWARM_RISE_DURATION: 4.0,
-    ENDING_TOTAL_DURATION: 12.0,
-    SONG_MAX_DURATION: 9.0,
-    SONG_MIN_GAP: 1.2,
-    SONG_MAX_PULSES: 6,
-
-    // --- Dawn Pad ---
-    DAWN_DRONE_FREQ: 87.31,
-    DAWN_FADE_IN: 4.0,
-    DAWN_FADE_OUT: 2.0,
-
-    // --- Audio ---
-    MASTER_GAIN: 0.7,
-    DELAY_TIME: 0.28,
-    DELAY_FEEDBACK: 0.3,
-    DELAY_MIX: 0.15,
-    // Note frequencies (Hz) — This note set is a placeholder. It should be reviewed by a Tunisian musician before release; a list of pitches alone is not Tunisian music.
-    SCALE: {
-      LAMP1: 349.23,  // F4
-      LAMP2: 440.00,  // A4
-      LAMP3: 523.25   // C5
-    },
-    LAMP_NOTE_DECAY: 1.2,
-    LAMP_FILTER_START: 3000,
-    LAMP_FILTER_END: 600,
-    PULSE_DRUM_START: 140,
-    PULSE_DRUM_END: 60,
-    HUM_MAX_GAIN: 0.08,
-    HUM_SMOOTH_TIME: 0.5,
-
-    // --- Onboarding ---
-    GHOST_DELAY: 4,
-    HINT_DELAY: 5,
-    HINT_DISTANCE: 0.25,
-    DOUBLE_TAP_RADIUS: 0.12,
-    DOUBLE_TAP_WINDOW: 0.35,
-
-    // --- Recording ---
-    RECORD_INTERVAL: 0.05,
-
-    // --- Rendering ---
-    TRAIL_FADE: 0.08,
-    GLOW_SPRITE_SIZE: 64,
-    PARTICLE_SIZE: 0.05,
     MAX_DT: 1 / 30,
     DPR_CAP: 2,
+    TARGET_FPS: 60,
 
-    // --- Palette ---
-    NIGHT_TOP: "#0b1030",
-    NIGHT_BOTTOM: "#1a2260",
-    OCHRE: "#c98a3c",
-    TERRACOTTA: "#b5532f",
-    TURQUOISE: "#2fb8b0",
-    WARM_WHITE: "#fff3d6",
-    DAWN_PEACH: "#f3b27a"
+    CAMERA_FOV: 60,
+    CAMERA_NEAR: 0.1,
+    CAMERA_FAR: 200,
+    CAMERA_HEIGHT: 2.5,
+    CAMERA_DISTANCE: 8,
+    CAMERA_SMOOTH: 8,
+    CAMERA_LOOK_AHEAD: 3,
+
+    WORLD_SCALE: 1,
+    GROUND_Y: 0,
+    STREET_WIDTH: 6,
+    BUILDING_DEPTH: 12,
+    BUILDING_MIN_HEIGHT: 5,
+    BUILDING_MAX_HEIGHT: 12,
+    COURTYARD_DEPTH: 8,
+    COURTYARD_WIDTH: 20,
+    COURTYARD_Z_START: 25,
+    COURTYARD_Z_END: 50,
+    PASSAGE_WIDTH: 3,
+    PASSAGE_Z_START: 48,
+    PASSAGE_Z_END: 60,
+    HIDDEN_CHAMBER_Z: 55,
+
+    WORM_SEGMENTS: 40,
+    WORM_SEGMENT_LENGTH: 0.25,
+    WORM_HEAD_RADIUS: 0.18,
+    WORM_TAIL_RADIUS: 0.06,
+    WORM_SMOOTH: 12,
+    WORM_GATHER_CONTRACT: 0.6,
+
+    // --- Stage 2 Objects ---
+    CAN_POS: { x: -2.5, z: -10 },
+    CAN_RADIUS: 0.3,
+    CAN_HEIGHT: 0.5,
+    CAN_INTERACTION_RADIUS: 2.0,
+    CAN_PULSE_FORCE: 1.5,
+
+    WINDOW_POS: { x: 3.5, z: -8 },
+    WINDOW_WIDTH: 1.5,
+    WINDOW_HEIGHT: 1.2,
+    WINDOW_BASE_Y: 1.5,
+    WINDOW_INTERACTION_RADIUS: 2.5,
+
+    BELL_POS: { x: -1.5, z: -5 },
+    BELL_RADIUS: 0.4,
+    BELL_HEIGHT: 0.6,
+    BELL_INTERACTION_RADIUS: 2.5,
+
+    SYMBOL_POS: { x: 0, z: 15 },
+    SYMBOL_RADIUS: 0.8,
+    SYMBOL_INTERACTION_RADIUS: 3.0,
+
+    WATER_CHANNEL_Z_START: -25,
+    WATER_CHANNEL_Z_END: 25,
+    WATER_WIDTH: 0.6,
+    WATER_DEPTH: 0.1,
+    WATER_RIPPLE_SPEED: 5,
+    WATER_RIPPLE_MAX_RADIUS: 4,
+
+    // --- Stage 3: Moths ---
+    MOTH_COUNT: 6,
+    MOTH_SPEED: 0.5,
+    MOTH_WANDER_RADIUS: 8,
+    MOTH_LIGHT_ATTRACTION: 2.0,
+    MOTH_FLUTTER_SPEED: 8,
+    MOTH_SIZE: 0.15,
+    MOTH_REACTION_DURATION: 3.0,
+
+    // --- Stage 3: Night Blooms ---
+    BLOOM_COUNT: 8,
+    BLOOM_OPEN_SPEED: 0.5,
+    BLOOM_CLOSE_SPEED: 0.1,
+    BLOOM_LIGHT_THRESHOLD: 0.3,
+    BLOOM_PULSE_BOOST: 0.4,
+    BLOOM_CHAIN_RADIUS: 4,
+    BLOOM_CHAIN_DELAY: 0.5,
+    BLOOM_GOLDEN_ANGLE: 2.39996, // radians (137.5 degrees)
+
+    // --- Stage 3: Wall Plants ---
+    WALL_PLANT_COUNT: 12,
+    WALL_PLANT_GROWTH_SPEED: 0.2,
+    WALL_PLANT_SWAY_SPEED: 1.5,
+    WALL_PLANT_SWAY_AMOUNT: 0.15,
+    WALL_PLANT_LIGHT_RESPONSE: 0.3,
+
+    // --- Stage 3: Environmental Memory ---
+    MEMORY_MAX_ENTRIES: 200,
+    MEMORY_PULSE_FADE: 0.02,
+    MEMORY_DURATION: 120, // seconds
+    MEMORY_VISIBILITY_THRESHOLD: 0.15,
+
+    // --- Stage 3: Hidden Passage ---
+    PASSAGE_LIGHT_RADIUS: 2,
+    CHAMBER_GLYPH_COUNT: 7,
+
+    // Interaction thresholds
+    PROXIMITY_FADE_SPEED: 3,
+    PULSE_RIPPLE_SPEED: 8,
+
+    MAX_DT: 1 / 30,
+    DPR_CAP: 2,
+    TARGET_FPS: 60,
+
+    CAMERA_FOV: 60,
+    CAMERA_NEAR: 0.1,
+    CAMERA_FAR: 200,
+    CAMERA_HEIGHT: 2.5,
+    CAMERA_DISTANCE: 8,
+    CAMERA_SMOOTH: 8,
+    CAMERA_LOOK_AHEAD: 3,
+
+    WORLD_SCALE: 1,
+    GROUND_Y: 0,
+    STREET_WIDTH: 6,
+    BUILDING_DEPTH: 12,
+    BUILDING_MIN_HEIGHT: 5,
+    BUILDING_MAX_HEIGHT: 12,
+    COURTYARD_DEPTH: 8,
+    COURTYARD_WIDTH: 20,
+    COURTYARD_Z_START: 25,
+    COURTYARD_Z_END: 50,
+    PASSAGE_WIDTH: 3,
+    PASSAGE_Z_START: 48,
+    PASSAGE_Z_END: 60,
+    HIDDEN_CHAMBER_Z: 55,
+
+    WORM_SEGMENTS: 40,
+    WORM_SEGMENT_LENGTH: 0.25,
+    WORM_HEAD_RADIUS: 0.18,
+    WORM_TAIL_RADIUS: 0.06,
+    WORM_SMOOTH: 12,
+    WORM_GATHER_CONTRACT: 0.6,
+
+    // --- Stage 2 Objects ---
+    CAN_POS: { x: -2.5, z: -10 },
+    CAN_RADIUS: 0.3,
+    CAN_HEIGHT: 0.5,
+    CAN_INTERACTION_RADIUS: 2.0,
+    CAN_PULSE_FORCE: 1.5,
+
+    WINDOW_POS: { x: 3.5, z: -8 },
+    WINDOW_WIDTH: 1.5,
+    WINDOW_HEIGHT: 1.2,
+    WINDOW_BASE_Y: 1.5,
+    WINDOW_INTERACTION_RADIUS: 2.5,
+
+    BELL_POS: { x: -1.5, z: -5 },
+    BELL_RADIUS: 0.4,
+    BELL_HEIGHT: 0.6,
+    BELL_INTERACTION_RADIUS: 2.5,
+
+    SYMBOL_POS: { x: 0, z: 15 },
+    SYMBOL_RADIUS: 0.8,
+    SYMBOL_INTERACTION_RADIUS: 3.0,
+
+    WATER_CHANNEL_Z_START: -25,
+    WATER_CHANNEL_Z_END: 25,
+    WATER_WIDTH: 0.6,
+    WATER_DEPTH: 0.1,
+    WATER_RIPPLE_SPEED: 5,
+    WATER_RIPPLE_MAX_RADIUS: 4,
+
+    // Interaction thresholds
+    PROXIMITY_FADE_SPEED: 3,
+    PULSE_RIPPLE_SPEED: 8,
+
+    MAX_DT: 1 / 30,
+    DPR_CAP: 2,
+    TARGET_FPS: 60,
+
+    CAMERA_FOV: 60,
+    CAMERA_NEAR: 0.1,
+    CAMERA_FAR: 200,
+    CAMERA_HEIGHT: 2.5,
+    CAMERA_DISTANCE: 8,
+    CAMERA_SMOOTH: 8,
+    CAMERA_LOOK_AHEAD: 3,
+
+    WORLD_SCALE: 1,
+    GROUND_Y: 0,
+    STREET_WIDTH: 6,
+    BUILDING_DEPTH: 12,
+    BUILDING_MIN_HEIGHT: 5,
+    BUILDING_MAX_HEIGHT: 12,
+    COURTYARD_DEPTH: 8,
+    COURTYARD_WIDTH: 20,
+    COURTYARD_Z_START: 25,
+    COURTYARD_Z_END: 50,
+    PASSAGE_WIDTH: 3,
+    PASSAGE_Z_START: 48,
+    PASSAGE_Z_END: 60,
+    HIDDEN_CHAMBER_Z: 55,
+
+    WORM_SEGMENTS: 40,
+    WORM_SEGMENT_LENGTH: 0.25,
+    WORM_HEAD_RADIUS: 0.18,
+    WORM_TAIL_RADIUS: 0.06,
+    WORM_SMOOTH: 12,
+    WORM_GATHER_CONTRACT: 0.6,
+
+    // Resonance
+    MAX_RESONANCE_DEPTH: 4,
+    MAX_SIMULTANEOUS_EVENTS: 8,
+    RESONANCE_COOLDOWN: 0.5,
+
+    // Audio
+    MASTER_GAIN: 0.6,
+    MAX_AUDIO_VOICES: 12,
+
+    // Auto Quality
+    QUALITY_SAMPLE_TIME: 2,
+    QUALITY_THRESHOLD_MS: 24,
+
+    // Palette
+    NIGHT_SKY_TOP: "#060814",
+    NIGHT_SKY_BOTTOM: "#0d1020",
+    DEEP_INDIGO: "#0a0e20",
+    CHARCOAL: "#181c28",
+    MUTED_BLUE: "#2a3550",
+    WARM_AMBER: "#d4a848",
+    PALE_GOLD: "#f0e0a0",
+    TURQUOISE_ACCENT: "#2fb8b0",
+    BRICK_DARK: "#3d2018",
+    BRICK_MID: "#5d3020",
+    BRICK_LIGHT: "#8a4a30",
+    PLASTER_DARK: "#2a2520",
+    PLASTER_LIGHT: "#4a4038",
+    WINDOW_DARK: "#0a0806",
+    WINDOW_LIT: "#ffd880",
+    WATER_DARK: "#0a1520",
+    WATER_REFLECT: "#1a3550",
+    CAN_METAL: "#5a5a6a",
+    CAN_METAL_LIGHT: "#7a7a8a",
+    BELL_BRONZE: "#8a6a3a",
+    BELL_BRONZE_LIGHT: "#aa885a",
+    SYMBOL_GLOW: "#fff3d6",
+    BLOOM_PETAL: "#ffd8a0",
+    BLOOM_CENTER: "#ffd880",
+    MOTH_WING: "#e8e0d0",
+    MOTH_BODY: "#c8c0b0",
+    PLANT_LEAF: "#2d4a2d",
+    PLANT_STEM: "#1a3a1a",
+    PLANT_VINE: "#3a5a3a",
+    MEMORY_TRACE: "#fff3d6",
+    PASSAGE_GLYPH: "#d4a848",
   };
 
   /* ============================================================
-     UTIL — small math helpers + safety guards
+     UTIL — Math helpers, safety, RNG
      ============================================================ */
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function lerp(a, b, t) { return a + (b - a) * t; }
-  function rand(a, b) { return a + Math.random() * (b - a); }
+  function smoothstep(a, b, t) { var x = clamp((t - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
   function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
   function easeOutQuad(t) { return 1 - (1 - t) * (1 - t); }
-  function easeInOutQuad(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
   var TAU = Math.PI * 2;
+  var DEG2RAD = Math.PI / 180;
 
-  // Safety: ensure finite numbers, fallback to default
-  function finite(v, fallback) {
-    return (typeof v === 'number' && isFinite(v)) ? v : fallback;
+  function finite(v, fb) { return (typeof v === 'number' && isFinite(v)) ? v : fb; }
+  function safeDiv(a, b, fb) { return (b !== 0 && isFinite(a) && isFinite(b)) ? a / b : fb; }
+  function safeNorm(dx, dy, dz, fb) {
+    var d = Math.sqrt(dx*dx + dy*dy + dz*dz);
+    return d > 1e-4 ? { x: dx/d, y: dy/d, z: dz/d } : fb || { x: 0, y: 0, z: 0 };
   }
 
-  // Safe division
-  function safeDiv(a, b, fallback) {
-    return (b !== 0 && isFinite(a) && isFinite(b)) ? a / b : fallback;
-  }
-
-  // Safe normalize vector
-  function safeNorm(dx, dy, fallbackX, fallbackY) {
-    var d = Math.sqrt(dx * dx + dy * dy);
-    if (d > 0.0001 && isFinite(d)) {
-      return { x: dx / d, y: dy / d };
-    }
-    return { x: fallbackX || 0, y: fallbackY || 0 };
-  }
-
-  /* ============================================================
-     ERROR HANDLING & DEBUG OVERLAY
-     ============================================================ */
-  var errorLog = [];
-  var errorCounts = {};
-  var lastErrorTime = 0;
-  var softResetPending = false;
-  var debugOverlayVisible = false;
-  var debugTapCount = 0;
-  var debugLastTap = 0;
-
-  function recordError(err, context) {
-    var msg = (err && err.message) ? err.message : String(err);
-    var stack = (err && err.stack) ? err.stack.split('\n').slice(0, 3).join(' | ') : '';
-    var now = performance.now();
-    var entry = { time: now, msg: msg, ctx: context || '', stack: stack };
-    errorLog.push(entry);
-    if (errorLog.length > 20) errorLog.shift();
-
-    // Track repeat errors
-    var key = msg + '|' + (context || '');
-    errorCounts[key] = (errorCounts[key] || 0) + 1;
-    if (now - lastErrorTime < 2000) {
-      if (errorCounts[key] >= 5) {
-        softResetPending = true;
-      }
-    } else {
-      errorCounts = {};
-    }
-    lastErrorTime = now;
-
-    // Console for remote debugging
-    console.error('[Dhaw Error]', context, msg, stack);
-  }
-
-  window.addEventListener('error', function(e) {
-    recordError(e.error || e, 'window.onerror');
-  });
-  window.addEventListener('unhandledrejection', function(e) {
-    recordError(e.reason, 'unhandledrejection');
-  });
-
-  function toggleDebugOverlay() {
-    debugOverlayVisible = !debugOverlayVisible;
-    document.getElementById('debugOverlay').style.display = debugOverlayVisible ? 'block' : 'none';
-    updateDebugOverlay();
-  }
-
-  function updateDebugOverlay() {
-    var el = document.getElementById('debugOverlay');
-    if (!debugOverlayVisible) return;
-    var fps = (1000 / (loopAvgDt || 16.67)).toFixed(1);
-    var lines = ['FPS: ' + fps, 'Errors: ' + errorLog.length, 'Phase: ' + recording.phase, 'Particles: ' + swarm.active, 'AutoTest: ' + (window.__autoTestDebug || 'idle'), '---'];
-    for (var i = errorLog.length - 1; i >= 0; i--) {
-      var e = errorLog[i];
-      var t = ((e.time - performance.now()) / 1000).toFixed(1);
-      lines.push(t + 's ' + e.ctx + ': ' + e.msg);
-    }
-    el.textContent = lines.join('\n');
-  }
-
-  var loopAvgDt = 16.67;
-  var loopDtSamples = [];
-
-  /* ============================================================
-     CANVAS SETUP
-     ============================================================ */
-  var canvas = document.getElementById('game');
-  var ctx = canvas.getContext('2d');
-  var trailCanvas = document.createElement('canvas');
-  var trailCtx = trailCanvas.getContext('2d');
-  var bgCanvas = document.createElement('canvas');
-  var bgCtx = bgCanvas.getContext('2d');
-  var darknessCanvas = document.createElement('canvas');
-  var darknessCtx = darknessCanvas.getContext('2d');
-
-  var W = 0, H = 0, DPR = 1;
-
-  function resize() {
-    var oldW = W, oldH = H;
-    W = window.innerWidth;
-    H = window.innerHeight;
-    DPR = Math.min(window.devicePixelRatio || 1, CONFIG.DPR_CAP);
-
-    canvas.width = Math.round(W * DPR);
-    canvas.height = Math.round(H * DPR);
-    canvas.style.width = W + 'px';
-    canvas.style.height = H + 'px';
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-
-    trailCanvas.width = canvas.width;
-    trailCanvas.height = canvas.height;
-    trailCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
-
-    bgCanvas.width = canvas.width;
-    bgCanvas.height = canvas.height;
-    bgCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
-
-    darknessCanvas.width = canvas.width;
-    darknessCanvas.height = canvas.height;
-    darknessCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
-
-    try { buildBackground(); } catch (e) { recordError(e, 'buildBackground'); }
-    try { buildDarknessSprites(); } catch (e) { recordError(e, 'buildDarknessSprites'); }
-    try { world.onResize(); } catch (e) { recordError(e, 'world.onResize'); }
-    try { lamps.onResize(); } catch (e) { recordError(e, 'lamps.onResize'); }
-    try { wallPictures.onResize(); } catch (e) { recordError(e, 'wallPictures.onResize'); }
-
-    if (swarm.ready && oldW > 0 && oldH > 0) {
-      try { swarm.onResize(W / oldW, H / oldH); } catch (e) { recordError(e, 'swarm.onResize'); }
-    }
+  function createRNG(seed) {
+    var t = seed >>> 0;
+    return function() {
+      t += 0x6D2B79F5;
+      var r = Math.imul(t ^ (t >>> 15), 1 | t);
+      r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+      return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+    };
   }
 
   /* ============================================================
-     BACKGROUND
+     ENGINE CORE — Game loop, timing, error isolation
      ============================================================ */
-  var stars = [];
-  var palms = [];
-  var dawnProgress = 0;
+  var Engine = {
+    running: false, paused: false, lastTime: 0, frameCount: 0,
+    dt: 0, rawDt: 0, time: 0,
+    qualityDone: false, perfTime: 0, perfFrames: 0,
+    dtSamples: [], avgDt: 16.67,
 
-  function buildBackground() {
-    drawSky(bgCtx, 0);
-    stars = [];
-    for (var i = 0; i < CONFIG.STAR_COUNT; i++) {
-      stars.push({
-        x: Math.random() * W,
-        y: Math.random() * H * 0.5,
-        size: rand(0.5, 1.5),
-        phase: Math.random() * TAU,
-        speed: rand(0.5, 2.0),
-        baseAlpha: rand(0.3, 0.8)
-      });
-    }
-    drawStars(bgCtx, 0);
-    drawWall(bgCtx);
-    drawFloor(bgCtx);
-    palms = [];
-    for (var p = 0; p < CONFIG.PALM_COUNT; p++) {
-      var side = p % 2 === 0 ? -1 : 1;
-      var x = side === -1 ? rand(0.05, 0.15) * W : rand(0.85, 0.95) * W;
-      var y = rand(0.45, 0.75) * H;
-      var height = rand(0.25, 0.35) * H;
-      var trunkWidth = rand(0.015, 0.025) * W;
-      var frondCount = Math.floor(rand(6, 9));
-      var baseSway = rand(-0.1, 0.1);
-      palms.push({
-        x: x, y: y, height: height, trunkWidth: trunkWidth,
-        frondCount: frondCount, baseSway: baseSway,
-        swayPhase: rand(0, TAU), swaySpeed: rand(0.8, 1.2) * CONFIG.PALM_SWAY_SPEED,
-        pulseImpulse: 0
-      });
-    }
-    drawPalms(bgCtx, 0);
-    world.dust = [];
-    for (var d = 0; d < CONFIG.DUST_COUNT; d++) {
-      world.dust.push({
-        x: Math.random() * W, y: Math.random() * H,
-        vx: rand(-1, 1) * CONFIG.DUST_SPEED * W,
-        vy: rand(-1, 1) * CONFIG.DUST_SPEED * W,
-        size: rand(0.5, 1.5), alpha: rand(0.1, 0.4)
-      });
-    }
-  }
+    init: function() { this.lastTime = performance.now(); this.running = true; },
 
-  function drawSky(context, time) {
-    var g = context.createLinearGradient(0, 0, 0, H);
-    var t = clamp(dawnProgress, 0, 1);
-    if (t <= 0) {
-      g.addColorStop(0, CONFIG.NIGHT_TOP);
-      g.addColorStop(1, CONFIG.NIGHT_BOTTOM);
-    } else if (t >= 1) {
-      g.addColorStop(0, '#2a3a6a');
-      g.addColorStop(0.5, '#4a5a8a');
-      g.addColorStop(1, CONFIG.DAWN_PEACH);
-    } else {
-      var tt = easeInOutQuad(t);
-      var r1 = parseInt(CONFIG.NIGHT_TOP.slice(1,3), 16);
-      var g1 = parseInt(CONFIG.NIGHT_TOP.slice(3,5), 16);
-      var b1 = parseInt(CONFIG.NIGHT_TOP.slice(5,7), 16);
-      var r2 = parseInt(CONFIG.NIGHT_BOTTOM.slice(1,3), 16);
-      var g2 = parseInt(CONFIG.NIGHT_BOTTOM.slice(3,5), 16);
-      var b2 = parseInt(CONFIG.NIGHT_BOTTOM.slice(5,7), 16);
-      var dr1 = 42, dg1 = 58, db1 = 106;
-      var dr2 = 74, dg2 = 90, db2 = 138;
-      var dr3 = parseInt(CONFIG.DAWN_PEACH.slice(1,3), 16);
-      var dg3 = parseInt(CONFIG.DAWN_PEACH.slice(3,5), 16);
-      var db3 = parseInt(CONFIG.DAWN_PEACH.slice(5,7), 16);
-      if (tt < 0.5) {
-        var u = tt * 2;
-        r1 = lerp(r1, dr1, u); g1 = lerp(g1, dg1, u); b1 = lerp(b1, db1, u);
-        r2 = lerp(r2, dr2, u); g2 = lerp(g2, dg2, u); b2 = lerp(b2, db2, u);
-      } else {
-        var u = (tt - 0.5) * 2;
-        r1 = lerp(dr1, dr3, u); g1 = lerp(dg1, dg3, u); b1 = lerp(db1, db3, u);
-        r2 = lerp(dr2, dr3, u); g2 = lerp(dg2, dg3, u); b2 = lerp(db2, db3, u);
-      }
-      g.addColorStop(0, 'rgb(' + Math.round(r1) + ',' + Math.round(g1) + ',' + Math.round(b1) + ')');
-      g.addColorStop(1, 'rgb(' + Math.round(r2) + ',' + Math.round(g2) + ',' + Math.round(b2) + ')');
-    }
-    context.fillStyle = g;
-    context.fillRect(0, 0, W, H);
-  }
-
-  function drawStars(context, time) {
-    context.fillStyle = CONFIG.WARM_WHITE;
-    for (var i = 0; i < stars.length; i++) {
-      var s = stars[i];
-      var twinkle = 0.5 + 0.5 * Math.sin(finite(time, 0) * s.speed + s.phase);
-      var pulseBoost = 0;
-      for (var r = 0; r < world.pulseReactions.length; r++) {
-        var pr = world.pulseReactions[r];
-        var dx = s.x - pr.x, dy = s.y - pr.y;
-        var dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < W * 0.3) {
-          pulseBoost = Math.max(pulseBoost, (1 - dist / (W * 0.3)) * pr.strength * 0.8);
-        }
-      }
-      var dawnFade = 1 - clamp(dawnProgress, 0, 1);
-      context.globalAlpha = s.baseAlpha * twinkle * (1 + pulseBoost) * Math.max(0, dawnFade);
-      context.beginPath();
-      context.arc(s.x, s.y, s.size, 0, TAU);
-      context.fill();
-    }
-    context.globalAlpha = 1;
-  }
-
-  function drawWall(context) {
-    var wallTop = H * 0.05;
-    var wallBottom = H * 0.30;
-    var wallHeight = wallBottom - wallTop;
-    var dawnT = clamp(dawnProgress, 0, 1);
-    var baseR = parseInt(CONFIG.TERRACOTTA.slice(1,3), 16);
-    var baseG = parseInt(CONFIG.TERRACOTTA.slice(3,5), 16);
-    var baseB = parseInt(CONFIG.TERRACOTTA.slice(5,7), 16);
-    var warmR = parseInt(CONFIG.OCHRE.slice(1,3), 16);
-    var warmG = parseInt(CONFIG.OCHRE.slice(3,5), 16);
-    var warmB = parseInt(CONFIG.OCHRE.slice(5,7), 16);
-    var r = lerp(baseR, warmR, dawnT * 0.5);
-    var g = lerp(baseG, warmG, dawnT * 0.5);
-    var b = lerp(baseB, warmB, dawnT * 0.5);
-    context.fillStyle = 'rgb(' + Math.round(r) + ',' + Math.round(g) + ',' + Math.round(b) + ')';
-    context.fillRect(0, wallTop, W, wallHeight);
-
-    var cellW = W / 12;
-    var cellH = wallHeight / 5;
-    context.strokeStyle = CONFIG.OCHRE;
-    context.lineWidth = Math.max(1, W * 0.002);
-    context.lineCap = 'round';
-
-    for (var row = 0; row < 5; row++) {
-      for (var col = 0; col < 12; col++) {
-        var cx = (col + 0.5) * cellW;
-        var cy = wallTop + (row + 0.5) * cellH;
-        var size = Math.min(cellW, cellH) * 0.35;
-        if ((row + col) % 2 === 0) {
-          context.beginPath();
-          context.moveTo(cx, cy - size);
-          context.lineTo(cx + size, cy);
-          context.lineTo(cx, cy + size);
-          context.lineTo(cx - size, cy);
-          context.closePath();
-          context.stroke();
-        }
-      }
-    }
-
-    context.strokeStyle = CONFIG.OCHRE;
-    context.lineWidth = Math.max(1, W * 0.0015);
-    for (var band = 1; band < 5; band++) {
-      var y = wallTop + band * cellH;
-      context.beginPath();
-      for (var x = 0; x <= W; x += cellW / 2) {
-        var offset = (Math.floor(x / (cellW / 2)) % 2 === 0) ? cellH * 0.1 : -cellH * 0.1;
-        if (x === 0) context.moveTo(x, y + offset);
-        else context.lineTo(x, y + offset);
-      }
-      context.stroke();
-    }
-  }
-
-  function drawFloor(context) {
-    var dawnT = clamp(dawnProgress, 0, 1);
-    var floorR = lerp(42, 80, dawnT * 0.3);
-    var floorG = lerp(21, 50, dawnT * 0.3);
-    var floorB = lerp(16, 30, dawnT * 0.3);
-    context.fillStyle = 'rgb(' + Math.round(floorR) + ',' + Math.round(floorG) + ',' + Math.round(floorB) + ')';
-    context.fillRect(0, H * 0.30, W, H * 0.70);
-    var wallR = lerp(26, 50, dawnT * 0.3);
-    var wallG = lerp(15, 35, dawnT * 0.3);
-    var wallB = lerp(10, 25, dawnT * 0.3);
-    context.fillStyle = 'rgb(' + Math.round(wallR) + ',' + Math.round(wallG) + ',' + Math.round(wallB) + ')';
-    context.fillRect(0, H * 0.92, W, H * 0.08);
-
-    var channelY = H * 0.55;
-    var channelH = Math.max(2, H * 0.008);
-    var grad = context.createLinearGradient(0, channelY, 0, channelY + channelH);
-    var turqR = 47, turqG = 184, turqB = 176;
-    grad.addColorStop(0, 'rgba(' + turqR + ',' + turqG + ',' + turqB + ',0.15)');
-    grad.addColorStop(0.5, 'rgba(' + turqR + ',' + turqG + ',' + turqB + ',0.35)');
-    grad.addColorStop(1, 'rgba(' + turqR + ',' + turqG + ',' + turqB + ',0.15)');
-    context.fillStyle = grad;
-    context.fillRect(W * 0.1, channelY, W * 0.8, channelH);
-    context.strokeStyle = 'rgba(' + turqR + ',' + turqG + ',' + turqB + ',0.08)';
-    context.lineWidth = 1;
-    context.beginPath();
-    context.moveTo(W * 0.1, channelY);
-    context.lineTo(W * 0.9, channelY);
-    context.stroke();
-  }
-
-  function drawPalms(context, time) {
-    var dawnT = clamp(dawnProgress, 0, 1);
-    for (var i = 0; i < palms.length; i++) {
-      var p = palms[i];
-      var pulseSway = (p.pulseImpulse || 0) * Math.sin(finite(time, 0) * 8) * 0.5;
-      var sway = Math.sin(finite(time, 0) * p.swaySpeed + p.swayPhase) * CONFIG.PALM_SWAY_AMOUNT + p.baseSway + pulseSway;
-
-      if (p.pulseImpulse > 0) {
-        p.pulseImpulse *= Math.pow(0.9, 1/60);
-        if (p.pulseImpulse < 0.001) p.pulseImpulse = 0;
-      }
-
-      var trunkR = lerp(26, 60, dawnT * 0.4);
-      var trunkG = lerp(15, 40, dawnT * 0.4);
-      var trunkB = lerp(10, 25, dawnT * 0.4);
-      context.strokeStyle = 'rgb(' + Math.round(trunkR) + ',' + Math.round(trunkG) + ',' + Math.round(trunkB) + ')';
-      context.lineWidth = p.trunkWidth;
-      context.lineCap = 'round';
-      context.beginPath();
-      context.moveTo(p.x, p.y);
-      var trunkEndX = p.x + Math.sin(sway) * p.height * 0.15;
-      var trunkEndY = p.y - p.height * 0.7;
-      context.quadraticCurveTo(
-        p.x + Math.sin(sway) * p.height * 0.2,
-        p.y - p.height * 0.35,
-        trunkEndX, trunkEndY
-      );
-      context.stroke();
-
-      var frondR = lerp(26, 55, dawnT * 0.4);
-      var frondG = lerp(15, 38, dawnT * 0.4);
-      var frondB = lerp(10, 22, dawnT * 0.4);
-      context.fillStyle = 'rgb(' + Math.round(frondR) + ',' + Math.round(frondG) + ',' + Math.round(frondB) + ')';
-      for (var f = 0; f < p.frondCount; f++) {
-        var frondAngle = (f / p.frondCount) * TAU * 0.5 - TAU * 0.25 + sway * 0.5;
-        var frondLen = p.height * rand(0.3, 0.5);
-        var frondWidth = p.trunkWidth * rand(3, 5);
-        context.save();
-        context.translate(trunkEndX, trunkEndY);
-        context.rotate(frondAngle);
-        context.beginPath();
-        context.moveTo(0, 0);
-        context.quadraticCurveTo(frondLen * 0.5, -frondWidth * 0.5, frondLen, 0);
-        context.quadraticCurveTo(frondLen * 0.5, frondWidth * 0.5, 0, 0);
-        context.fill();
-        context.restore();
-      }
-    }
-  }
-
-  /* ============================================================
-     DARKNESS LAYER & LIGHT SPRITES
-     ============================================================ */
-  var lightSprite = null;
-  var lightSpriteGather = null;
-
-  function buildDarknessSprites() {
-    var size = Math.ceil(CONFIG.LIGHT_RADIUS * W * 2 * DPR);
-    lightSprite = document.createElement('canvas');
-    lightSprite.width = lightSprite.height = size;
-    var lctx = lightSprite.getContext('2d');
-    var grad = lctx.createRadialGradient(size/2, size/2, 0, size/2, size/2, size/2);
-    grad.addColorStop(0, 'rgba(0,0,0,1)');
-    grad.addColorStop(0.4, 'rgba(0,0,0,0.3)');
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    lctx.fillStyle = grad;
-    lctx.fillRect(0, 0, size, size);
-
-    var sizeG = Math.ceil(CONFIG.LIGHT_RADIUS_GATHER * W * 2 * DPR);
-    lightSpriteGather = document.createElement('canvas');
-    lightSpriteGather.width = lightSpriteGather.height = sizeG;
-    var lctx2 = lightSpriteGather.getContext('2d');
-    var grad2 = lctx2.createRadialGradient(sizeG/2, sizeG/2, 0, sizeG/2, sizeG/2, sizeG/2);
-    grad2.addColorStop(0, 'rgba(0,0,0,1)');
-    grad2.addColorStop(0.4, 'rgba(0,0,0,0.2)');
-    grad2.addColorStop(1, 'rgba(0,0,0,0)');
-    lctx2.fillStyle = grad2;
-    lctx2.fillRect(0, 0, sizeG, sizeG);
-  }
-
-  function updateDarknessLayer(dt) {
-    try {
-      darknessCtx.globalCompositeOperation = 'source-over';
-      darknessCtx.fillStyle = 'rgba(0,0,0,' + (1 - CONFIG.AMBIENT_BRIGHTNESS) + ')';
-      darknessCtx.fillRect(0, 0, W, H);
-
-      darknessCtx.globalCompositeOperation = 'destination-out';
-      var baseSize = CONFIG.PARTICLE_SIZE * W;
-      var lightRad = (swarm.state === GATHER) ? CONFIG.LIGHT_RADIUS_GATHER * W : CONFIG.LIGHT_RADIUS * W;
-      var sprite = (swarm.state === GATHER) ? lightSpriteGather : lightSprite;
-      var spriteSize = (swarm.state === GATHER) ? CONFIG.LIGHT_RADIUS_GATHER * W * 2 : CONFIG.LIGHT_RADIUS * W * 2;
-
-      for (var i = 0; i < swarm.active; i++) {
-        var x = swarm.px[i];
-        var y = swarm.py[i];
-        var s = baseSize * swarm.size[i];
-        var scale = safeDiv(s, CONFIG.PARTICLE_SIZE * W, 1) * 1.5;
-        var drawSize = spriteSize * scale;
-        darknessCtx.drawImage(sprite, x - drawSize/2, y - drawSize/2, drawSize, drawSize);
-      }
-      world.punchLampLights(darknessCtx);
-    } catch (e) { recordError(e, 'updateDarknessLayer'); }
-  }
-
-  /* ============================================================
-     GLOW SPRITES
-     ============================================================ */
-  function makeGlowSprite(r, g, b) {
-    var s = CONFIG.GLOW_SPRITE_SIZE;
-    var c = document.createElement('canvas');
-    c.width = c.height = s;
-    var g2 = c.getContext('2d');
-    var grad = g2.createRadialGradient(s/2, s/2, 0, s/2, s/2, s/2);
-    grad.addColorStop(0.0, 'rgba(' + r + ',' + g + ',' + b + ',1)');
-    grad.addColorStop(0.2, 'rgba(' + r + ',' + g + ',' + b + ',0.6)');
-    grad.addColorStop(0.5, 'rgba(' + r + ',' + g + ',' + b + ',0.18)');
-    grad.addColorStop(1.0, 'rgba(' + r + ',' + g + ',' + b + ',0)');
-    g2.fillStyle = grad;
-    g2.fillRect(0, 0, s, s);
-    return c;
-  }
-
-  var glowTurquoise = makeGlowSprite(47, 184, 176);
-  var glowWarm = makeGlowSprite(255, 243, 214);
-
-  /* ============================================================
-     AUDIO ENGINE — with voice limiting & cleanup
-     ============================================================ */
-  var audio = {
-    ctx: null, masterGain: null, delay: null, delayGain: null,
-    humOsc: null, humGain: null, humTargetLamp: -1, initialized: false,
-    dawnOsc: null, dawnGain: null, dawnNoise: null, dawnNoiseGain: null,
-    activeVoices: 0, maxVoices: 8, lastPulseSound: 0,
-
-    init: function() {
-      if (this.initialized) return;
-      try {
-        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-        this.masterGain = this.ctx.createGain();
-        this.masterGain.gain.value = CONFIG.MASTER_GAIN;
-        this.masterGain.connect(this.ctx.destination);
-
-        this.delay = this.ctx.createDelay();
-        this.delay.delayTime.value = CONFIG.DELAY_TIME;
-        this.delayGain = this.ctx.createGain();
-        this.delayGain.gain.value = CONFIG.DELAY_FEEDBACK;
-        this.delay.connect(this.delayGain);
-        this.delayGain.connect(this.delay);
-        this.delayGain.connect(this.masterGain);
-
-        this.humOsc = this.ctx.createOscillator();
-        this.humOsc.type = 'sine';
-        this.humGain = this.ctx.createGain();
-        this.humGain.gain.value = 0;
-        this.humOsc.connect(this.humGain);
-        this.humGain.connect(this.masterGain);
-        this.humOsc.start();
-
-        this.dawnOsc = this.ctx.createOscillator();
-        this.dawnOsc.type = 'sine';
-        this.dawnOsc.frequency.value = CONFIG.DAWN_DRONE_FREQ;
-        this.dawnGain = this.ctx.createGain();
-        this.dawnGain.gain.value = 0;
-        this.dawnOsc.connect(this.dawnGain);
-        this.dawnGain.connect(this.masterGain);
-        this.dawnOsc.start();
-
-        var noiseBuffer = this.ctx.createBuffer(1, this.ctx.sampleRate * 2, this.ctx.sampleRate);
-        var noiseData = noiseBuffer.getChannelData(0);
-        for (var n = 0; n < noiseData.length; n++) noiseData[n] = (Math.random() * 2 - 1) * 0.1;
-        this.dawnNoise = this.ctx.createBufferSource();
-        this.dawnNoise.buffer = noiseBuffer;
-        this.dawnNoise.loop = true;
-        var dawnNoiseFilter = this.ctx.createBiquadFilter();
-        dawnNoiseFilter.type = 'bandpass'; dawnNoiseFilter.frequency.value = 120; dawnNoiseFilter.Q.value = 0.5;
-        this.dawnNoiseGain = this.ctx.createGain();
-        this.dawnNoiseGain.gain.value = 0;
-        this.dawnNoise.connect(dawnNoiseFilter);
-        dawnNoiseFilter.connect(this.dawnNoiseGain);
-        this.dawnNoiseGain.connect(this.masterGain);
-        this.dawnNoise.start();
-
-        this.initialized = true;
-      } catch (e) { recordError(e, 'audio.init'); this.initialized = false; }
-    },
-
-    resume: function() {
-      if (this.ctx && this.ctx.state === 'suspended') {
-        try { this.ctx.resume(); } catch (e) {}
-      }
-    },
-
-    // Voice management
-    canPlayVoice: function() {
+    step: function(callback) {
+      if (!this.running) return;
       var now = performance.now();
-      if (this.activeVoices >= this.maxVoices) return false;
-      if (now - this.lastPulseSound < 80) return false; // rate limit pulse sounds
+      this.rawDt = (now - this.lastTime) / 1000;
+      this.lastTime = now;
+      if (this.rawDt < 0) this.rawDt = 0;
+
+      if (CONFIG.ENABLE_AUTO_QUALITY && !this.qualityDone) {
+        this.perfTime += Math.min(this.rawDt, 0.1);
+        this.perfFrames++;
+        if (this.perfTime >= CONFIG.QUALITY_SAMPLE_TIME) {
+          var avg = this.perfTime / this.perfFrames;
+          if (avg * 1000 > CONFIG.QUALITY_THRESHOLD_MS) { this.reduceQuality(); }
+          this.qualityDone = true;
+        }
+      }
+
+      this.dt = Math.min(this.rawDt, CONFIG.MAX_DT);
+      if (this.dt <= 0) this.dt = 0.001;
+      this.time += this.dt;
+      this.frameCount++;
+
+      this.dtSamples.push(this.dt * 1000);
+      if (this.dtSamples.length > 60) this.dtSamples.shift();
+      var sum = 0; for (var i = 0; i < this.dtSamples.length; i++) sum += this.dtSamples[i];
+      this.avgDt = sum / this.dtSamples.length;
+
+      try { callback(this.dt, this.time); } catch (e) { recordError(e, 'Engine.frame'); }
+    },
+
+    reduceQuality: function() { console.log('[Engine] Quality reduced'); },
+    pause: function() { this.paused = true; },
+    resume: function() { this.paused = false; this.lastTime = performance.now(); },
+  };
+
+  /* ============================================================
+     MATH / VECTOR / MATRIX
+     ============================================================ */
+  var Vec3 = {
+    create: function(x, y, z) { return { x: x||0, y: y||0, z: z||0 }; },
+    copy: function(out, a) { out.x = a.x; out.y = a.y; out.z = a.z; return out; },
+    set: function(out, x, y, z) { out.x = x; out.y = y; out.z = z; return out; },
+    add: function(out, a, b) { out.x = a.x + b.x; out.y = a.y + b.y; out.z = a.z + b.z; return out; },
+    sub: function(out, a, b) { out.x = a.x - b.x; out.y = a.y - b.y; out.z = a.z - b.z; return out; },
+    scale: function(out, a, s) { out.x = a.x * s; out.y = a.y * s; out.z = a.z * s; return out; },
+    lerp: function(out, a, b, t) { out.x = a.x + (b.x - a.x) * t; out.y = a.y + (b.y - a.y) * t; out.z = a.z + (b.z - a.z) * t; return out; },
+    length: function(a) { return Math.sqrt(a.x*a.x + a.y*a.y + a.z*a.z); },
+    normalize: function(out, a) { var l = Vec3.length(a); if (l > 1e-6) { out.x = a.x/l; out.y = a.y/l; out.z = a.z/l; } else { out.x=out.y=out.z=0; } return out; },
+    dot: function(a, b) { return a.x*b.x + a.y*b.y + a.z*b.z; },
+    cross: function(out, a, b) { var x = a.y*b.z - a.z*b.y, y = a.z*b.x - a.x*b.z, z = a.x*b.y - a.y*b.x; out.x=x; out.y=y; out.z=z; return out; },
+    transformMat4: function(out, a, m) {
+      var x = a.x, y = a.y, z = a.z;
+      var w = m[3]*x + m[7]*y + m[11]*z + m[15];
+      w = w || 1;
+      out.x = (m[0]*x + m[4]*y + m[8]*z + m[12]) / w;
+      out.y = (m[1]*x + m[5]*y + m[9]*z + m[13]) / w;
+      out.z = (m[2]*x + m[6]*y + m[10]*z + m[14]) / w;
+      return out;
+    },
+  };
+
+  var Mat4 = {
+    create: function() { return new Float32Array(16); },
+    identity: function(m) { m[0]=1;m[1]=0;m[2]=0;m[3]=0; m[4]=0;m[5]=1;m[6]=0;m[7]=0; m[8]=0;m[9]=0;m[10]=1;m[11]=0; m[12]=0;m[13]=0;m[14]=0;m[15]=1; return m; },
+    perspective: function(m, fov, aspect, near, far) {
+      var f = 1 / Math.tan(fov * DEG2RAD / 2);
+      m[0] = f / aspect; m[1] = 0; m[2] = 0; m[3] = 0;
+      m[4] = 0; m[5] = f; m[6] = 0; m[7] = 0;
+      m[8] = 0; m[9] = 0; m[11] = -1;
+      m[10] = (far + near) / (near - far);
+      m[12] = 0; m[13] = 0; m[14] = 2 * far * near / (near - far); m[15] = 0;
+      return m;
+    },
+    lookAt: function(m, eye, center, up) {
+      var f = Vec3.create(), s = Vec3.create(), u = Vec3.create();
+      Vec3.sub(f, center, eye); Vec3.normalize(f, f);
+      Vec3.cross(s, f, up); Vec3.normalize(s, s);
+      Vec3.cross(u, s, f);
+      m[0] = s.x; m[1] = u.x; m[2] = -f.x; m[3] = 0;
+      m[4] = s.y; m[5] = u.y; m[6] = -f.y; m[7] = 0;
+      m[8] = s.z; m[9] = u.z; m[10] = -f.z; m[11] = 0;
+      m[12] = -Vec3.dot(s, eye); m[13] = -Vec3.dot(u, eye); m[14] = Vec3.dot(f, eye); m[15] = 1;
+      return m;
+    },
+    translate: function(m, v) {
+      m[12] += m[0]*v.x + m[4]*v.y + m[8]*v.z;
+      m[13] += m[1]*v.x + m[5]*v.y + m[9]*v.z;
+      m[14] += m[2]*v.x + m[6]*v.y + m[10]*v.z;
+      m[15] += m[3]*v.x + m[7]*v.y + m[11]*v.z;
+      return m;
+    },
+    multiply: function(out, a, b) {
+      var a00=a[0],a01=a[1],a02=a[2],a03=a[3], a10=a[4],a11=a[5],a12=a[6],a13=a[7], a20=a[8],a21=a[9],a22=a[10],a23=a[11], a30=a[12],a31=a[13],a32=a[14],a33=a[15];
+      var b0=b[0],b1=b[1],b2=b[2],b3=b[3], b4=b[4],b5=b[5],b6=b[6],b7=b[7], b8=b[8],b9=b[9],b10=b[10],b11=b[11], b12=b[12],b13=b[13],b14=b[14],b15=b[15];
+      out[0]=a00*b0+a01*b4+a02*b8+a03*b12; out[1]=a00*b1+a01*b5+a02*b9+a03*b13; out[2]=a00*b2+a01*b6+a02*b10+a03*b14; out[3]=a00*b3+a01*b7+a02*b11+a03*b15;
+      out[4]=a10*b0+a11*b4+a12*b8+a13*b12; out[5]=a10*b1+a11*b5+a12*b9+a13*b13; out[6]=a10*b2+a11*b6+a12*b10+a13*b14; out[7]=a10*b3+a11*b7+a12*b11+a13*b15;
+      out[8]=a20*b0+a21*b4+a22*b8+a23*b12; out[9]=a20*b1+a21*b5+a22*b9+a23*b13; out[10]=a20*b2+a21*b6+a22*b10+a23*b14; out[11]=a20*b3+a21*b7+a22*b11+a23*b15;
+      out[12]=a30*b0+a31*b4+a32*b8+a33*b12; out[13]=a30*b1+a31*b5+a32*b9+a33*b13; out[14]=a30*b2+a31*b6+a32*b10+a33*b14; out[15]=a30*b3+a31*b7+a32*b11+a33*b15;
+      return out;
+    },
+    invert: function(out, m) {
+      var a00=m[0],a01=m[1],a02=m[2], a10=m[4],a11=m[5],a12=m[6], a20=m[8],a21=m[9],a22=m[10], a30=m[12],a31=m[13],a32=m[14];
+      var det = a00*(a11*a22-a12*a21) - a01*(a10*a22-a12*a20) + a02*(a10*a21-a11*a20);
+      if (Math.abs(det) < 1e-6) return Mat4.identity(out);
+      var invDet = 1/det;
+      out[0] = (a11*a22 - a12*a21) * invDet;
+      out[1] = (a02*a21 - a01*a22) * invDet;
+      out[2] = (a01*a12 - a02*a11) * invDet;
+      out[4] = (a12*a20 - a10*a22) * invDet;
+      out[5] = (a00*a22 - a02*a20) * invDet;
+      out[6] = (a02*a10 - a00*a12) * invDet;
+      out[8] = (a10*a21 - a11*a20) * invDet;
+      out[9] = (a01*a20 - a00*a21) * invDet;
+      out[10] = (a00*a11 - a01*a10) * invDet;
+      out[12] = -(a30*out[0] + a31*out[4] + a32*out[8]);
+      out[13] = -(a30*out[1] + a31*out[5] + a32*out[9]);
+      out[14] = -(a30*out[2] + a31*out[6] + a32*out[10]);
+      out[3]=out[7]=out[11]=0; out[15]=1;
+      return out;
+    },
+  };
+
+  /* ============================================================
+     CAMERA SYSTEM
+     ============================================================ */
+  var Camera = {
+    eye: Vec3.create(0, 2.5, 8),
+    target: Vec3.create(0, 0.5, 0),
+    up: Vec3.create(0, 1, 0),
+    view: Mat4.create(),
+    proj: Mat4.create(),
+    viewProj: Mat4.create(),
+    invViewProj: Mat4.create(),
+    fov: CONFIG.CAMERA_FOV,
+    near: CONFIG.CAMERA_NEAR,
+    far: CONFIG.CAMERA_FAR,
+    smooth: CONFIG.CAMERA_SMOOTH,
+    height: CONFIG.CAMERA_HEIGHT,
+    distance: CONFIG.CAMERA_DISTANCE,
+    lookAhead: CONFIG.CAMERA_LOOK_AHEAD,
+    width: 0, height: 0, aspect: 1,
+
+    init: function(w, h) { this.resize(w, h); this.updateMatrices(); },
+    resize: function(w, h) {
+      this.width = w; this.height = h; this.aspect = w / h;
+      Mat4.perspective(this.proj, this.fov, this.aspect, this.near, this.far);
+    },
+    updateMatrices: function() {
+      Mat4.lookAt(this.view, this.eye, this.target, this.up);
+      Mat4.multiply(this.viewProj, this.proj, this.view);
+      Mat4.invert(this.invViewProj, this.viewProj);
+    },
+    follow: function(playerPos, playerVel, dt) {
+      var desiredEye = Vec3.create();
+      Vec3.copy(desiredEye, playerPos);
+      desiredEye.y += this.height;
+      desiredEye.z += this.distance;
+      var desiredTarget = Vec3.create();
+      Vec3.copy(desiredTarget, playerPos);
+      desiredTarget.y += 0.5;
+      desiredTarget.z -= this.lookAhead;
+      var k = 1 - Math.exp(-dt * this.smooth);
+      this.eye.x += (desiredEye.x - this.eye.x) * k;
+      this.eye.y += (desiredEye.y - this.eye.y) * k;
+      this.eye.z += (desiredEye.z - this.eye.z) * k;
+      this.target.x += (desiredTarget.x - this.target.x) * k;
+      this.target.y += (desiredTarget.y - this.target.y) * k;
+      this.target.z += (desiredTarget.z - this.target.z) * k;
+      this.updateMatrices();
+    },
+    worldToScreen: function(worldPos, out) {
+      var clip = Vec3.create();
+      Vec3.transformMat4(clip, worldPos, this.viewProj);
+      if (clip.z < -1 || clip.z > 1) return false;
+      out.x = (clip.x * 0.5 + 0.5) * this.width;
+      out.y = (-clip.y * 0.5 + 0.5) * this.height;
+      out.z = clip.z;
       return true;
     },
-
-    voiceStart: function() { this.activeVoices++; },
-    voiceEnd: function() { this.activeVoices = Math.max(0, this.activeVoices - 1); },
-
-    playLampNote: function(lampIndex) {
-      if (!this.initialized || !this.canPlayVoice()) return;
-      this.voiceStart();
-      try {
-        var freq = [CONFIG.SCALE.LAMP1, CONFIG.SCALE.LAMP2, CONFIG.SCALE.LAMP3][lampIndex];
-        var now = this.ctx.currentTime;
-
-        var osc1 = this.ctx.createOscillator(); osc1.type = 'triangle'; osc1.frequency.value = freq;
-        var osc2 = this.ctx.createOscillator(); osc2.type = 'sawtooth'; osc2.frequency.value = freq * 1.003;
-
-        var filter = this.ctx.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(CONFIG.LAMP_FILTER_START, now);
-        filter.frequency.exponentialRampToValueAtTime(CONFIG.LAMP_FILTER_END, now + CONFIG.LAMP_NOTE_DECAY);
-        filter.Q.value = 2;
-
-        var gain = this.ctx.createGain();
-        gain.gain.setValueAtTime(0, now);
-        gain.gain.linearRampToValueAtTime(0.4, now + 0.005);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + CONFIG.LAMP_NOTE_DECAY);
-
-        var noiseBuffer = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.02, this.ctx.sampleRate);
-        var noiseData = noiseBuffer.getChannelData(0);
-        for (var n = 0; n < noiseData.length; n++) noiseData[n] = Math.random() * 2 - 1;
-        var noise = this.ctx.createBufferSource(); noise.buffer = noiseBuffer;
-        var noiseFilter = this.ctx.createBiquadFilter(); noiseFilter.type = 'highpass'; noiseFilter.frequency.value = 2000;
-        var noiseGain = this.ctx.createGain();
-        noiseGain.gain.setValueAtTime(0.05, now);
-        noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-        noise.connect(noiseFilter); noiseFilter.connect(noiseGain); noiseGain.connect(this.masterGain);
-        noise.start(now);
-
-        osc1.connect(filter); osc2.connect(filter); filter.connect(gain); gain.connect(this.masterGain); gain.connect(this.delay);
-        osc1.start(now); osc2.start(now);
-        var stopTime = now + CONFIG.LAMP_NOTE_DECAY + 0.1;
-        osc1.stop(stopTime); osc2.stop(stopTime);
-        noise.stop(stopTime);
-
-        // Cleanup
-        setTimeout(this.voiceEnd.bind(this), (CONFIG.LAMP_NOTE_DECAY + 0.2) * 1000);
-      } catch (e) { recordError(e, 'playLampNote'); this.voiceEnd(); }
+    screenToRay: function(screenX, screenY, outOrigin, outDir) {
+      var ndcX = (screenX / this.width) * 2 - 1;
+      var ndcY = -(screenY / this.height) * 2 + 1;
+      var near = Vec3.create(ndcX, ndcY, -1);
+      var far = Vec3.create(ndcX, ndcY, 1);
+      Vec3.transformMat4(outOrigin, near, this.invViewProj);
+      Vec3.transformMat4(far, far, this.invViewProj);
+      Vec3.sub(outDir, far, outOrigin);
+      Vec3.normalize(outDir, outDir);
+      return true;
     },
-
-    playPulseSound: function(strength) {
-      if (!this.initialized || !this.canPlayVoice()) return;
-      this.voiceStart(); this.lastPulseSound = performance.now();
-      try {
-        var now = this.ctx.currentTime;
-        var osc = this.ctx.createOscillator(); osc.type = 'sine';
-        osc.frequency.setValueAtTime(CONFIG.PULSE_DRUM_START, now);
-        osc.frequency.exponentialRampToValueAtTime(CONFIG.PULSE_DRUM_END, now + 0.15);
-
-        var gain = this.ctx.createGain();
-        gain.gain.setValueAtTime(0.3 * strength, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-
-        var noiseBuffer = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.05, this.ctx.sampleRate);
-        var noiseData = noiseBuffer.getChannelData(0);
-        for (var n = 0; n < noiseData.length; n++) noiseData[n] = (Math.random() * 2 - 1) * Math.exp(-n / (noiseData.length * 0.3));
-        var noise = this.ctx.createBufferSource(); noise.buffer = noiseBuffer;
-        var noiseFilter = this.ctx.createBiquadFilter(); noiseFilter.type = 'bandpass'; noiseFilter.frequency.value = 200; noiseFilter.Q.value = 1;
-        var noiseGain = this.ctx.createGain();
-        noiseGain.gain.setValueAtTime(0.1 * strength, now);
-        noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-        noise.connect(noiseFilter); noiseFilter.connect(noiseGain); noiseGain.connect(this.masterGain);
-        noise.start(now);
-
-        osc.connect(gain); gain.connect(this.masterGain); gain.connect(this.delay);
-        osc.start(now); osc.stop(now + 0.3); noise.stop(now + 0.3);
-        setTimeout(this.voiceEnd.bind(this), 400);
-      } catch (e) { recordError(e, 'playPulseSound'); this.voiceEnd(); }
+    screenToGround: function(screenX, screenY, out) {
+      var origin = Vec3.create(), dir = Vec3.create();
+      this.screenToRay(screenX, screenY, origin, dir);
+      if (Math.abs(dir.y) < 1e-6) return false;
+      var t = -origin.y / dir.y;
+      if (t < 0) return false;
+      out.x = origin.x + dir.x * t; out.y = 0; out.z = origin.z + dir.z * t;
+      return true;
     },
-
-    updateHum: function(nearestLampIndex, distance, maxDist) {
-      if (!this.initialized) return;
-      try {
-        var now = this.ctx.currentTime;
-        var targetFreq = [CONFIG.SCALE.LAMP1, CONFIG.SCALE.LAMP2, CONFIG.SCALE.LAMP3][nearestLampIndex] * 0.5;
-        this.humOsc.frequency.setTargetAtTime(finite(targetFreq, 200), now, CONFIG.HUM_SMOOTH_TIME);
-        var gain = 0;
-        if (distance < maxDist) gain = CONFIG.HUM_MAX_GAIN * (1 - distance / maxDist);
-        this.humGain.gain.setTargetAtTime(finite(gain, 0), now, CONFIG.HUM_SMOOTH_TIME);
-        this.humTargetLamp = nearestLampIndex;
-      } catch (e) {}
-    },
-
-    stopHum: function() {
-      if (!this.initialized) return;
-      try { this.humGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.5); } catch (e) {}
-    },
-
-    startDawnPad: function() {
-      if (!this.initialized) return;
-      try {
-        var now = this.ctx.currentTime;
-        this.dawnGain.gain.setTargetAtTime(0.15, now, CONFIG.DAWN_FADE_IN);
-        this.dawnNoiseGain.gain.setTargetAtTime(0.02, now, CONFIG.DAWN_FADE_IN);
-      } catch (e) {}
-    },
-
-    stopDawnPad: function() {
-      if (!this.initialized) return;
-      try {
-        var now = this.ctx.currentTime;
-        this.dawnGain.gain.setTargetAtTime(0, now, CONFIG.DAWN_FADE_OUT);
-        this.dawnNoiseGain.gain.setTargetAtTime(0, now, CONFIG.DAWN_FADE_OUT);
-      } catch (e) {}
-    },
-
-    playSongNote: function(freq, delay, lampIndex) {
-      if (!this.initialized || !this.canPlayVoice()) return;
-      this.voiceStart();
-      try {
-        var now = this.ctx.currentTime + delay;
-        var osc1 = this.ctx.createOscillator(); osc1.type = 'triangle'; osc1.frequency.value = finite(freq, 349);
-        var osc2 = this.ctx.createOscillator(); osc2.type = 'sawtooth'; osc2.frequency.value = finite(freq * 1.003, 350);
-
-        var filter = this.ctx.createBiquadFilter(); filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(CONFIG.LAMP_FILTER_START, now);
-        filter.frequency.exponentialRampToValueAtTime(CONFIG.LAMP_FILTER_END, now + CONFIG.LAMP_NOTE_DECAY);
-        filter.Q.value = 2;
-
-        var gain = this.ctx.createGain();
-        gain.gain.setValueAtTime(0, now);
-        gain.gain.linearRampToValueAtTime(0.3, now + 0.005);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + CONFIG.LAMP_NOTE_DECAY);
-
-        var noiseBuffer = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.02, this.ctx.sampleRate);
-        var noiseData = noiseBuffer.getChannelData(0);
-        for (var n = 0; n < noiseData.length; n++) noiseData[n] = Math.random() * 2 - 1;
-        var noise = this.ctx.createBufferSource(); noise.buffer = noiseBuffer;
-        var noiseFilter = this.ctx.createBiquadFilter(); noiseFilter.type = 'highpass'; noiseFilter.frequency.value = 2000;
-        var noiseGain = this.ctx.createGain(); noiseGain.gain.setValueAtTime(0.03, now); noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-        noise.connect(noiseFilter); noiseFilter.connect(noiseGain); noiseGain.connect(this.masterGain); noise.start(now);
-
-        osc1.connect(filter); osc2.connect(filter); filter.connect(gain); gain.connect(this.masterGain); gain.connect(this.delay);
-        osc1.start(now); osc2.start(now);
-        var stopTime = now + CONFIG.LAMP_NOTE_DECAY + 0.1;
-        osc1.stop(stopTime); osc2.stop(stopTime); noise.stop(stopTime);
-        setTimeout(this.voiceEnd.bind(this), (CONFIG.LAMP_NOTE_DECAY + 0.2) * 1000);
-
-        if (lampIndex >= 0 && lampIndex < 3) {
-          lamps.list[lampIndex].songGlow = 1;
-          wallPictures.pictures[lampIndex].songGlow = 1;
-        }
-      } catch (e) { recordError(e, 'playSongNote'); this.voiceEnd(); }
-    },
-
-    playSongPulse: function(strength, delay) {
-      if (!this.initialized || !this.canPlayVoice()) return;
-      this.voiceStart();
-      try {
-        var now = this.ctx.currentTime + delay;
-        var osc = this.ctx.createOscillator(); osc.type = 'sine';
-        osc.frequency.setValueAtTime(CONFIG.PULSE_DRUM_START, now);
-        osc.frequency.exponentialRampToValueAtTime(CONFIG.PULSE_DRUM_END, now + 0.15);
-        var gain = this.ctx.createGain();
-        gain.gain.setValueAtTime(0.08 * strength, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-
-        var noiseBuffer = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.05, this.ctx.sampleRate);
-        var noiseData = noiseBuffer.getChannelData(0);
-        for (var n = 0; n < noiseData.length; n++) noiseData[n] = (Math.random() * 2 - 1) * Math.exp(-n / (noiseData.length * 0.3));
-        var noise = this.ctx.createBufferSource(); noise.buffer = noiseBuffer;
-        var noiseFilter = this.ctx.createBiquadFilter(); noiseFilter.type = 'bandpass'; noiseFilter.frequency.value = 200; noiseFilter.Q.value = 1;
-        var noiseGain = this.ctx.createGain(); noiseGain.gain.setValueAtTime(0.03 * strength, now); noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-        noise.connect(noiseFilter); noiseFilter.connect(noiseGain); noiseGain.connect(this.masterGain); noise.start(now);
-
-        osc.connect(gain); gain.connect(this.masterGain); gain.connect(this.delay);
-        osc.start(now); osc.stop(now + 0.3); noise.stop(now + 0.3);
-        setTimeout(this.voiceEnd.bind(this), 400);
-      } catch (e) { recordError(e, 'playSongPulse'); this.voiceEnd(); }
-    }
   };
 
   /* ============================================================
-     WORLD
+     WORLD / GEOMETRY SYSTEM
      ============================================================ */
-  var world = {
-    time: 0, dust: [], pulseReactions: [], lampLights: [],
-
-    onResize: function() {
-      try { buildBackground(); } catch (e) { recordError(e, 'world.onResize.buildBackground'); }
-      try { buildDarknessSprites(); } catch (e) { recordError(e, 'world.onResize.buildDarknessSprites'); }
-    },
-
-    punchLampLights: function(dctx) {
-      for (var i = 0; i < this.lampLights.length; i++) {
-        var l = this.lampLights[i];
-        var size = l.radius * 2;
-        dctx.drawImage(lightSpriteGather, l.x - l.radius, l.y - l.radius, size, size);
+  var World = {
+    buildings: [], groundPolys: [], decorations: [], waterChannels: [], lights: [],
+    buildingTemplates: [
+      { width: 4, depth: 8, height: 6, stories: 2, windows: { rows: 2, cols: 2 } },
+      { width: 5, depth: 10, height: 8, stories: 2, windows: { rows: 2, cols: 3 } },
+      { width: 3, depth: 6, height: 5, stories: 1, windows: { rows: 1, cols: 2 } },
+      { width: 6, depth: 12, height: 10, stories: 3, windows: { rows: 3, cols: 3 } },
+    ],
+    init: function() { this.generateSleepingAlley(); this.generateForgottenCourtyard(); this.generateHiddenPassage(); },
+    generateSleepingAlley: function() {
+      var rng = createRNG(0xDEAD001);
+      this.buildings = []; this.groundPolys = []; this.decorations = []; this.waterChannels = []; this.lights = [];
+      this.groundPolys.push({
+        type: 'street',
+        points: [ Vec3.create(-CONFIG.STREET_WIDTH/2, 0, -30), Vec3.create(CONFIG.STREET_WIDTH/2, 0, -30), Vec3.create(CONFIG.STREET_WIDTH/2, 0, 30), Vec3.create(-CONFIG.STREET_WIDTH/2, 0, 30) ],
+        color: CONFIG.CHARCOAL,
+      });
+      this.groundPolys.push({
+        type: 'courtyard',
+        points: [ Vec3.create(-10, 0, 10), Vec3.create(10, 0, 10), Vec3.create(10, 0, 22), Vec3.create(-10, 0, 22) ],
+        color: CONFIG.PLASTER_DARK,
+      });
+      var leftX = -CONFIG.STREET_WIDTH/2 - 0.5;
+      for (var i = 0; i < 5; i++) {
+        var tmpl = this.buildingTemplates[Math.floor(rng() * this.buildingTemplates.length)];
+        var z = -25 + i * 10 + rng() * 2;
+        this.addBuilding(leftX - tmpl.depth, z, tmpl, -1, rng);
       }
-    },
-
-    addPulseReaction: function(x, y, strength) {
-      this.pulseReactions.push({ x: x, y: y, strength: strength, age: 0, duration: 1.5 });
-      if (this.pulseReactions.length > 8) this.pulseReactions.shift();
-      for (var p = 0; p < palms.length; p++) {
-        var dx = palms[p].x - x, dy = palms[p].y - y;
-        var dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < W * 0.6) palms[p].pulseImpulse += strength * (1 - dist / (W * 0.6)) * 0.5;
+      var rightX = CONFIG.STREET_WIDTH/2 + 0.5;
+      for (var i = 0; i < 5; i++) {
+        var tmpl = this.buildingTemplates[Math.floor(rng() * this.buildingTemplates.length)];
+        var z = -25 + i * 10 + rng() * 2;
+        this.addBuilding(rightX, z, tmpl, 1, rng);
       }
-    },
-
-    update: function(dt) {
-      try {
-        this.time += dt;
-        for (var i = 0; i < this.dust.length; i++) {
-          var d = this.dust[i];
-          d.x += d.vx * dt; d.y += d.vy * dt;
-          if (d.x < 0) d.x += W; if (d.x > W) d.x -= W;
-          if (d.y < 0) d.y += H; if (d.y > H) d.y -= H;
-        }
-        for (var r = this.pulseReactions.length - 1; r >= 0; r--) {
-          var pr = this.pulseReactions[r];
-          pr.age += dt;
-          if (pr.age >= pr.duration) this.pulseReactions.splice(r, 1);
-        }
-        for (var d = 0; d < this.dust.length; d++) {
-          var dust = this.dust[d];
-          for (var r = 0; r < this.pulseReactions.length; r++) {
-            var pr = this.pulseReactions[r];
-            var dx = dust.x - pr.x, dy = dust.y - pr.y;
-            var dist = Math.sqrt(dx * dx + dy * dy);
-            if (dist < W * 0.4 && dist > 0.001) {
-              var force = (1 - dist / (W * 0.4)) * pr.strength * 0.8 * W;
-              dust.vx += (dx / dist) * force * dt;
-              dust.vy += (dy / dist) * force * dt;
-            }
-          }
-          dust.vx *= Math.pow(0.98, dt * 60); dust.vy *= Math.pow(0.98, dt * 60);
-        }
-      } catch (e) { recordError(e, 'world.update'); }
-    },
-
-    drawPulseReactions: function(context) {
-      try {
-        for (var i = 0; i < this.pulseReactions.length; i++) {
-          var pr = this.pulseReactions[i];
-          var t = clamp(pr.age / pr.duration, 0, 1);
-          var easeT = easeOutCubic(t);
-          var maxR = W * (CONFIG.PULSE_MIN_RADIUS + CONFIG.PULSE_RANGE * pr.strength);
-          var r = maxR * easeT;
-          var alpha = (1 - t) * 0.3 * pr.strength;
-          context.globalAlpha = alpha;
-          context.strokeStyle = CONFIG.OCHRE;
-          context.lineWidth = 3 * (1 - t);
-          context.beginPath(); context.arc(pr.x, pr.y, r, 0, TAU); context.stroke();
-        }
-        context.globalAlpha = 1;
-      } catch (e) { recordError(e, 'world.drawPulseReactions'); }
-    }
-  };
-
-  /* ============================================================
-     WALL PICTURES — fixed drawDoor scope bug
-     ============================================================ */
-  var wallPictures = {
-    pictures: [], connectingLines: [], connectingProgress: 0,
-    doorOpenProgress: 0, dawnStartTime: 0,
-
-    init: function() {
-      this.pictures = [
-        { type: 'well', x: CONFIG.WELL_PICTURE_X * W, drawProgress: 0, songGlow: 0 },
-        { type: 'palm', x: CONFIG.PALM_PICTURE_X * W, drawProgress: 0, songGlow: 0 },
-        { type: 'door', x: CONFIG.DOOR_PICTURE_X * W, drawProgress: 0, songGlow: 0 }
+      for (var i = 0; i < 3; i++) {
+        var tmpl = this.buildingTemplates[Math.floor(rng() * this.buildingTemplates.length)];
+        var x = -8 + i * 8;
+        this.addBuilding(x, 12, tmpl, 0, rng);
+      }
+      this.waterChannels.push({
+        points: [ Vec3.create(-CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_START), Vec3.create(CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_START), Vec3.create(CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_END), Vec3.create(-CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_END) ],
+        color: CONFIG.WATER_DARK, reflectColor: CONFIG.WATER_REFLECT,
+      });
+      this.lights = [
+        { pos: Vec3.create(-3, 2.5, -15), color: CONFIG.WARM_AMBER, radius: 3 },
+        { pos: Vec3.create(3, 2.5, -5), color: CONFIG.WARM_AMBER, radius: 3 },
+        { pos: Vec3.create(-2, 2.5, 15), color: CONFIG.WARM_AMBER, radius: 3 },
+        { pos: Vec3.create(2, 2.5, 18), color: CONFIG.PALE_GOLD, radius: 3 },
       ];
-      this.connectingLines = [ { from: 0, to: 1, progress: 0 }, { from: 1, to: 2, progress: 0 } ];
-      this.connectingProgress = 0; this.doorOpenProgress = 0; this.dawnStartTime = 0;
     },
-
-    onResize: function() {
-      for (var i = 0; i < this.pictures.length; i++) {
-        var p = this.pictures[i];
-        if (p.type === 'well') p.x = CONFIG.WELL_PICTURE_X * W;
-        else if (p.type === 'palm') p.x = CONFIG.PALM_PICTURE_X * W;
-        else if (p.type === 'door') p.x = CONFIG.DOOR_PICTURE_X * W;
+    generateForgottenCourtyard: function() {
+      var rng = createRNG(0xC0000000);
+      // Courtyard ground
+      this.groundPolys.push({
+        type: 'courtyard_main',
+        points: [
+          Vec3.create(-CONFIG.COURTYARD_WIDTH/2, CONFIG.GROUND_Y, CONFIG.COURTYARD_Z_START),
+          Vec3.create(CONFIG.COURTYARD_WIDTH/2, CONFIG.GROUND_Y, CONFIG.COURTYARD_Z_START),
+          Vec3.create(CONFIG.COURTYARD_WIDTH/2, CONFIG.GROUND_Y, CONFIG.COURTYARD_Z_END),
+          Vec3.create(-CONFIG.COURTYARD_WIDTH/2, CONFIG.GROUND_Y, CONFIG.COURTYARD_Z_END)
+        ],
+        color: CONFIG.PLASTER_DARK,
+      });
+      // Central water basin
+      var basinX = 0, basinZ = (CONFIG.COURTYARD_Z_START + CONFIG.COURTYARD_Z_END) / 2;
+      this.groundPolys.push({
+        type: 'basin',
+        points: [
+          Vec3.create(basinX - 3, CONFIG.GROUND_Y + 0.02, basinZ - 3),
+          Vec3.create(basinX + 3, CONFIG.GROUND_Y + 0.02, basinZ - 3),
+          Vec3.create(basinX + 3, CONFIG.GROUND_Y + 0.02, basinZ + 3),
+          Vec3.create(basinX - 3, CONFIG.GROUND_Y + 0.02, basinZ + 3)
+        ],
+        color: CONFIG.WATER_DARK,
+        reflectColor: CONFIG.WATER_REFLECT,
+      });
+      // Courtyard buildings (surrounding walls)
+      for (var i = 0; i < 4; i++) {
+        var tmpl = this.buildingTemplates[Math.floor(rng() * this.buildingTemplates.length)];
+        var side = i % 2 === 0 ? -1 : 1;
+        var x = side * (CONFIG.COURTYARD_WIDTH/2 + 0.5);
+        var z = CONFIG.COURTYARD_Z_START + 2 + i * 6;
+        this.addBuilding(x - (side === -1 ? tmpl.depth : 0), z, tmpl, side, rng);
+      }
+      // Passage entrance
+      this.groundPolys.push({
+        type: 'passage_entrance',
+        points: [
+          Vec3.create(-CONFIG.PASSAGE_WIDTH/2, CONFIG.GROUND_Y, CONFIG.PASSAGE_Z_START),
+          Vec3.create(CONFIG.PASSAGE_WIDTH/2, CONFIG.GROUND_Y, CONFIG.PASSAGE_Z_START),
+          Vec3.create(CONFIG.PASSAGE_WIDTH/2, CONFIG.GROUND_Y, CONFIG.PASSAGE_Z_START + 2),
+          Vec3.create(-CONFIG.PASSAGE_WIDTH/2, CONFIG.GROUND_Y, CONFIG.PASSAGE_Z_START + 2)
+        ],
+        color: CONFIG.MUTED_BLUE,
+      });
+      // Passage buildings
+      for (var i = 0; i < 3; i++) {
+        var tmpl = this.buildingTemplates[Math.floor(rng() * this.buildingTemplates.length)];
+        var side = i % 2 === 0 ? -1 : 1;
+        var x = side * (CONFIG.PASSAGE_WIDTH/2 + 0.5);
+        var z = CONFIG.PASSAGE_Z_START + 3 + i * 4;
+        this.addBuilding(x - (side === -1 ? tmpl.depth : 0), z, tmpl, side, rng);
+      }
+      // Courtyard lights
+      this.lights.push(
+        { pos: Vec3.create(-5, 3, 30), color: CONFIG.WARM_AMBER, radius: 4 },
+        { pos: Vec3.create(5, 3, 35), color: CONFIG.PALE_GOLD, radius: 4 },
+        { pos: Vec3.create(0, 2.5, 40), color: CONFIG.WARM_AMBER, radius: 3 }
+      );
+    },
+    generateHiddenPassage: function() {
+      var rng = createRNG(0xC0000001);
+      // Passage corridor
+      this.groundPolys.push({
+        type: 'passage',
+        points: [
+          Vec3.create(-CONFIG.PASSAGE_WIDTH/2, CONFIG.GROUND_Y, CONFIG.PASSAGE_Z_START),
+          Vec3.create(CONFIG.PASSAGE_WIDTH/2, CONFIG.GROUND_Y, CONFIG.PASSAGE_Z_START),
+          Vec3.create(CONFIG.PASSAGE_WIDTH/2, CONFIG.GROUND_Y, CONFIG.PASSAGE_Z_END),
+          Vec3.create(-CONFIG.PASSAGE_WIDTH/2, CONFIG.GROUND_Y, CONFIG.PASSAGE_Z_END)
+        ],
+        color: CONFIG.DEEP_INDIGO,
+      });
+      // Hidden chamber at the end
+      this.groundPolys.push({
+        type: 'chamber',
+        points: [
+          Vec3.create(-6, CONFIG.GROUND_Y, CONFIG.HIDDEN_CHAMBER_Z - 4),
+          Vec3.create(6, CONFIG.GROUND_Y, CONFIG.HIDDEN_CHAMBER_Z - 4),
+          Vec3.create(6, CONFIG.GROUND_Y, CONFIG.HIDDEN_CHAMBER_Z + 4),
+          Vec3.create(-6, CONFIG.GROUND_Y, CONFIG.HIDDEN_CHAMBER_Z + 4)
+        ],
+        color: CONFIG.DEEP_INDIGO,
+      });
+      // Passage walls
+      for (var i = 0; i < 4; i++) {
+        var tmpl = this.buildingTemplates[Math.floor(rng() * this.buildingTemplates.length)];
+        var side = i % 2 === 0 ? -1 : 1;
+        var x = side * (CONFIG.PASSAGE_WIDTH/2 + 0.5);
+        var z = CONFIG.PASSAGE_Z_START + 2 + i * 3;
+        this.addBuilding(x - (side === -1 ? tmpl.depth : 0), z, tmpl, side, rng);
+      }
+      // Chamber walls (partial, ruined)
+      for (var i = 0; i < 2; i++) {
+        var tmpl = { width: 8, depth: 4, height: 6, stories: 1, windows: { rows: 1, cols: 2 } };
+        var side = i === 0 ? -1 : 1;
+        var x = side * (CONFIG.PASSAGE_WIDTH/2 + 0.5);
+        var z = CONFIG.HIDDEN_CHAMBER_Z - 2;
+        this.addBuilding(x - (side === -1 ? tmpl.depth : 0), z, tmpl, side, rng);
+      }
+      // Chamber lights (dormant glyphs)
+      for (var i = 0; i < CONFIG.CHAMBER_GLYPH_COUNT; i++) {
+        var angle = (i / CONFIG.CHAMBER_GLYPH_COUNT) * TAU;
+        var r = 3;
+        this.lights.push({
+          pos: Vec3.create(Math.cos(angle) * r, 1, CONFIG.HIDDEN_CHAMBER_Z + Math.sin(angle) * r),
+          color: CONFIG.PASSAGE_GLYPH,
+          radius: CONFIG.PASSAGE_LIGHT_RADIUS,
+          dormant: true
+        });
       }
     },
-
-    startPicture: function(lampIndex) {
-      if (lampIndex >= 0 && lampIndex < this.pictures.length) {
-        this.pictures[lampIndex].drawProgress = 0.001;
+    addBuilding: function(x, z, tmpl, side, rng) {
+      var w = tmpl.width, d = tmpl.depth, h = tmpl.height;
+      var bx = x + (side === -1 ? -d : 0);
+      var bz = z;
+      var building = { x: bx, z: bz, width: w, depth: d, height: h,
+        color: lerpColor(CONFIG.BRICK_DARK, CONFIG.BRICK_MID, rng()),
+        plasterColor: lerpColor(CONFIG.PLASTER_DARK, CONFIG.PLASTER_LIGHT, rng()),
+        windowColor: CONFIG.WINDOW_DARK, windows: tmpl.windows, stories: tmpl.stories, side: side };
+      this.buildings.push(building);
+      if (rng() < 0.3) {
+        this.decorations.push({ type: 'balcony', x: bx + (side === -1 ? d : 0) + (side === -1 ? -0.5 : 0.5),
+          y: 3 + rng() * 4, z: bz + rng() * d, width: 1.5, depth: 0.5 });
       }
     },
+  };
 
-    update: function(dt, gamePhase) {
-      try {
-        if (gamePhase !== 'ENDING') {
-          for (var i = 0; i < this.pictures.length; i++) {
-            var p = this.pictures[i];
-            if (p.drawProgress > 0 && p.drawProgress < 1) {
-              p.drawProgress = Math.min(1, p.drawProgress + dt / CONFIG.PICTURE_DRAW_DURATION);
-            }
-            if (p.songGlow > 0) p.songGlow = Math.max(0, p.songGlow - dt * 2);
-          }
-        } else {
-          var elapsed = swarm.time - this.dawnStartTime;
-          if (elapsed < CONFIG.ENDING_CONNECT_DURATION) {
-            this.connectingProgress = elapsed / CONFIG.ENDING_CONNECT_DURATION;
-            for (var i = 0; i < this.connectingLines.length; i++) {
-              this.connectingLines[i].progress = clamp(this.connectingProgress * (i + 1) - i, 0, 1);
-            }
-          } else { this.connectingProgress = 1; for (var i = 0; i < this.connectingLines.length; i++) this.connectingLines[i].progress = 1; }
+  function lerpColor(a, b, t) {
+    var ar = parseInt(a.slice(1,3),16), ag = parseInt(a.slice(3,5),16), ab = parseInt(a.slice(5,7),16);
+    var br = parseInt(b.slice(1,3),16), bg = parseInt(b.slice(3,5),16), bb = parseInt(b.slice(5,7),16);
+    var r = Math.round(ar + (br-ar)*t), g = Math.round(ag + (bg-ag)*t), b = Math.round(ab + (bb-ab)*t);
+    return '#' + r.toString(16).padStart(2,'0') + g.toString(16).padStart(2,'0') + b.toString(16).padStart(2,'0');
+  }
 
-          if (elapsed >= CONFIG.ENDING_CONNECT_DURATION && elapsed < CONFIG.ENDING_CONNECT_DURATION + CONFIG.ENDING_DOOR_DURATION) {
-            var t = (elapsed - CONFIG.ENDING_CONNECT_DURATION) / CONFIG.ENDING_DOOR_DURATION;
-            this.doorOpenProgress = easeOutQuad(t);
-          } else if (elapsed >= CONFIG.ENDING_CONNECT_DURATION + CONFIG.ENDING_DOOR_DURATION) {
-            this.doorOpenProgress = 1;
-          }
-
-          if (elapsed >= CONFIG.ENDING_CONNECT_DURATION && elapsed < CONFIG.ENDING_CONNECT_DURATION + CONFIG.ENDING_DAWN_DURATION) {
-            var t = (elapsed - CONFIG.ENDING_CONNECT_DURATION) / CONFIG.ENDING_DAWN_DURATION;
-            dawnProgress = easeInOutQuad(t);
-          } else if (elapsed >= CONFIG.ENDING_CONNECT_DURATION + CONFIG.ENDING_DAWN_DURATION) {
-            dawnProgress = 1;
-          }
-
-          for (var i = 0; i < this.pictures.length; i++) {
-            if (this.pictures[i].songGlow > 0) this.pictures[i].songGlow = Math.max(0, this.pictures[i].songGlow - dt * 2);
-          }
+  /* ============================================================
+     RENDERER
+     ============================================================ */
+  var Renderer = {
+    canvas: null, ctx: null, width: 0, height: 0, dpr: 1,
+    bgCanvas: null, bgCtx: null, lightCanvas: null, lightCtx: null,
+    init: function(canvas) {
+      this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.resize();
+    },
+    resize: function() {
+      this.width = window.innerWidth; this.height = window.innerHeight;
+      this.dpr = Math.min(window.devicePixelRatio || 1, CONFIG.DPR_CAP);
+      this.canvas.width = Math.round(this.width * this.dpr);
+      this.canvas.height = Math.round(this.height * this.dpr);
+      this.canvas.style.width = this.width + 'px'; this.canvas.style.height = this.height + 'px';
+      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.bgCanvas = document.createElement('canvas');
+      this.bgCanvas.width = this.canvas.width; this.bgCanvas.height = this.canvas.height;
+      this.bgCtx = this.bgCanvas.getContext('2d'); this.bgCtx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.lightCanvas = document.createElement('canvas');
+      this.lightCanvas.width = this.canvas.width; this.lightCanvas.height = this.canvas.height;
+      this.lightCtx = this.lightCanvas.getContext('2d'); this.lightCtx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      Camera.resize(this.width, this.height);
+      this.buildStaticGeometry();
+    },
+    buildStaticGeometry: function() { this.renderBackground(this.bgCtx); },
+    renderBackground: function(ctx) {
+      var g = ctx.createLinearGradient(0, 0, 0, this.height);
+      g.addColorStop(0, CONFIG.NIGHT_SKY_TOP); g.addColorStop(1, CONFIG.NIGHT_SKY_BOTTOM);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, this.width, this.height);
+    },
+    render: function(dt, gameState) {
+      var ctx = this.ctx;
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      ctx.clearRect(0, 0, this.width, this.height);
+      ctx.drawImage(this.bgCanvas, 0, 0, this.width, this.height);
+      this.renderWorld(ctx, gameState);
+      this.renderLighting(ctx, gameState);
+      if (gameState.renderEntities) gameState.renderEntities(ctx, dt);
+      Objects.renderAll(ctx, this);
+      if (CONFIG.ENABLE_DIAGNOSTICS) this.renderDiagnostics(ctx, gameState);
+    },
+    renderWorld: function(ctx, gameState) {
+      var polys = [];
+      for (var i = 0; i < World.groundPolys.length; i++) {
+        var gp = World.groundPolys[i];
+        var poly = this.projectPolygon(gp.points, gp.color, 0);
+        if (poly) polys.push({ depth: poly.avgDepth, draw: poly.draw, color: gp.color });
+      }
+      for (var i = 0; i < World.buildings.length; i++) {
+        var b = World.buildings[i];
+        var polys3d = this.buildBuildingPolys(b);
+        for (var j = 0; j < polys3d.length; j++) {
+          polys.push({ depth: polys3d[j].avgDepth, draw: polys3d[j].draw, color: polys3d[j].color });
         }
-      } catch (e) { recordError(e, 'wallPictures.update'); }
+      }
+      for (var i = 0; i < World.waterChannels.length; i++) {
+        var wc = World.waterChannels[i];
+        var poly = this.projectPolygon(wc.points, wc.color, 0.02);
+        if (poly) polys.push({ depth: poly.avgDepth, draw: poly.draw, color: wc.color });
+      }
+      polys.sort(function(a, b) { return b.depth - a.depth; });
+      for (var i = 0; i < polys.length; i++) polys[i].draw(ctx);
     },
-
-    draw: function(context, time) {
-      try {
-        var wallTop = H * 0.05;
-        var wallBottom = H * 0.30;
-        var wallHeight = wallBottom - wallTop;
-        var picY = wallTop + wallHeight * 0.5;
-        var picSize = W * CONFIG.PICTURE_SCALE;
-
-        for (var i = 0; i < this.pictures.length; i++) {
-          var p = this.pictures[i];
-          if (p.drawProgress <= 0 && p.songGlow <= 0) continue;
-
-          var alpha = p.drawProgress > 0 ? p.drawProgress : 0;
-          var glowAlpha = p.songGlow * 0.5;
-
-          context.save();
-          context.translate(p.x, picY);
-          context.globalAlpha = Math.max(alpha, glowAlpha);
-          context.strokeStyle = CONFIG.WARM_WHITE;
-          context.lineWidth = Math.max(1, W * 0.0025);
-          context.lineCap = 'round'; context.lineJoin = 'round';
-
-          if (glowAlpha > 0) { context.shadowColor = CONFIG.WARM_WHITE; context.shadowBlur = W * 0.02; }
-
-          if (p.type === 'well') this.drawWell(context, picSize, alpha > 0 ? alpha : 1);
-          else if (p.type === 'palm') this.drawPalmPicture(context, picSize, alpha > 0 ? alpha : 1);
-          else if (p.type === 'door') this.drawDoor(context, picSize, alpha > 0 ? alpha : 1, p);
-
-          context.shadowBlur = 0;
-          context.restore();
-        }
-
-        if (this.connectingProgress > 0) {
-          context.globalAlpha = 0.6 * this.connectingProgress;
-          context.strokeStyle = CONFIG.WARM_WHITE;
-          context.lineWidth = Math.max(1, W * 0.002);
-          for (var i = 0; i < this.connectingLines.length; i++) {
-            var line = this.connectingLines[i];
-            if (line.progress <= 0) continue;
-            var fromLamp = lamps.list[line.from];
-            var toLamp = lamps.list[line.to];
-            if (!fromLamp || !toLamp) continue;
-            context.beginPath();
-            context.moveTo(fromLamp.x, fromLamp.y);
-            var cx = (fromLamp.x + toLamp.x) * 0.5;
-            var cy = (fromLamp.y + toLamp.y) * 0.5 - H * 0.1;
-            var endX = lerp(fromLamp.x, toLamp.x, line.progress);
-            var endY = lerp(fromLamp.y, toLamp.y, line.progress);
-            context.quadraticCurveTo(cx, cy, endX, endY);
-            context.stroke();
-          }
-          context.globalAlpha = 1;
-        }
-      } catch (e) { recordError(e, 'wallPictures.draw'); }
+    projectPolygon: function(points3d, color, yOffset) {
+      var screenPts = []; var valid = true; var depthSum = 0;
+      for (var i = 0; i < points3d.length; i++) {
+        var screen = Vec3.create();
+        if (!Camera.worldToScreen(points3d[i], screen)) { valid = false; break; }
+        screenPts.push(screen); depthSum += screen.z;
+      }
+      if (!valid || screenPts.length < 3) return null;
+      var avgDepth = depthSum / screenPts.length;
+      return { avgDepth: avgDepth, color: color, draw: function(ctx) {
+        ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(screenPts[0].x, screenPts[0].y);
+        for (var i = 1; i < screenPts.length; i++) ctx.lineTo(screenPts[i].x, screenPts[i].y);
+        ctx.closePath(); ctx.fill(); } };
     },
-
-    drawWell: function(context, size, progress) {
-      var w = size * 0.6, h = size * 0.3;
-      var steps = Math.floor(40 * progress); if (steps < 2) return;
-      context.beginPath();
-      for (var s = 0; s <= steps; s++) {
-        var t = s / steps, angle = t * TAU;
-        var x = Math.cos(angle) * w, y = Math.sin(angle) * h;
-        if (s === 0) context.moveTo(x, y); else context.lineTo(x, y);
+    buildBuildingPolys: function(b) {
+      var polys = [];
+      var x = b.x, z = b.z, w = b.width, d = b.depth, h = b.height;
+      var wallX = x + (b.side === -1 ? d : 0);
+      var baseY = CONFIG.GROUND_Y;
+      var wallColor = b.side === -1 ? b.color : b.plasterColor;
+      polys.push(this.makeQuad(
+        Vec3.create(wallX, CONFIG.GROUND_Y, z),
+        Vec3.create(wallX, CONFIG.GROUND_Y, z + d),
+        Vec3.create(wallX, CONFIG.GROUND_Y + h, z + d),
+        Vec3.create(wallX, CONFIG.GROUND_Y + h, z),
+        wallColor
+      ));
+      if (b.side === -1) {
+        polys.push(this.makeQuad(
+          Vec3.create(wallX, CONFIG.GROUND_Y, z + d),
+          Vec3.create(wallX - d, CONFIG.GROUND_Y, z + d),
+          Vec3.create(wallX - d, CONFIG.GROUND_Y + h, z + d),
+          Vec3.create(wallX, CONFIG.GROUND_Y + h, z + d),
+          lerpColor(b.color, '#000', 0.3)
+        ));
+      } else {
+        polys.push(this.makeQuad(
+          Vec3.create(x, CONFIG.GROUND_Y, z),
+          Vec3.create(x, CONFIG.GROUND_Y, z + d),
+          Vec3.create(x, CONFIG.GROUND_Y + h, z + d),
+          Vec3.create(x, CONFIG.GROUND_Y + h, z),
+          lerpColor(b.plasterColor, '#000', 0.3)
+        ));
       }
-      context.closePath(); context.stroke();
-      var postH = size * 0.5;
-      if (steps > 10) { context.beginPath(); context.moveTo(-w * 0.6, h); context.lineTo(-w * 0.6, h - postH); context.stroke(); }
-      if (steps > 15) { context.beginPath(); context.moveTo(w * 0.6, h); context.lineTo(w * 0.6, h - postH); context.stroke(); }
-      if (steps > 20) { context.beginPath(); context.moveTo(-w * 0.6, h - postH); context.lineTo(w * 0.6, h - postH); context.stroke(); }
-      if (steps > 25) { context.beginPath(); context.moveTo(0, h); context.lineTo(0, h + postH * 0.3); context.stroke(); }
-    },
-
-    drawPalmPicture: function(context, size, progress) {
-      var steps = Math.floor(50 * progress); if (steps < 2) return;
-      var trunkH = size * 0.7;
-      context.beginPath(); context.moveTo(0, 0);
-      for (var s = 0; s <= steps && s <= 20; s++) {
-        var t = s / 20, angle = Math.sin(t * Math.PI) * 0.2;
-        var y = -t * trunkH, x = angle * size * 0.15; context.lineTo(x, y);
-      }
-      context.stroke();
-      var frondCount = 5;
-      for (var f = 0; f < frondCount; f++) {
-        var fSteps = Math.max(0, steps - 20 - f * 5); if (fSteps < 3) continue;
-        var frondAngle = (f / frondCount) * TAU * 0.5 - TAU * 0.25;
-        var frondLen = size * 0.4, frondWidth = size * 0.12;
-        context.save(); context.rotate(frondAngle); context.beginPath(); context.moveTo(0, 0);
-        for (var s = 0; s <= Math.min(fSteps, 20); s++) {
-          var t = s / 20, x = t * frondLen, yOffset = Math.sin(t * Math.PI) * frondWidth; context.lineTo(x, yOffset);
+      var roofColor = lerpColor(b.color, '#000', 0.5);
+      polys.push(this.makeQuad(
+        Vec3.create(x, CONFIG.GROUND_Y + h, z),
+        Vec3.create(x + w, CONFIG.GROUND_Y + h, z),
+        Vec3.create(x + w, CONFIG.GROUND_Y + h, z + d),
+        Vec3.create(x, CONFIG.GROUND_Y + h, z + d),
+        roofColor
+      ));
+      var win = b.windows; var winW = w * 0.2, winH = h / (win.rows + 1) * 0.6;
+      var startX = x + w * 0.15; var startY = CONFIG.GROUND_Y + h / (win.rows + 1) * 0.5; var startZ = z + d * 0.1;
+      for (var row = 0; row < win.rows; row++) {
+        for (var col = 0; col < win.cols; col++) {
+          var wx = startX + col * (w * 0.3); var wy = CONFIG.GROUND_Y + h / (win.rows + 1) * (row + 1) * 0.5;
+          polys.push(this.makeQuad(
+            Vec3.create(wallX, wy, startZ + col * (d * 0.8 / win.cols)),
+            Vec3.create(wallX, wy + winH, startZ + col * (d * 0.8 / win.cols)),
+            Vec3.create(wallX, wy + winH, startZ + (col+1) * (d * 0.8 / win.cols)),
+            Vec3.create(wallX, wy, startZ + (col+1) * (d * 0.8 / win.cols)),
+            b.windowColor
+          ));
         }
-        context.stroke(); context.restore();
+      }
+      var out = [];
+      for (var i = 0; i < polys.length; i++) {
+        var p = polys[i];
+        var projected = this.projectPolygon(p.points, p.color, 0);
+        if (projected) out.push({ avgDepth: projected.avgDepth, draw: projected.draw, color: p.color });
+      }
+      return out;
+    },
+    makeQuad: function(a, b, c, d, color) { return { points: [a, b, c, d], color: color }; },
+
+    renderLighting: function(ctx, gameState) {
+      if (gameState.worm && gameState.worm.segments.length > 0) {
+        var head = gameState.worm.segments[0];
+        var screen = Vec3.create();
+        if (Camera.worldToScreen(head.pos, screen) && screen.z > 0 && screen.z < 1) {
+          var radius = 4 / (1 + screen.z * 2) * this.height * 0.3;
+          var grad = ctx.createRadialGradient(screen.x, screen.y, 0, screen.x, screen.y, radius);
+          grad.addColorStop(0, 'rgba(255,243,214,0.3)');
+          grad.addColorStop(0.5, 'rgba(255,243,214,0.1)');
+          grad.addColorStop(1, 'rgba(255,243,214,0)');
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = grad; ctx.fillRect(0, 0, this.width, this.height);
+          ctx.globalCompositeOperation = 'source-over';
+        }
+      }
+      for (var i = 0; i < World.lights.length; i++) {
+        var l = World.lights[i];
+        var screen = Vec3.create();
+        if (Camera.worldToScreen(l.pos, screen) && screen.z > 0 && screen.z < 1) {
+          var radius = l.radius / (1 + screen.z * 2) * this.height * 0.3;
+          var grad = ctx.createRadialGradient(screen.x, screen.y, 0, screen.x, screen.y, radius);
+          var r = parseInt(l.color.slice(1,3),16), g = parseInt(l.color.slice(3,5),16), b = parseInt(l.color.slice(5,7),16);
+          grad.addColorStop(0, 'rgba('+r+','+g+','+b+',0.2)');
+          grad.addColorStop(0.5, 'rgba('+r+','+g+','+b+',0.05)');
+          grad.addColorStop(1, 'rgba('+r+','+g+','+b+',0)');
+          ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = grad; ctx.fillRect(0, 0, this.width, this.height);
+          ctx.globalCompositeOperation = 'source-over';
+        }
       }
     },
-
-    drawDoor: function(context, size, progress, pictureObj) {
-      // FIX: use pictureObj parameter instead of out-of-scope 'p'
-      var w = size * 0.5, h = size * 0.7;
-      var steps = Math.floor(40 * progress); if (steps < 2) return;
-      context.beginPath();
-      var frameSteps = Math.min(steps, 16);
-      for (var s = 0; s <= frameSteps; s++) {
-        var t = s / 16, x, y;
-        if (t < 0.25) { x = lerp(-w, w, t * 4); y = -h; }
-        else if (t < 0.5) { x = w; y = lerp(-h, h, (t - 0.25) * 4); }
-        else if (t < 0.75) { x = lerp(w, -w, (t - 0.5) * 4); y = h; }
-        else { x = -w; y = lerp(h, -h, (t - 0.75) * 4); }
-        if (s === 0) context.moveTo(x, y); else context.lineTo(x, y);
+    renderDiagnostics: function(ctx, gameState) {
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      ctx.font = '11px monospace'; ctx.fillStyle = '#fff3d6';
+      ctx.fillText('FPS: ' + (1000/Engine.avgDt).toFixed(1), 10, 20);
+      ctx.fillText('Frame: ' + Engine.avgDt.toFixed(2) + 'ms', 10, 35);
+      ctx.fillText('Worm: ' + (gameState.worm ? gameState.worm.segments.length : 0) + ' segs', 10, 50);
+      ctx.fillText('Camera: ' + Camera.eye.x.toFixed(1) + ', ' + Camera.eye.y.toFixed(1) + ', ' + Camera.eye.z.toFixed(1), 10, 65);
+      if (gameState.worm) {
+        ctx.fillText('Worm pos: ' + gameState.worm.segments[0].pos.x.toFixed(1) + ', ' + gameState.worm.segments[0].pos.z.toFixed(1), 10, 80);
       }
-      context.closePath(); context.stroke();
-      if (steps > 16) {
-        var archSteps = Math.min(steps - 16, 20);
-        context.beginPath();
-        for (var s = 0; s <= archSteps; s++) {
-          var t = s / archSteps, angle = t * Math.PI;
-          var x = Math.sin(angle) * w, y = -h - Math.cos(angle) * h * 0.3;
-          if (s === 0) context.moveTo(x, y); else context.lineTo(x, y);
-        }
-        context.stroke();
-      }
-      // Door opening animation - use pictureObj.type
-      if (this.doorOpenProgress > 0 && pictureObj && pictureObj.type === 'door') {
-        var openT = this.doorOpenProgress, innerW = w * 0.9, innerH = h * 0.9;
-        context.globalAlpha = openT * 0.5;
-        var grad = context.createRadialGradient(0, 0, 0, 0, 0, innerW * (0.5 + openT * 0.5));
-        grad.addColorStop(0, 'rgba(255,243,214,' + (0.4 * openT) + ')'); grad.addColorStop(1, 'rgba(243,178,122,0)');
-        context.fillStyle = grad; context.beginPath(); context.arc(0, 0, innerW * (0.5 + openT * 0.5), 0, TAU); context.fill();
-        context.globalAlpha = 1; context.fillStyle = CONFIG.TERRACOTTA;
-        var slideX = innerW * openT;
-        context.beginPath(); context.moveTo(-innerW, -innerH); context.lineTo(-slideX, -innerH); context.lineTo(-slideX, innerH); context.lineTo(-innerW, innerH); context.closePath(); context.fill();
-        context.beginPath(); context.moveTo(slideX, -innerH); context.lineTo(innerW, -innerH); context.lineTo(innerW, innerH); context.lineTo(slideX, innerH); context.closePath(); context.fill();
-      }
-    }
+      ctx.fillText('Objects: ' + Object.keys(Objects.list).length, 10, 95);
+      ctx.fillText('Resonance: ' + Resonance.events.length, 10, 110);
+      ctx.fillText('Moths: ' + (window.Moths ? Moths.list.length : 0), 10, 125);
+      ctx.fillText('Blooms: ' + (window.NightBlooms ? NightBlooms.list.length : 0), 10, 140);
+      ctx.fillText('Memory: ' + (window.EnvironmentalMemory ? EnvironmentalMemory.entries.length : 0), 10, 155);
+    },
   };
 
   /* ============================================================
-     LAMPS
+     PLAYER — THE LIVING LIGHT WORM
      ============================================================ */
-  var LAMP_HIDDEN = 0, LAMP_NEAR = 1, LAMP_AWAKE = 2;
-
-  var lamps = {
-    list: [], glimmerTimer: 0, hasWokenAny: false, allAwake: false, allAwakeTime: 0,
-
+  var Worm = {
+    segments: [], targetPos: Vec3.create(0, 0.2, 0),
+    state: 'FLOW', energy: 0, gatherTimer: 0, pulseCooldown: 0,
+    GATHER_SPEED: 25 * 0.01, GATHER_DELAY: 0.45, GATHER_FILL_TIME: 1.1,
+    MIN_PULSE_ENERGY: 0.35, PULSE_RADIUS: 8, PULSE_DURATION: 0.7,
     init: function() {
-      this.list = [];
-      for (var i = 0; i < CONFIG.LAMP_POSITIONS.length; i++) {
-        var pos = CONFIG.LAMP_POSITIONS[i];
-        this.list.push({ x: pos.x * W, y: pos.y * H, state: LAMP_HIDDEN, wakeAnim: 0, glimmer: 0, noteIndex: i, particlesSpawned: false, songGlow: 0 });
+      this.segments = [];
+      for (var i = 0; i < CONFIG.WORM_SEGMENTS; i++) {
+        var t = i / (CONFIG.WORM_SEGMENTS - 1);
+        this.segments.push({
+          pos: Vec3.create(0, 0.2, -i * CONFIG.WORM_SEGMENT_LENGTH),
+          prevPos: Vec3.create(0, 0.2, -i * CONFIG.WORM_SEGMENT_LENGTH),
+          radius: lerp(CONFIG.WORM_HEAD_RADIUS, CONFIG.WORM_TAIL_RADIUS, t),
+          baseRadius: lerp(CONFIG.WORM_HEAD_RADIUS, CONFIG.WORM_TAIL_RADIUS, t),
+          color: t < 0.2 ? CONFIG.PALE_GOLD : (t < 0.5 ? CONFIG.WARM_AMBER : CONFIG.TURQUOISE_ACCENT),
+        });
       }
-      this.glimmerTimer = 0; this.hasWokenAny = false; this.allAwake = false;
+      this.targetPos = Vec3.create(0, 0.2, 0);
     },
+    setTarget: function(worldX, worldZ) { this.targetPos.x = worldX; this.targetPos.z = worldZ; this.targetPos.y = 0.2; },
+    update: function(dt, input) {
+      var speed = input.speed || 0; var stillSpeed = this.GATHER_SPEED;
+      if (input.down) {
+        if (this.state === 'GATHER') { if (speed >= stillSpeed) { this.state = 'FLOW'; this.energy = 0; this.gatherTimer = 0; } }
+        else { if (speed < stillSpeed) { this.gatherTimer += dt; if (this.gatherTimer >= this.GATHER_DELAY) { this.state = 'GATHER'; this.energy = 0; this.gatherTimer = 0; } } else this.gatherTimer = 0; }
+      } else this.gatherTimer = 0;
+      if (this.state === 'GATHER') this.energy = Math.min(1, this.energy + dt / this.GATHER_FILL_TIME);
+      else this.energy = Math.max(0, this.energy - dt * 2);
+      if (!input.down && this.wasDown) {
+        if (this.state === 'GATHER' && this.energy >= this.MIN_PULSE_ENERGY) this.emitPulse();
+        this.state = 'FLOW'; this.energy = 0; this.gatherTimer = 0;
+      }
+      this.wasDown = input.down;
+      var k = 1 - Math.exp(-dt * CONFIG.WORM_SMOOTH);
+      this.segments[0].pos.x += (this.targetPos.x - this.segments[0].pos.x) * k;
+      this.segments[0].pos.z += (this.targetPos.z - this.segments[0].pos.z) * k;
+      this.segments[0].pos.y = 0.2;
+      var contractMult = (this.state === 'GATHER') ? CONFIG.WORM_GATHER_CONTRACT : 1;
+      var segLen = CONFIG.WORM_SEGMENT_LENGTH * contractMult;
+      for (var i = 1; i < this.segments.length; i++) {
+        var curr = this.segments[i], prev = this.segments[i-1];
+        var dx = prev.pos.x - curr.pos.x, dz = prev.pos.z - curr.pos.z;
+        var dist = Math.sqrt(dx*dx + dz*dz);
+        if (dist > segLen) { var pull = (dist - segLen) / dist * 0.8; curr.pos.x += dx * pull; curr.pos.z += dz * pull; }
+        curr.pos.y += (prev.pos.y - curr.pos.y) * 0.3;
+      }
+      if (this.pulseCooldown > 0) this.pulseCooldown -= dt;
+      var head = this.segments[0]; head.glow = this.state === 'GATHER' ? this.energy : 0;
+    },
+    emitPulse: function() { this.pulseCooldown = this.PULSE_DURATION; if (typeof onWormPulse === 'function') onWormPulse(this.segments[0].pos, this.energy); },
+    render: function(ctx, renderer) {
+      if (!Camera) return; ctx.globalCompositeOperation = 'lighter';
+      for (var i = 0; i < this.segments.length; i++) {
+        var seg = this.segments[i]; var screen = Vec3.create();
+        if (!Camera.worldToScreen(seg.pos, screen) || screen.z <= 0 || screen.z >= 1) continue;
+        var radius = seg.radius * (1 + seg.glow * 0.5) * (renderer.height * 0.02) / (1 + screen.z);
+        if (radius < 0.5) continue;
+        var alpha = 0.6 + seg.glow * 0.4;
+        var r = parseInt(seg.color.slice(1,3),16), g = parseInt(seg.color.slice(3,5),16), b = parseInt(seg.color.slice(5,7),16);
+        var grad = ctx.createRadialGradient(screen.x, screen.y, 0, screen.x, screen.y, radius);
+        grad.addColorStop(0, 'rgba('+r+','+g+','+b+','+alpha+')');
+        grad.addColorStop(0.5, 'rgba('+r+','+g+','+b+','+(alpha*0.3)+')');
+        grad.addColorStop(1, 'rgba('+r+','+g+','+b+',0)');
+        ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(screen.x, screen.y, radius, 0, TAU); ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    },
+  };
 
-    onResize: function() {
+  /* ============================================================
+     INPUT HANDLING
+     ============================================================ */
+  var Input = {
+    down: false, id: null, screenX: 0, screenY: 0, worldX: 0, worldZ: 0,
+    speed: 0, lastMoveTime: 0, lastX: 0, lastY: 0,
+    init: function() {
+      var canvas = document.getElementById('game');
+      canvas.addEventListener('pointerdown', function(e) {
+        if (Input.id !== null) return;
+        Input.id = e.pointerId; Input.down = true;
+        Input.screenX = Input.lastX = e.clientX; Input.screenY = Input.lastY = e.clientY;
+        Input.speed = 0; Input.lastMoveTime = performance.now();
+        try { canvas.setPointerCapture(e.pointerId); } catch(_) {}
+        if (Camera) Camera.screenToGround(e.clientX, e.clientY, { x: Input.worldX, y: 0, z: Input.worldZ });
+        if (Worm) Worm.setTarget(Input.worldX, Input.worldZ);
+        e.preventDefault();
+      }, { passive: false });
+      canvas.addEventListener('pointermove', function(e) {
+        if (Input.id !== e.pointerId) return;
+        var now = performance.now(); var dx = e.clientX - Input.screenX; var dy = e.clientY - Input.screenY;
+        var dt = Math.max(0.001, (now - Input.lastMoveTime) / 1000);
+        Input.speed = Math.sqrt(dx*dx + dy*dy) / dt * 0.01;
+        Input.screenX = e.clientX; Input.screenY = e.clientY; Input.lastMoveTime = now;
+        if (Camera) Camera.screenToGround(e.clientX, e.clientY, { x: Input.worldX, y: 0, z: Input.worldZ });
+        if (Worm) Worm.setTarget(Input.worldX, Input.worldZ);
+        e.preventDefault();
+      }, { passive: false });
+      function endPointer(e) {
+        if (Input.id !== e.pointerId) return;
+        Input.down = false; Input.id = null; Input.speed = 0;
+        try { canvas.releasePointerCapture(e.pointerId); } catch(_) {}
+        e.preventDefault();
+      }
+      canvas.addEventListener('pointerup', endPointer, { passive: false });
+      canvas.addEventListener('pointercancel', endPointer, { passive: false });
+      canvas.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+      document.addEventListener('gesturestart', function(e){ e.preventDefault(); });
+    },
+  };
+
+  /* ============================================================
+     RESONANCE SYSTEM (Foundation)
+     ============================================================ */
+  var Resonance = {
+    events: [], connections: {},
+    register: function(sourceId, targetIds, condition) { this.connections[sourceId] = { targets: targetIds, condition: condition, cooldown: 0 }; },
+    emit: function(event) {
+      var key = event.type + ':' + event.source;
+      for (var i = 0; i < this.events.length; i++) { if (this.events[i].key === key && this.events[i].time > Engine.time - 0.1) return; }
+      this.events.push({ key: key, type: event.type, source: event.source, data: event.data, time: Engine.time, depth: 0 });
+      this.process();
+    },
+    process: function() {
+      var processed = 0;
+      for (var i = this.events.length - 1; i >= 0; i--) {
+        var ev = this.events[i];
+        if (ev.depth >= CONFIG.MAX_RESONANCE_DEPTH) { this.events.splice(i, 1); continue; }
+        if (processed >= CONFIG.MAX_SIMULTANEOUS_EVENTS) break;
+        var conn = this.connections[ev.source];
+        if (conn && ev.time - conn.cooldown > CONFIG.RESONANCE_COOLDOWN) {
+          for (var t = 0; t < conn.targets.length; t++) {
+            var targetId = conn.targets[t];
+            if (!conn.condition || conn.condition(ev.data)) {
+              this.events.push({ key: ev.type + ':' + targetId, type: ev.type, source: targetId, data: ev.data, time: Engine.time, depth: ev.depth + 1 });
+              if (typeof onResonanceEvent === 'function') onResonanceEvent(targetId, ev);
+            }
+          }
+          conn.cooldown = ev.time;
+        }
+        processed++; this.events.splice(i, 1);
+      }
+    },
+  };
+  function onWormPulse(pos, strength) { Resonance.emit({ type: 'PULSE', source: 'worm', data: { pos: pos, strength: strength }, time: Engine.time }); }
+  function onResonanceEvent(targetId, event) { if (window[targetId] && window[targetId].onResonance) window[targetId].onResonance(event); }
+
+  /* ============================================================
+     OBJECTS REGISTRY
+     ============================================================ */
+  var Objects = {
+    list: {},
+    register: function(id, obj) { this.list[id] = obj; window[id] = obj; if (obj.init) obj.init(); },
+    updateAll: function(dt) { for (var id in this.list) if (this.list[id].update) this.list[id].update(dt); },
+    renderAll: function(ctx, renderer) { for (var id in this.list) if (this.list[id].render) this.list[id].render(ctx, renderer); },
+  };
+
+  /* ============================================================
+     STAGE 2 OBJECTS — Metal Can, Window, Bell, Hidden Symbol, Water Channel
+     ============================================================ */
+
+  // --- METAL CAN ---
+  var MetalCan = {
+    id: 'metalCan',
+    pos: Vec3.create(CONFIG.CAN_POS.x, CONFIG.CAN_HEIGHT/2, CONFIG.CAN_POS.z),
+    radius: CONFIG.CAN_RADIUS,
+    height: CONFIG.CAN_HEIGHT,
+    state: 'SLEEPING', // SLEEPING, NOTICING, RESPONDING, AWAKENED
+    interactionRadius: CONFIG.CAN_INTERACTION_RADIUS,
+    pulseForce: CONFIG.CAN_PULSE_FORCE,
+    proximity: 0,
+    pulseResponse: 0,
+    wobble: 0,
+    rollOffset: 0,
+    rollVelocity: 0,
+    init: function() { console.log('[MetalCan] Initialized at', this.pos.x, this.pos.z); },
+    update: function(dt) {
+      var worm = GameState.worm;
+      if (!worm || worm.segments.length === 0) return;
+      var head = worm.segments[0];
+      var dx = head.pos.x - this.pos.x;
+      var dz = head.pos.z - this.pos.z;
+      var dist = Math.sqrt(dx*dx + dz*dz);
+      var targetProximity = (dist < this.interactionRadius) ? 1 - dist / this.interactionRadius : 0;
+      this.proximity += (targetProximity - this.proximity) * dt * CONFIG.PROXIMITY_FADE_SPEED;
+
+      if (this.pulseResponse > 0) {
+        this.pulseResponse -= dt * 2;
+        this.wobble = Math.sin(Engine.time * 15) * this.pulseResponse * 0.3;
+      }
+
+      // Rolling physics
+      this.rollVelocity *= 0.9;
+      this.rollOffset += this.rollVelocity * dt;
+
+      // State transitions
+      if (this.proximity > 0.5 && this.state === 'SLEEPING') this.state = 'NOTICING';
+      else if (this.proximity <= 0.1 && this.state !== 'SLEEPING') this.state = 'SLEEPING';
+    },
+    onResonance: function(event) {
+      if (event.type === 'PULSE') {
+        var dx = this.pos.x - event.data.pos.x;
+        var dz = this.pos.z - event.data.pos.z;
+        var dist = Math.sqrt(dx*dx + dz*dz);
+        if (dist < this.interactionRadius * 1.5) {
+          this.pulseResponse = 1;
+          var force = this.pulseForce * event.data.strength * (1 - dist / (this.interactionRadius * 1.5));
+          this.rollVelocity = force;
+          Audio.playTone(400, 0.3, 'triangle', 0.15);
+          console.log('[MetalCan] Pulse received, rolling');
+        }
+      }
+    },
+    render: function(ctx, renderer) {
+      if (!Camera) return;
+      var screen = Vec3.create();
+      if (!Camera.worldToScreen(this.pos, screen) || screen.z <= 0 || screen.z >= 1) return;
+
+      var radius = this.radius * renderer.height * 0.03 / (1 + screen.z);
+      if (radius < 1) return;
+
+      ctx.save();
+      ctx.translate(screen.x + this.wobble * 5, screen.y - this.height * renderer.height * 0.015 / (1 + screen.z));
+
+      // Can body - metallic cylinder
+      var grad = ctx.createLinearGradient(-radius, 0, radius, 0);
+      grad.addColorStop(0, CONFIG.CAN_METAL);
+      grad.addColorStop(0.3, CONFIG.CAN_METAL_LIGHT);
+      grad.addColorStop(0.7, CONFIG.CAN_METAL_LIGHT);
+      grad.addColorStop(1, CONFIG.CAN_METAL);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(-radius, -this.height * renderer.height * 0.02 / (1 + screen.z));
+      ctx.lineTo(radius, -this.height * renderer.height * 0.02 / (1 + screen.z));
+      ctx.lineTo(radius + this.wobble * 3, this.height * renderer.height * 0.02 / (1 + screen.z));
+      ctx.lineTo(-radius + this.wobble * 3, this.height * renderer.height * 0.02 / (1 + screen.z));
+      ctx.closePath();
+      ctx.fill();
+
+      // Top rim
+      ctx.strokeStyle = CONFIG.CAN_METAL_LIGHT;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(this.wobble * 3, -this.height * renderer.height * 0.02 / (1 + screen.z), radius * 0.9, radius * 0.2, 0, 0, TAU);
+      ctx.stroke();
+
+      // Proximity glow
+      if (this.proximity > 0) {
+        ctx.globalCompositeOperation = 'lighter';
+        var glowGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 2);
+        glowGrad.addColorStop(0, 'rgba(255,243,214,' + (this.proximity * 0.3) + ')');
+        glowGrad.addColorStop(1, 'rgba(255,243,214,0)');
+        ctx.fillStyle = glowGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 2, 0, TAU);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+      }
+
+      // Pulse response flash
+      if (this.pulseResponse > 0) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = 'rgba(255,243,214,' + (this.pulseResponse * 0.5) + ')';
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 3, 0, TAU);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+      }
+
+      ctx.restore();
+    },
+  };
+
+  // --- INTERACTIVE WINDOW ---
+  var InteractiveWindow = {
+    id: 'interactiveWindow',
+    pos: Vec3.create(CONFIG.WINDOW_POS.x, CONFIG.WINDOW_BASE_Y + CONFIG.WINDOW_HEIGHT/2, CONFIG.WINDOW_POS.z),
+    width: CONFIG.WINDOW_WIDTH,
+    height: CONFIG.WINDOW_HEIGHT,
+    baseY: CONFIG.WINDOW_BASE_Y,
+    state: 'DARK', // DARK, GLOWING, LIT
+    interactionRadius: CONFIG.WINDOW_INTERACTION_RADIUS,
+    glowIntensity: 0,
+    targetGlow: 0,
+    pulseFlash: 0,
+    init: function() { console.log('[InteractiveWindow] Initialized at', this.pos.x, this.pos.z); },
+    update: function(dt) {
+      var worm = GameState.worm;
+      if (!worm || worm.segments.length === 0) return;
+      var head = worm.segments[0];
+      var dx = head.pos.x - this.pos.x;
+      var dz = head.pos.z - this.pos.z;
+      var dist = Math.sqrt(dx*dx + dz*dz);
+
+      if (dist < this.interactionRadius) {
+        this.targetGlow = Math.max(this.targetGlow, 1 - dist / this.interactionRadius);
+      } else {
+        this.targetGlow *= 0.98;
+      }
+      this.glowIntensity += (this.targetGlow - this.glowIntensity) * dt * 3;
+
+      if (this.pulseFlash > 0) this.pulseFlash -= dt * 4;
+
+      if (this.glowIntensity > 0.7 && this.state === 'DARK') this.state = 'GLOWING';
+      else if (this.glowIntensity > 0.95 && this.state === 'GLOWING') this.state = 'LIT';
+      else if (this.glowIntensity < 0.2 && this.state !== 'DARK') this.state = 'DARK';
+    },
+    onResonance: function(event) {
+      if (event.type === 'PULSE') {
+        var dx = this.pos.x - event.data.pos.x;
+        var dz = this.pos.z - event.data.pos.z;
+        var dist = Math.sqrt(dx*dx + dz*dz);
+        if (dist < this.interactionRadius * 2) {
+          this.pulseFlash = 1;
+          this.targetGlow = Math.min(1, this.glowIntensity + event.data.strength * 0.5);
+          Audio.playTone(600, 0.5, 'sine', 0.2);
+          console.log('[InteractiveWindow] Pulse received, glowing');
+        }
+      }
+    },
+    render: function(ctx, renderer) {
+      if (!Camera) return;
+      var screen = Vec3.create();
+      if (!Camera.worldToScreen(this.pos, screen) || screen.z <= 0 || screen.z >= 1) return;
+
+      var w = this.width * renderer.height * 0.02 / (1 + screen.z);
+      var h = this.height * renderer.height * 0.02 / (1 + screen.z);
+      if (w < 2 || h < 2) return;
+
+      ctx.save();
+      ctx.translate(screen.x, screen.y);
+
+      // Window frame
+      ctx.strokeStyle = CONFIG.BRICK_MID;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(-w/2, -h/2, w, h);
+
+      // Window panes
+      var paneColor = this.state === 'LIT' ? CONFIG.WINDOW_LIT : (this.state === 'GLOWING' ? 'rgba(255,216,128,' + this.glowIntensity + ')' : CONFIG.WINDOW_DARK);
+      ctx.fillStyle = paneColor;
+      ctx.fillRect(-w/2 + 3, -h/2 + 3, w - 6, h - 6);
+
+      // Cross muntins
+      ctx.strokeStyle = CONFIG.BRICK_DARK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -h/2 + 3);
+      ctx.lineTo(0, h/2 - 3);
+      ctx.moveTo(-w/2 + 3, 0);
+      ctx.lineTo(w/2 - 3, 0);
+      ctx.stroke();
+
+      // Pulse flash
+      if (this.pulseFlash > 0) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = 'rgba(255,243,214,' + (this.pulseFlash * 0.5) + ')';
+        ctx.fillRect(-w/2, -h/2, w, h);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+
+      // Proximity glow
+      if (this.targetGlow > 0 && this.state !== 'LIT') {
+        ctx.globalCompositeOperation = 'lighter';
+        var glowGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(w, h));
+        glowGrad.addColorStop(0, 'rgba(255,243,214,' + (this.targetGlow * 0.2) + ')');
+        glowGrad.addColorStop(1, 'rgba(255,243,214,0)');
+        ctx.fillStyle = glowGrad;
+        ctx.fillRect(-w, -h, w*2, h*2);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+
+      ctx.restore();
+    },
+  };
+
+  // --- BELL ---
+  var Bell = {
+    id: 'bell',
+    pos: Vec3.create(CONFIG.BELL_POS.x, CONFIG.BELL_POS.y || 2, CONFIG.BELL_POS.z),
+    radius: CONFIG.BELL_RADIUS,
+    height: CONFIG.BELL_HEIGHT,
+    state: 'SILENT', // SILENT, RINGING, RESONATING
+    interactionRadius: CONFIG.BELL_INTERACTION_RADIUS,
+    swing: 0,
+    swingVelocity: 0,
+    ringIntensity: 0,
+    ringDecay: 0.8,
+    init: function() { console.log('[Bell] Initialized at', this.pos.x, this.pos.z); },
+    update: function(dt) {
+      var worm = GameState.worm;
+      if (!worm || worm.segments.length === 0) return;
+      var head = worm.segments[0];
+      var dx = head.pos.x - this.pos.x;
+      var dz = head.pos.z - this.pos.z;
+      var dist = Math.sqrt(dx*dx + dz*dz);
+
+      // Pendulum physics
+      this.swingVelocity -= this.swing * dt * 10;
+      this.swingVelocity *= 0.95;
+      this.swing += this.swingVelocity * dt;
+
+      if (this.ringIntensity > 0) {
+        this.ringIntensity *= Math.pow(this.ringDecay, dt * 60);
+        if (this.ringIntensity < 0.01) { this.ringIntensity = 0; this.state = 'SILENT'; }
+      }
+
+      if (dist < this.interactionRadius && this.state === 'SILENT') this.state = 'RESONATING';
+      else if (dist >= this.interactionRadius && this.state === 'RESONATING') this.state = 'SILENT';
+    },
+    onResonance: function(event) {
+      if (event.type === 'PULSE') {
+        var dx = this.pos.x - event.data.pos.x;
+        var dz = this.pos.z - event.data.pos.z;
+        var dist = Math.sqrt(dx*dx + dz*dz);
+        if (dist < this.interactionRadius * 2) {
+          this.ringIntensity = 1;
+          this.swingVelocity = event.data.strength * 2;
+          this.state = 'RINGING';
+          var freq = 440 + event.data.strength * 200;
+          Audio.playTone(freq, 1.5, 'sine', 0.25);
+          console.log('[Bell] Pulse received, ringing at', freq.toFixed(0), 'Hz');
+        }
+      }
+    },
+    render: function(ctx, renderer) {
+      if (!Camera) return;
+      var screen = Vec3.create();
+      if (!Camera.worldToScreen(this.pos, screen) || screen.z <= 0 || screen.z >= 1) return;
+
+      var r = this.radius * renderer.height * 0.025 / (1 + screen.z);
+      if (r < 1) return;
+
+      ctx.save();
+      ctx.translate(screen.x, screen.y);
+      ctx.rotate(this.swing);
+
+      // Bell body
+      var grad = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+      grad.addColorStop(0, CONFIG.BELL_BRONZE_LIGHT);
+      grad.addColorStop(0.5, CONFIG.BELL_BRONZE);
+      grad.addColorStop(1, CONFIG.BELL_BRONZE);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(-r, -r);
+      ctx.quadraticCurveTo(0, -r*1.5, r, -r);
+      ctx.lineTo(r*0.8, r);
+      ctx.lineTo(-r*0.8, r);
+      ctx.closePath();
+      ctx.fill();
+
+      // Clapper
+      ctx.fillStyle = CONFIG.BELL_BRONZE;
+      ctx.beginPath();
+      ctx.arc(0, r, r*0.15, 0, TAU);
+      ctx.fill();
+
+      // Ring intensity glow
+      if (this.ringIntensity > 0) {
+        ctx.globalCompositeOperation = 'lighter';
+        var glowGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 3);
+        grad.addColorStop(0, 'rgba(255,243,214,' + (this.ringIntensity * 0.4) + ')');
+        grad.addColorStop(1, 'rgba(255,243,214,0)');
+        ctx.fillStyle = glowGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 3, 0, TAU);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+      }
+
+      ctx.restore();
+    },
+  };
+
+  // --- HIDDEN WALL SYMBOL ---
+  var HiddenSymbol = {
+    id: 'hiddenSymbol',
+    pos: Vec3.create(CONFIG.SYMBOL_POS.x, 2.5, CONFIG.SYMBOL_POS.z),
+    radius: CONFIG.SYMBOL_RADIUS,
+    state: 'HIDDEN', // HIDDEN, REVEALING, REVEALED
+    interactionRadius: CONFIG.SYMBOL_INTERACTION_RADIUS,
+    revealProgress: 0,
+    glowPhase: 0,
+    pulseFlash: 0,
+    init: function() { console.log('[HiddenSymbol] Initialized at', this.pos.x, this.pos.z); },
+    update: function(dt) {
+      var worm = GameState.worm;
+      if (!worm || worm.segments.length === 0) return;
+      var head = worm.segments[0];
+      var dx = head.pos.x - this.pos.x;
+      var dz = head.pos.z - this.pos.z;
+      var dist = Math.sqrt(dx*dx + dz*dz);
+
+      this.glowPhase += dt * 2;
+
+      if (this.pulseFlash > 0) this.pulseFlash -= dt * 3;
+
+      if (this.state === 'REVEALING') {
+        this.revealProgress = Math.min(1, this.revealProgress + dt);
+        if (this.revealProgress >= 1) this.state = 'REVEALED';
+      } else if (this.state === 'REVEALED') {
+        this.revealProgress = 1;
+      }
+    },
+    onResonance: function(event) {
+      if (event.type === 'PULSE') {
+        var dx = this.pos.x - event.data.pos.x;
+        var dz = this.pos.z - event.data.pos.z;
+        var dist = Math.sqrt(dx*dx + dz*dz);
+        if (dist < this.interactionRadius * 2) {
+          this.pulseFlash = 1;
+          if (this.state === 'HIDDEN') {
+            this.state = 'REVEALING';
+            Audio.playTone(800, 0.8, 'triangle', 0.2);
+            console.log('[HiddenSymbol] Pulse received, revealing');
+          }
+        }
+      }
+      if (event.type === 'SYMBOL_REVEAL') {
+        if (this.state === 'HIDDEN') {
+          this.state = 'REVEALING';
+          Audio.playTone(800, 0.8, 'triangle', 0.2);
+        }
+      }
+    },
+    render: function(ctx, renderer) {
+      if (!Camera) return;
+      if (this.state === 'HIDDEN' && this.pulseFlash <= 0) return; // Completely hidden
+
+      var screen = Vec3.create();
+      if (!Camera.worldToScreen(this.pos, screen) || screen.z <= 0 || screen.z >= 1) return;
+
+      var r = this.radius * this.revealProgress * renderer.height * 0.02 / (1 + screen.z);
+      if (r < 1) return;
+
+      ctx.save();
+      ctx.translate(screen.x, screen.y);
+
+      var alpha = this.revealProgress;
+      if (this.pulseFlash > 0) alpha = Math.max(alpha, this.pulseFlash);
+
+      // Golden ratio spiral (Fibonacci)
+      ctx.strokeStyle = 'rgba(255,243,214,' + (alpha * 0.8) + ')';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+
+      var turns = 3;
+      var points = 60;
+      ctx.beginPath();
+      for (var i = 0; i <= points; i++) {
+        var t = i / points;
+        var angle = t * turns * TAU;
+        var radius = r * t * (0.3 + 0.7 * this.revealProgress);
+        var x = Math.cos(angle + this.glowPhase) * radius;
+        var y = Math.sin(angle + this.glowPhase) * radius;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Central dot
+      ctx.fillStyle = 'rgba(255,243,214,' + alpha + ')';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.15, 0, TAU);
+      ctx.fill();
+
+      // Pulse flash
+      if (this.pulseFlash > 0) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = 'rgba(255,243,214,' + (this.pulseFlash * 0.5) + ')';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 2, 0, TAU);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+      }
+
+      ctx.restore();
+    },
+  };
+
+  // --- WATER CHANNEL ---
+  var WaterChannel = {
+    id: 'waterChannel',
+    pos: Vec3.create(0, CONFIG.GROUND_Y + 0.05, 0), // Reference position
+    ripples: [], // { x, z, radius, life, maxRadius, intensity }
+    init: function() { console.log('[WaterChannel] Initialized'); },
+    update: function(dt) {
+      // Update existing ripples
+      for (var i = this.ripples.length - 1; i >= 0; i--) {
+        var r = this.ripples[i];
+        r.radius += CONFIG.WATER_RIPPLE_SPEED * dt;
+        r.life -= dt;
+        if (r.life <= 0 || r.radius > r.maxRadius) {
+          this.ripples.splice(i, 1);
+        }
+      }
+
+      // Proximity ripples from worm
+      var worm = GameState.worm;
+      if (worm && worm.segments.length > 0) {
+        var head = worm.segments[0];
+        if (Math.abs(head.pos.x) < CONFIG.WATER_WIDTH/2 + 1) {
+          // Worm is near water channel
+          if (Math.random() < dt * 5) {
+            this.ripples.push({
+              x: head.pos.x + (Math.random() - 0.5) * 0.5,
+              z: head.pos.z,
+              radius: 0.1,
+              maxRadius: 3,
+              life: 2,
+              intensity: 0.5
+            });
+          }
+        }
+      }
+    },
+    addPulseRipple: function(x, z, strength) {
+      this.ripples.push({
+        x: x, z: z,
+        radius: 0.1,
+        maxRadius: CONFIG.WATER_RIPPLE_MAX_RADIUS * strength,
+        life: 3,
+        intensity: 0.8 * strength
+      });
+      Audio.playTone(200, 0.3, 'sine', 0.1);
+    },
+    onResonance: function(event) {
+      if (event.type === 'PULSE') {
+        var dx = event.data.pos.x;
+        var dz = event.data.pos.z;
+        if (Math.abs(dx) < CONFIG.WATER_WIDTH/2 + 2) {
+          this.addPulseRipple(dx, dz, event.data.strength);
+          console.log('[WaterChannel] Pulse received, rippling');
+        }
+      }
+    },
+    render: function(ctx, renderer) {
+      if (!Camera) return;
+
+      // Draw water surface
+      var waterPoly = {
+        points: [
+          Vec3.create(-CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_START),
+          Vec3.create(CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_START),
+          Vec3.create(CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_END),
+          Vec3.create(-CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_END)
+        ],
+        color: CONFIG.WATER_DARK
+      };
+      var poly = renderer.projectPolygon(waterPoly.points, waterPoly.color, 0.02);
+      if (poly) poly.draw(ctx);
+
+      // Draw ripples
+      for (var i = 0; i < this.ripples.length; i++) {
+        var r = this.ripples[i];
+        var screen = Vec3.create();
+        if (!Camera.worldToScreen(Vec3.create(r.x, CONFIG.GROUND_Y + 0.02, r.z), screen)) continue;
+        if (screen.z <= 0 || screen.z >= 1) continue;
+
+        var screenRadius = r.radius * renderer.height * 0.03 / (1 + screen.z);
+        if (screenRadius < 1) continue;
+
+        var lifeRatio = r.life / 2;
+        ctx.strokeStyle = 'rgba(26, 53, 80,' + (r.intensity * lifeRatio * 0.5) + ')';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(screen.x, screen.y, screenRadius, 0, TAU);
+        ctx.stroke();
+
+        // Inner highlight
+        ctx.strokeStyle = 'rgba(255,243,214,' + (r.intensity * lifeRatio * 0.3) + ')';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(screen.x, screen.y, screenRadius * 0.7, 0, TAU);
+        ctx.stroke();
+      }
+    },
+  };
+
+  // Register all Stage 2 objects
+  Objects.register('metalCan', MetalCan);
+  Objects.register('interactiveWindow', InteractiveWindow);
+  Objects.register('bell', Bell);
+  Objects.register('hiddenSymbol', HiddenSymbol);
+  Objects.register('waterChannel', WaterChannel);
+
+  /* ============================================================
+     STAGE 3 OBJECTS — Moths, Night Blooms, Wall Plants, Environmental Memory, Hidden Passage Glyphs
+     ============================================================ */
+
+  // --- MOTHS ---
+  var Moths = {
+    list: [],
+    init: function() {
+      var rng = createRNG(0xC0000002);
+      for (var i = 0; i < CONFIG.MOTH_COUNT; i++) {
+        this.list.push({
+          pos: Vec3.create(
+            (rng() - 0.5) * 20,
+            1 + rng() * 3,
+            -15 + rng() * 40
+          ),
+          velocity: Vec3.create((rng() - 0.5) * CONFIG.MOTH_SPEED, (rng() - 0.5) * CONFIG.MOTH_SPEED * 0.5, (rng() - 0.5) * CONFIG.MOTH_SPEED),
+          flutterPhase: rng() * TAU,
+          target: null,
+          state: 'WANDERING', // WANDERING, ATTRACTED, FOLLOWING, REACTING
+          reactionTimer: 0,
+          size: 0.8 + rng() * 0.5,
+        });
+      }
+      console.log('[Moths] Initialized', this.list.length, 'moths');
+    },
+    update: function(dt) {
+      var worm = GameState.worm;
+      var wormLightPos = worm && worm.segments.length > 0 ? worm.segments[0].pos : null;
+      var lightRadius = wormLightPos ? 5 : 0;
+
       for (var i = 0; i < this.list.length; i++) {
-        var pos = CONFIG.LAMP_POSITIONS[i];
-        this.list[i].x = pos.x * W; this.list[i].y = pos.y * H;
-      }
-    },
+        var m = this.list[i];
+        m.flutterPhase += CONFIG.MOTH_FLUTTER_SPEED * dt;
 
-    update: function(dt, swarmX, swarmY, pulseReactions) {
-      try {
-        // Wake via pulse
-        for (var i = 0; i < this.list.length; i++) {
-          var l = this.list[i]; if (l.state === LAMP_AWAKE) continue;
-          for (var r = 0; r < pulseReactions.length; r++) {
-            var pr = pulseReactions[r];
-            var dx = l.x - pr.x, dy = l.y - pr.y;
-            var dist = Math.sqrt(dx * dx + dy * dy);
-            var pulseRadius = W * (CONFIG.PULSE_MIN_RADIUS + CONFIG.PULSE_RANGE * pr.strength);
-            if (dist <= pulseRadius && pr.strength >= CONFIG.LAMP_WAKE_STRENGTH) { this.wakeLamp(i, pr.strength); break; }
+        // Determine nearest light source
+        var nearestLight = null;
+        var nearestDist = Infinity;
+        if (wormLightPos) {
+          var dx = m.pos.x - wormLightPos.x;
+          var dz = m.pos.z - wormLightPos.z;
+          var dist = Math.sqrt(dx*dx + dz*dz);
+          if (dist < lightRadius) {
+            nearestLight = wormLightPos;
+            nearestDist = dist;
           }
         }
 
-        // NEAR/HIDDEN
-        var hintRad = CONFIG.LAMP_HINT_RADIUS * W;
-        for (var i = 0; i < this.list.length; i++) {
-          var l = this.list[i]; if (l.state === LAMP_AWAKE) continue;
-          var dx = l.x - swarmX, dy = l.y - swarmY;
-          var dist = Math.sqrt(dx * dx + dy * dy);
-          l.state = (dist < hintRad) ? LAMP_NEAR : LAMP_HIDDEN;
-        }
-
-        // Wake anim & song glow
-        for (var i = 0; i < this.list.length; i++) {
-          var l = this.list[i];
-          if (l.wakeAnim > 0) l.wakeAnim = Math.min(1, l.wakeAnim + dt / CONFIG.LAMP_WAKE_DURATION);
-          if (l.songGlow > 0) l.songGlow = Math.max(0, l.songGlow - dt * 2);
-        }
-
-        // Glimmer timer
-        if (!this.hasWokenAny) {
-          this.glimmerTimer += dt;
-          if (this.glimmerTimer >= CONFIG.LAMP_GLIMMER_TIME) {
-            var nearest = -1, nearestDist = Infinity;
-            for (var i = 0; i < this.list.length; i++) {
-              if (this.list[i].state !== LAMP_AWAKE) {
-                var dx = this.list[i].x - swarmX, dy = this.list[i].y - swarmY;
-                var dist = Math.sqrt(dx * dx + dy * dy);
-                if (dist < nearestDist) { nearestDist = dist; nearest = i; }
+        // State machine
+        switch (m.state) {
+          case 'WANDERING':
+            m.velocity.x += (Math.random() - 0.5) * 0.1;
+            m.velocity.z += (Math.random() - 0.5) * 0.1;
+            m.velocity.x *= 0.98;
+            m.velocity.z *= 0.98;
+            if (nearestLight && nearestDist < CONFIG.MOTH_WANDER_RADIUS) {
+              m.state = 'ATTRACTED';
+              m.target = nearestLight;
+            }
+            break;
+          case 'ATTRACTED':
+            if (m.target) {
+              var dx = m.target.x - m.pos.x;
+              var dz = m.target.z - m.pos.z;
+              var dist = Math.sqrt(dx*dx + dz*dz);
+              if (dist > 0.5) {
+                var force = Math.min(1, 2 / dist);
+                m.velocity.x += (dx / dist) * force * CONFIG.MOTH_LIGHT_ATTRACTION * dt;
+                m.velocity.z += (dz / dist) * force * CONFIG.MOTH_LIGHT_ATTRACTION * dt;
+              } else {
+                m.state = 'FOLLOWING';
               }
             }
-            if (nearest >= 0) this.list[nearest].glimmer = Math.min(1, this.list[nearest].glimmer + dt * 0.5);
-          }
-        } else this.glimmerTimer = 0;
-
-        // All awake check
-        var awakeCount = 0; for (var i = 0; i < this.list.length; i++) if (this.list[i].state === LAMP_AWAKE) awakeCount++;
-        if (awakeCount === 3 && !this.allAwake) {
-          this.allAwake = true; this.allAwakeTime = swarm.time;
-          recording.phase = 'ENDING'; wallPictures.dawnStartTime = swarm.time; audio.startDawnPad();
+            if (!wormLightPos || Vec3.length(Vec3.create(m.pos.x - wormLightPos.x, 0, m.pos.z - wormLightPos.z)) > CONFIG.MOTH_WANDER_RADIUS * 1.5) {
+              m.state = 'WANDERING';
+              m.target = null;
+            }
+            break;
+          case 'FOLLOWING':
+            if (wormLightPos) {
+              var dx = wormLightPos.x - m.pos.x;
+              var dz = wormLightPos.z - m.pos.z;
+              var dist = Math.sqrt(dx*dx + dz*dz);
+              if (dist > 0.3) {
+                m.velocity.x += (dx / dist) * 2 * dt;
+                m.velocity.z += (dz / dist) * 2 * dt;
+              }
+            }
+            if (!wormLightPos) m.state = 'WANDERING';
+            break;
+          case 'REACTING':
+            m.reactionTimer -= dt;
+            if (m.reactionTimer <= 0) m.state = 'WANDERING';
+            break;
         }
 
-        this.updateAudioHum(swarmX, swarmY);
-      } catch (e) { recordError(e, 'lamps.update'); }
-    },
+        // Apply velocity
+        m.pos.x += m.velocity.x * dt;
+        m.pos.z += m.velocity.z * dt;
+        m.pos.y = 1 + Math.sin(Engine.time * 2 + i) * 0.3; // gentle hover
 
-    wakeLamp: function(index, pulseStrength) {
-      var l = this.list[index]; if (l.state === LAMP_AWAKE) return;
-      l.state = LAMP_AWAKE; l.wakeAnim = 0.001; this.hasWokenAny = true; this.glimmerTimer = 0;
-      world.lampLights.push({ x: l.x, y: l.y, radius: CONFIG.LAMP_LIGHT_RADIUS * W });
-      audio.playLampNote(l.noteIndex);
-      try { if (navigator.vibrate) navigator.vibrate(20); } catch (e) {}
-      recording.recordLampWake(l.x, l.y, l.noteIndex, l.noteIndex);
-      wallPictures.startPicture(index);
-    },
-
-    updateAudioHum: function(swarmX, swarmY) {
-      var nearest = -1, nearestDist = Infinity;
-      for (var i = 0; i < this.list.length; i++) {
-        if (this.list[i].state !== LAMP_AWAKE) {
-          var dx = this.list[i].x - swarmX, dy = this.list[i].y - swarmY;
-          var dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist < nearestDist) { nearestDist = dist; nearest = i; }
-        }
+        // Bounds
+        var bound = 25;
+        m.pos.x = clamp(m.pos.x, -bound, bound);
+        m.pos.z = clamp(m.pos.z, -30, 60);
       }
-      if (nearest >= 0) {
-        var maxDist = CONFIG.LAMP_HINT_RADIUS * W * 1.5;
-        audio.updateHum(nearest, nearestDist, maxDist);
-        if (nearestDist < W * 0.08 && navigator.vibrate) { try { navigator.vibrate(8); } catch (e) {} }
-      } else { audio.stopHum(); }
     },
-
-    draw: function(context, time) {
-      try {
+    onResonance: function(event) {
+      if (event.type === 'PULSE') {
         for (var i = 0; i < this.list.length; i++) {
-          var l = this.list[i];
-          if (l.state === LAMP_AWAKE) {
-            var pulseGlow = 0.5 + 0.5 * Math.sin(finite(time, 0) * 2);
-            var radius = CONFIG.LAMP_LIGHT_RADIUS * W * (1 + pulseGlow * 0.1);
-            var glowA = 0.4 + pulseGlow * 0.2 + l.songGlow * 0.5;
-            context.globalAlpha = Math.min(1, glowA);
-            context.drawImage(glowWarm, l.x - radius, l.y - radius, radius * 2, radius * 2);
-            context.globalAlpha = 0.8; context.fillStyle = CONFIG.WARM_WHITE;
-            context.beginPath(); context.arc(l.x, l.y, W * 0.015, 0, TAU); context.fill();
-          } else if (l.state === LAMP_NEAR) {
-            var breathe = 0.5 + 0.5 * Math.sin(finite(time, 0) * 1.5);
-            var radius = W * 0.08 * (0.8 + 0.2 * breathe);
-            var glimmerBoost = l.glimmer * 0.5;
-            context.globalAlpha = (0.1 + 0.15 * breathe + glimmerBoost);
-            context.drawImage(glowWarm, l.x - radius, l.y - radius, radius * 2, radius * 2);
-          } else if (l.state === LAMP_HIDDEN && l.glimmer > 0) {
-            var radius = W * 0.04;
-            context.globalAlpha = 0.05 + l.glimmer * 0.1;
-            context.drawImage(glowWarm, l.x - radius, l.y - radius, radius * 2, radius * 2);
-          }
-          if (l.wakeAnim > 0 && l.wakeAnim < 1) {
-            var t = l.wakeAnim, easeT = easeOutQuad(t);
-            var flareR = W * 0.2 * easeT;
-            context.globalAlpha = (1 - t) * 0.6; context.strokeStyle = CONFIG.WARM_WHITE; context.lineWidth = 3 * (1 - t);
-            context.beginPath(); context.arc(l.x, l.y, flareR, 0, TAU); context.stroke();
-            if (!l.particlesSpawned && t > 0.3) { l.particlesSpawned = true; swarm.addParticles(l.x, l.y, CONFIG.LAMP_PARTICLES_GAIN); }
+          var m = this.list[i];
+          var dx = m.pos.x - event.data.pos.x;
+          var dz = m.pos.z - event.data.pos.z;
+          var dist = Math.sqrt(dx*dx + dz*dz);
+          if (dist < 6) {
+            m.state = 'REACTING';
+            m.reactionTimer = CONFIG.MOTH_REACTION_DURATION;
+            m.velocity.x += (dx / (dist || 1)) * event.data.strength * 2;
+            m.velocity.z += (dz / (dist || 1)) * event.data.strength * 2;
           }
         }
-        context.globalAlpha = 1;
-      } catch (e) { recordError(e, 'lamps.draw'); }
-    }
+      }
+    },
+    render: function(ctx, renderer) {
+      if (!Camera) return;
+      for (var i = 0; i < this.list.length; i++) {
+        var m = this.list[i];
+        var screen = Vec3.create();
+        if (!Camera.worldToScreen(m.pos, screen) || screen.z <= 0 || screen.z >= 1) continue;
+
+        var size = CONFIG.MOTH_SIZE * renderer.height * 0.02 / (1 + screen.z);
+        if (size < 0.5) continue;
+
+        var wingSpread = Math.sin(m.flutterPhase) * 0.5 + 0.5;
+
+        ctx.save();
+        ctx.translate(screen.x, screen.y);
+        ctx.rotate(Math.atan2(m.velocity.z || 0.1, m.velocity.x || 0.1));
+
+        // Wings
+        ctx.globalCompositeOperation = 'lighter';
+        var wingGrad = ctx.createRadialGradient(-size * 0.5, 0, 0, -size * 0.5, 0, size * 1.5);
+        wingGrad.addColorStop(0, 'rgba(232,224,208,0.6)');
+        wingGrad.addColorStop(1, 'rgba(232,224,208,0)');
+        ctx.fillStyle = wingGrad;
+        ctx.beginPath();
+        ctx.ellipse(-size * wingSpread, 0, size * 1.5 * wingSpread, size * 0.6, -0.3, 0, TAU);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(size * wingSpread, 0, size * 1.5 * wingSpread, size * 0.6, 0.3, 0, TAU);
+        ctx.fill();
+
+        // Body
+        ctx.fillStyle = CONFIG.MOTH_BODY;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, size * 0.4, size * 0.15, 0, 0, TAU);
+        ctx.fill();
+
+        ctx.restore();
+      }
+    },
   };
 
-  /* ============================================================
-     MOTHS
-     ============================================================ */
-  var moths = [];
-  for (var m = 0; m < CONFIG.MOTH_COUNT; m++) {
-    moths.push({ x: Math.random() * W, y: Math.random() * H, vx: rand(-1, 1) * CONFIG.MOTH_SPEED * W, vy: rand(-1, 1) * CONFIG.MOTH_SPEED * W, wingPhase: Math.random() * TAU, size: rand(0.8, 1.4), color: Math.random() < 0.5 ? 'warm' : 'cool' });
-  }
+  // --- NIGHT BLOOMS ---
+  var NightBlooms = {
+    list: [],
+    init: function() {
+      var rng = createRNG(0xC0000003);
+      var positions = [
+        { x: -4, z: 28 }, { x: 4, z: 32 }, { x: -6, z: 36 },
+        { x: 2, z: 40 }, { x: -3, z: 44 }, { x: 5, z: 34 },
+        { x: -5, z: 48 }, { x: 1, z: 52 }
+      ];
+      for (var i = 0; i < CONFIG.BLOOM_COUNT && i < positions.length; i++) {
+        var pos = positions[i];
+        this.list.push({
+          pos: Vec3.create(pos.x, 0.3, pos.z),
+          openProgress: 0,
+          targetOpen: 0,
+          bloomPhase: rng() * TAU,
+          chainTimer: 0,
+          hasBloomed: false,
+        });
+      }
+      console.log('[NightBlooms] Initialized', this.list.length, 'blooms');
+    },
+    update: function(dt) {
+      var worm = GameState.worm;
+      var wormLightPos = worm && worm.segments.length > 0 ? worm.segments[0].pos : null;
 
-  function updateMoths(dt, pulseReactions) {
-    try {
-      for (var i = 0; i < moths.length; i++) {
-        var m = moths[i]; m.wingPhase += CONFIG.MOTH_WING_SPEED * dt; m.x += m.vx * dt; m.y += m.vy * dt;
-        for (var r = 0; r < pulseReactions.length; r++) {
-          var pr = pulseReactions[r]; var dx = m.x - pr.x, dy = m.y - pr.y; var dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist < W * 0.5 && dist > 0.001) { var force = (1 - dist / (W * 0.5)) * pr.strength * 0.5 * W; m.vx += (dx / dist) * force * dt; m.vy += (dy / dist) * force * dt; }
+      for (var i = 0; i < this.list.length; i++) {
+        var b = this.list[i];
+        var lightLevel = 0;
+
+        // Check worm light
+        if (wormLightPos) {
+          var dx = b.pos.x - wormLightPos.x;
+          var dz = b.pos.z - wormLightPos.z;
+          var dist = Math.sqrt(dx*dx + dz*dz);
+          if (dist < 5) lightLevel = Math.max(lightLevel, 1 - dist / 5);
         }
-        m.vx *= Math.pow(0.95, dt * 60); m.vy *= Math.pow(0.95, dt * 60);
-        if (m.x < -50) m.x = W + 50; if (m.x > W + 50) m.x = -50;
-        if (m.y < -50) m.y = H + 50; if (m.y > H + 50) m.y = -50;
-      }
-    } catch (e) { recordError(e, 'updateMoths'); }
-  }
 
-  function drawMoth(context, m, lightAlpha) {
-    var alpha = clamp(finite(lightAlpha, 0) * 0.8 + 0.05, 0, 1); if (alpha < 0.05) return;
-    var wingSpread = Math.sin(m.wingPhase) * 0.5 + 0.5;
-    var s = CONFIG.PARTICLE_SIZE * W * 0.4 * m.size;
-    var wingW = s * (0.5 + wingSpread * 0.8), wingH = s * 0.3;
-    context.globalAlpha = alpha; context.fillStyle = m.color === 'warm' ? CONFIG.WARM_WHITE : CONFIG.TURQUOISE;
-    context.beginPath(); context.ellipse(m.x, m.y, s * 0.3, s * 0.15, 0, 0, TAU); context.fill();
-    context.beginPath(); context.ellipse(m.x - s * 0.2, m.y, wingW, wingH, -0.3, 0, TAU); context.fill();
-    context.beginPath(); context.ellipse(m.x + s * 0.2, m.y, wingW, wingH, 0.3, 0, TAU); context.fill();
-  }
+        // Check environmental memory
+        if (EnvironmentalMemory && EnvironmentalMemory.getLightAt(b.pos.x, b.pos.z) > 0) {
+          lightLevel = Math.max(lightLevel, EnvironmentalMemory.getLightAt(b.pos.x, b.pos.z));
+        }
 
-  function getLightAtPoint(x, y) {
-    var maxLight = 0;
-    var lightRad = (swarm.state === GATHER) ? CONFIG.LIGHT_RADIUS_GATHER * W : CONFIG.LIGHT_RADIUS * W;
-    for (var i = 0; i < swarm.active; i++) {
-      var dx = x - swarm.px[i], dy = y - swarm.py[i]; var dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < lightRad) maxLight = Math.max(maxLight, 1 - dist / lightRad);
-    }
-    for (var j = 0; j < world.lampLights.length; j++) {
-      var l = world.lampLights[j]; var dx = x - l.x, dy = y - l.y; var dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < l.radius) maxLight = Math.max(maxLight, (1 - dist / l.radius) * 0.7);
-    }
-    return maxLight;
-  }
+        // Check nearby blooms (chain reaction)
+        if (b.chainTimer > 0) {
+          b.chainTimer -= dt;
+          b.targetOpen = Math.max(b.targetOpen, 0.5);
+        }
 
-  /* ============================================================
-     ONBOARDING HINTS
-     ============================================================ */
-  var onboarding = {
-    lastTouchTime: 0, ghostPhase: 0, ghostProgress: 0, ghostDirection: 1, hintTimer: 0, hasPulsed: false, ghostTargetLamp: 0,
-    reset: function() { this.lastTouchTime = performance.now() / 1000; this.ghostPhase = 0; this.ghostProgress = 0; this.ghostDirection = 1; this.hintTimer = 0; this.hasPulsed = false; },
-    onTouch: function() { this.lastTouchTime = performance.now() / 1000; },
-    onPulse: function() { this.hasPulsed = true; },
-    update: function(dt, swarmX, swarmY) {
-      if (recording.phase !== 'PLAYING') return;
-      var now = performance.now() / 1000; var idleTime = now - this.lastTouchTime;
-      if (idleTime >= CONFIG.GHOST_DELAY && !this.hasPulsed) {
-        var lamp = lamps.list[this.ghostTargetLamp]; var cycleSpeed = 0.3;
-        this.ghostProgress += this.ghostDirection * dt / cycleSpeed;
-        if (this.ghostProgress >= 1) { this.ghostProgress = 1; this.ghostDirection = -1; }
-        else if (this.ghostProgress <= 0) { this.ghostProgress = 0; this.ghostDirection = 1; }
-        this.ghostPhase = 1;
-      } else { this.ghostPhase = Math.max(0, this.ghostPhase - dt * 2); this.ghostProgress = 0; this.ghostDirection = 1; }
-      var lamp1 = lamps.list[0]; var dx = swarmX - lamp1.x, dy = swarmY - lamp1.y; var distToLamp1 = Math.sqrt(dx * dx + dy * dy); var hintDist = CONFIG.HINT_DISTANCE * W;
-      if (!this.hasPulsed && distToLamp1 < hintDist && swarm.state !== GATHER) this.hintTimer += dt; else this.hintTimer = 0;
-    },
-    drawGhost: function(context) {
-      if (this.ghostPhase <= 0) return;
-      var lamp = lamps.list[this.ghostTargetLamp];
-      var x = swarm.leaderX + (lamp.x - swarm.leaderX) * this.ghostProgress;
-      var y = swarm.leaderY + (lamp.y - swarm.leaderY) * this.ghostProgress;
-      var alpha = this.ghostPhase * 0.3; var pulse = 0.7 + 0.3 * Math.sin(performance.now() / 200);
-      context.globalAlpha = alpha;
-      context.drawImage(glowWarm, x - W * 0.04 * pulse, y - W * 0.04 * pulse, W * 0.08 * pulse, W * 0.08 * pulse);
-    },
-    drawHint: function(context) {
-      if (this.hintTimer < CONFIG.HINT_DELAY || this.hasPulsed) return;
-      var t = clamp((this.hintTimer - CONFIG.HINT_DELAY) / 2, 0, 1);
-      var alpha = t * 0.4; var radius = lerp(W * 0.15, W * 0.06, t);
-      context.globalAlpha = alpha; context.strokeStyle = CONFIG.WARM_WHITE; context.lineWidth = 2;
-      context.beginPath(); context.arc(swarm.leaderX, swarm.leaderY, radius, 0, TAU); context.stroke();
-    }
-  };
-
-  /* ============================================================
-     RECORDING
-     ============================================================ */
-  var recording = { path: [], pulses: [], lampWakes: [], lastRecordTime: 0, phase: 'PLAYING', nightCount: 0, songPlayed: false, songNotes: [], songPulses: [],
-    reset: function() { this.path = []; this.pulses = []; this.lampWakes = []; this.lastRecordTime = 0; this.phase = 'PLAYING'; this.songPlayed = false; this.songNotes = []; this.songPulses = []; },
-    recordLeader: function(x, y, speed, t) { if (t - this.lastRecordTime >= CONFIG.RECORD_INTERVAL) { this.path.push({ x: x / W, y: y / H, speed: speed, t: t }); this.lastRecordTime = t; } },
-    recordPulse: function(x, y, strength, t) { this.pulses.push({ x: x / W, y: y / H, strength: strength, t: t }); },
-    recordLampWake: function(x, y, lampIndex, note, t) { this.lampWakes.push({ x: x / W, y: y / H, lampIndex: lampIndex, note: note, t: t }); }
-  };
-
-  /* ============================================================
-     AUTO-TEST SIMULATION (for verification)
-     ============================================================ */
-  var autoTest = {
-    active: false,
-    phase: 'idle',
-    lampIndex: 0,
-    pulseTimer: 0,
-    waitTimer: 0,
-    runCount: 0,
-    maxRuns: 5,
-    step: 0,
-    steps: [
-      { type: 'pulse', lamp: 0, strength: 0.4, delay: 0.5 },
-      { type: 'pulse', lamp: 1, strength: 0.4, delay: 2.0 },
-      { type: 'pulse', lamp: 2, strength: 0.4, delay: 2.0 },
-      { type: 'wait_ending', delay: 14.0 },
-      { type: 'reset' }
-    ]
-  };
-
-  function startAutoTest() {
-    if (autoTest.active) return;
-    autoTest.active = true;
-    autoTest.phase = 'pulsing';
-    autoTest.lampIndex = 0;
-    autoTest.pulseTimer = 0;
-    autoTest.waitTimer = 0;
-    autoTest.runCount = 0;
-    autoTest.step = 0;
-    console.log('[AutoTest] START - Run 1/5');
-    // Visual debug - set a flag we can check
-    window.__autoTestDebug = 'START';
-  }
-
-  function updateAutoTest(dt) {
-    if (!autoTest.active) return;
-
-    var step = autoTest.steps[autoTest.step];
-    if (!step) { autoTest.active = false; return; }
-
-    if (step.type === 'pulse' && autoTest.pulseTimer >= step.delay) {
-      var lamp = lamps.list[step.lamp];
-      if (lamp && lamp.state !== LAMP_AWAKE) {
-        swarm.leaderX = lamp.x;
-        swarm.leaderY = lamp.y;
-        swarm.energy = finite(step.strength, 0.4);
-        swarm.state = GATHER;
-        swarm.releasePulse();
-        console.log('[AutoTest] Pulse lamp ' + (step.lamp + 1) + ' strength ' + (step.strength || 0.4) + ' at ' + swarm.time.toFixed(1) + 's');
-      }
-      autoTest.step++;
-      autoTest.pulseTimer = 0;
-    } else if (step.type === 'wait_ending' && autoTest.waitTimer >= step.delay) {
-      autoTest.step++;
-      autoTest.waitTimer = 0;
-    } else if (step.type === 'reset') {
-      fullReset();
-      autoTest.runCount++;
-      if (autoTest.runCount >= autoTest.maxRuns) {
-        autoTest.active = false;
-        console.log('[AutoTest] COMPLETED ' + autoTest.maxRuns + ' runs successfully');
-      } else {
-        autoTest.step = 0;
-        autoTest.pulseTimer = 0;
-        autoTest.waitTimer = 0;
-        console.log('[AutoTest] START - Run ' + (autoTest.runCount + 1) + '/5');
-      }
-    }
-
-    if (step.type === 'pulse') autoTest.pulseTimer += dt;
-    else if (step.type === 'wait_ending') autoTest.waitTimer += dt;
-  }
-
-  /* ============================================================
-     INPUT + DEBUG TRIPLE-TAP
-     ============================================================ */
-  var input = { down: false, id: null, x: 0, y: 0, speed: 0, lastMoveTime: 0, lastTapTime: 0, lastTapX: 0, lastTapY: 0 };
-  var debugPressTimer = 0, debugPressActive = false;
-  var debugTapCount = 0, debugLastTap = 0;
-
-  canvas.addEventListener('pointerdown', function (e) {
-    if (input.id !== null) return;
-    input.id = e.pointerId; input.down = true; input.x = e.clientX; input.y = e.clientY; input.speed = 0; input.lastMoveTime = performance.now();
-
-    // Long-press top-right for 2s = auto-play test
-    var now = performance.now();
-    var debugZone = W * 0.15;
-    if (input.x > W - debugZone && input.y < debugZone) {
-      debugPressActive = true;
-      debugPressTimer = now;
-    }
-
-    // Triple-tap bottom-left for debug overlay
-    if (now - debugLastTap < 500 && input.x < debugZone && input.y > H - debugZone && input.lastTapX < debugZone && input.lastTapY > H - debugZone) {
-      debugTapCount++;
-      if (debugTapCount >= 3) { toggleDebugOverlay(); debugTapCount = 0; }
-    } else { debugTapCount = 1; }
-    debugLastTap = now; input.lastTapTime = now; input.lastTapX = input.x; input.lastTapY = input.y;
-
-    // Double-tap top-left reset
-    var resetZone = CONFIG.DOUBLE_TAP_RADIUS * W;
-    if (now / 1000 - input.lastTapTime < CONFIG.DOUBLE_TAP_WINDOW && input.x < resetZone && input.y < resetZone && input.lastTapX < resetZone && input.lastTapY < resetZone) { fullReset(); }
-
-    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-    if (recording.phase === 'PLAYING') swarm.onPointerDown(input.x, input.y);
-    onboarding.onTouch(); audio.resume(); e.preventDefault();
-  }, { passive: false });
-
-  canvas.addEventListener('pointermove', function (e) {
-    if (input.id !== e.pointerId) return;
-    var now = performance.now(); var dx = e.clientX - input.x, dy = e.clientY - input.y; var dt = Math.max(0.001, (now - input.lastMoveTime) / 1000);
-    var inst = Math.sqrt(dx * dx + dy * dy) / dt; input.speed = lerp(input.speed, inst, 0.5); input.x = e.clientX; input.y = e.clientY; input.lastMoveTime = now;
-    if (recording.phase === 'PLAYING') swarm.onPointerMove(input.x, input.y); onboarding.onTouch(); e.preventDefault();
-  }, { passive: false });
-
-  function endPointer(e, cancelled) {
-    if (input.id !== e.pointerId) return;
-    var now = performance.now();
-    if (debugPressActive && now - debugPressTimer >= 2000) {
-      // Long press detected - start auto-play
-      debugPressActive = false;
-      startAutoPlay();
-    } else {
-      debugPressActive = false;
-    }
-    input.down = false; input.id = null; input.speed = 0;
-    try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
-    if (recording.phase === 'PLAYING') { if (cancelled) swarm.onPointerCancel(); else swarm.onPointerUp(); }
-    e.preventDefault();
-  }
-
-  canvas.addEventListener('pointermove', function (e) {
-    if (input.id !== e.pointerId) return;
-    var now = performance.now(); var dx = e.clientX - input.x, dy = e.clientY - input.y; var dt = Math.max(0.001, (now - input.lastMoveTime) / 1000);
-    var inst = Math.sqrt(dx * dx + dy * dy) / dt; input.speed = lerp(input.speed, inst, 0.5); input.x = e.clientX; input.y = e.clientY; input.lastMoveTime = now;
-    if (recording.phase === 'PLAYING') swarm.onPointerMove(input.x, input.y); onboarding.onTouch(); e.preventDefault();
-  }, { passive: false });
-
-  function endPointer(e, cancelled) {
-    if (input.id !== e.pointerId) return; input.down = false; input.id = null; input.speed = 0;
-    try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
-    if (recording.phase === 'PLAYING') { if (cancelled) swarm.onPointerCancel(); else swarm.onPointerUp(); }
-    e.preventDefault();
-  }
-
-  canvas.addEventListener('pointerup', function (e) { endPointer(e, false); }, { passive: false });
-  canvas.addEventListener('pointercancel', function (e) { endPointer(e, true); }, { passive: false });
-
-  window.addEventListener('blur', function () { if (input.id !== null) { input.down = false; input.id = null; input.speed = 0; swarm.onPointerCancel(); } });
-  canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
-
-  function fullReset() {
-    try { swarm.init(); } catch (e) { recordError(e, 'fullReset.swarm'); }
-    try { world.pulseReactions = []; world.lampLights = []; world.dust = []; for (var d = 0; d < CONFIG.DUST_COUNT; d++) world.dust.push({ x: Math.random() * W, y: Math.random() * H, vx: rand(-1, 1) * CONFIG.DUST_SPEED * W, vy: rand(-1, 1) * CONFIG.DUST_SPEED * W, size: rand(0.5, 1.5), alpha: rand(0.1, 0.4) }); } catch (e) { recordError(e, 'fullReset.world'); }
-    try { lamps.init(); } catch (e) { recordError(e, 'fullReset.lamps'); }
-    try { wallPictures.init(); } catch (e) { recordError(e, 'fullReset.wallPictures'); }
-    try { onboarding.reset(); } catch (e) { recordError(e, 'fullReset.onboarding'); }
-    try { recording.reset(); } catch (e) { recordError(e, 'fullReset.recording'); }
-    try { audio.stopHum(); audio.stopDawnPad(); } catch (e) { recordError(e, 'fullReset.audio'); }
-    dawnProgress = 0;
-  }
-
-  /* ============================================================
-     SWARM
-     ============================================================ */
-  var FLOW = 0, GATHER = 1;
-
-  var swarm = {
-    ready: false, state: FLOW, energy: 0, gatherTimer: 0, time: 0,
-    leaderX: 0, leaderY: 0, targetX: 0, targetY: 0, active: CONFIG.START_PARTICLES,
-    px: new Float32Array(CONFIG.MAX_PARTICLES), py: new Float32Array(CONFIG.MAX_PARTICLES),
-    vx: new Float32Array(CONFIG.MAX_PARTICLES), vy: new Float32Array(CONFIG.MAX_PARTICLES),
-    ox: new Float32Array(CONFIG.MAX_PARTICLES), oy: new Float32Array(CONFIG.MAX_PARTICLES),
-    stiff: new Float32Array(CONFIG.MAX_PARTICLES), damp: new Float32Array(CONFIG.MAX_PARTICLES),
-    size: new Float32Array(CONFIG.MAX_PARTICLES), pulses: [], flash: 0,
-
-    init: function () {
-      this.active = CONFIG.START_PARTICLES; this.leaderX = W * 0.5; this.leaderY = H * 0.85;
-      this.targetX = this.leaderX; this.targetY = this.leaderY;
-      for (var i = 0; i < CONFIG.MAX_PARTICLES; i++) {
-        var a = Math.random() * TAU, r = Math.sqrt(Math.random());
-        this.ox[i] = Math.cos(a) * r; this.oy[i] = Math.sin(a) * r;
-        this.stiff[i] = rand(CONFIG.SPRING_MIN, CONFIG.SPRING_MAX);
-        this.damp[i] = rand(CONFIG.DAMP_MIN, CONFIG.DAMP_MAX);
-        this.size[i] = rand(0.6, 1.4);
-        var spread = CONFIG.BASE_SPREAD * W;
-        this.px[i] = this.leaderX + this.ox[i] * spread; this.py[i] = this.leaderY + this.oy[i] * spread;
-        this.vx[i] = 0; this.vy[i] = 0;
-      }
-      this.ready = true;
-    },
-
-    onResize: function (sx, sy) {
-      for (var i = 0; i < CONFIG.MAX_PARTICLES; i++) { this.px[i] *= sx; this.py[i] *= sy; }
-      this.leaderX *= sx; this.leaderY *= sy; this.targetX *= sx; this.targetY *= sy; this.pulses.length = 0; this.flash = 0;
-    },
-
-    onPointerDown: function (x, y) { this.targetX = x; this.targetY = y; this.state = FLOW; this.energy = 0; this.gatherTimer = 0; },
-    onPointerMove: function (x, y) { this.targetX = x; this.targetY = y; },
-
-    onPointerUp: function () {
-      if (this.state === GATHER && this.energy >= CONFIG.MIN_PULSE_ENERGY) this.releasePulse();
-      else { this.state = FLOW; this.energy = 0; this.gatherTimer = 0; }
-    },
-
-    onPointerCancel: function () { this.state = FLOW; this.energy = 0; this.gatherTimer = 0; },
-
-    releasePulse: function () {
-      var strength = clamp(this.energy, 0, 1); var cx = this.leaderX; var cy = this.leaderY;
-      this.pulses.push({ x: cx, y: cy, strength: strength, age: 0 });
-      if (this.pulses.length > CONFIG.PULSE_MAX) this.pulses.shift();
-
-      var burst = CONFIG.PULSE_BURST * W * strength;
-      for (var i = 0; i < this.active; i++) {
-        var dx = this.px[i] - cx, dy = this.py[i] - cy; var d = Math.sqrt(dx * dx + dy * dy) + 0.001;
-        var falloff = 1 / (1 + d / (W * 0.25));
-        this.vx[i] += (dx / d) * burst * falloff; this.vy[i] += (dy / d) * burst * falloff;
-      }
-      world.addPulseReaction(cx, cy, strength); audio.playPulseSound(strength);
-      recording.recordPulse(cx, cy, strength, this.time); onboarding.onPulse();
-      this.flash = Math.min(1, this.flash + 0.5 + 0.5 * strength); this.state = FLOW; this.energy = 0; this.gatherTimer = 0;
-    },
-
-    addParticles: function(x, y, count) {
-      var toAdd = Math.min(count, CONFIG.MAX_PARTICLES - this.active);
-      for (var i = 0; i < toAdd; i++) {
-        var idx = this.active + i; var a = Math.random() * TAU; var r = Math.sqrt(Math.random());
-        this.ox[idx] = Math.cos(a) * r; this.oy[idx] = Math.sin(a) * r;
-        this.stiff[idx] = rand(CONFIG.SPRING_MIN, CONFIG.SPRING_MAX);
-        this.damp[idx] = rand(CONFIG.DAMP_MIN, CONFIG.DAMP_MAX);
-        this.size[idx] = rand(0.6, 1.4);
-        var spread = CONFIG.BASE_SPREAD * W * 0.5;
-        this.px[idx] = x + this.ox[idx] * spread; this.py[idx] = y + this.oy[idx] * spread;
-        this.vx[idx] = rand(-1, 1) * W * 0.5; this.vy[idx] = rand(-1, 1) * W * 0.5;
-      }
-      this.active += toAdd;
-    },
-
-    update: function (dt) {
-      try {
-        this.time += dt;
-
-        if (recording.phase === 'ENDING') {
-          var elapsed = this.time - wallPictures.dawnStartTime;
-          if (elapsed < CONFIG.ENDING_SWARM_RISE_DURATION) { this.leaderY -= H * 0.15 * dt / CONFIG.ENDING_SWARM_RISE_DURATION; }
-          var ang = CONFIG.IDLE_ORBIT_SPEED * dt * 0.3; var ca = Math.cos(ang), sa = Math.sin(ang);
-          for (var j = 0; j < this.active; j++) { var ox = this.ox[j], oy = this.oy[j]; this.ox[j] = ox * ca - oy * sa; this.oy[j] = ox * sa + oy * ca; }
-        } else if (input.down) {
-          var k = 1 - Math.exp(-dt * CONFIG.LEADER_SMOOTHING);
-          this.leaderX += (this.targetX - this.leaderX) * k; this.leaderY += (this.targetY - this.leaderY) * k;
+        if (lightLevel > CONFIG.BLOOM_LIGHT_THRESHOLD) {
+          b.targetOpen = Math.max(b.targetOpen, lightLevel);
         } else {
-          var ang = CONFIG.IDLE_ORBIT_SPEED * dt; var ca = Math.cos(ang), sa = Math.sin(ang);
-          for (var j = 0; j < this.active; j++) { var ox = this.ox[j], oy = this.oy[j]; this.ox[j] = ox * ca - oy * sa; this.oy[j] = ox * sa + oy * ca; }
-          this.leaderX += Math.cos(this.time * 0.23) * W * CONFIG.IDLE_DRIFT * dt;
-          this.leaderY += Math.sin(this.time * 0.19) * H * CONFIG.IDLE_DRIFT * dt;
+          b.targetOpen *= 0.99;
         }
 
-        var margin = W * 0.03; this.leaderX = clamp(this.leaderX, margin, W - margin); this.leaderY = clamp(this.leaderY, margin, H - margin);
+        b.openProgress += (b.targetOpen - b.openProgress) * dt * CONFIG.BLOOM_OPEN_SPEED;
+        b.openProgress = clamp(b.openProgress, 0, 1);
 
-        var speed = input.speed;
-        if (input.down && (performance.now() - input.lastMoveTime) > 120) speed *= Math.exp(-dt * 10);
-        var stillSpeed = CONFIG.GATHER_SPEED * (W / CONFIG.SPEED_REF_WIDTH);
-
-        if (recording.phase === 'PLAYING' && input.down) {
-          if (this.state === GATHER) { if (speed >= stillSpeed) { this.state = FLOW; this.energy = 0; this.gatherTimer = 0; } }
-          else { if (speed < stillSpeed) { this.gatherTimer += dt; if (this.gatherTimer >= CONFIG.GATHER_DELAY) { this.state = GATHER; this.energy = 0; this.gatherTimer = 0; } } else this.gatherTimer = 0; }
-        } else this.gatherTimer = 0;
-
-        if (this.state === GATHER) this.energy = Math.min(1, this.energy + dt / CONFIG.GATHER_FILL_TIME);
-        else this.energy = Math.max(0, this.energy - dt * 2);
-
-        var spread = (this.state === GATHER ? CONFIG.GATHER_SPREAD : CONFIG.BASE_SPREAD) * W;
-        var stretch = 1 + clamp(speed / (W * 1.2), 0, 1) * CONFIG.SPEED_STRETCH; spread *= stretch;
-        if (this.state === GATHER) spread *= 1 + Math.sin(this.time * CONFIG.BREATHE_SPEED) * CONFIG.BREATHE_AMOUNT;
-
-        var px = this.px, py = this.py, vx = this.vx, vy = this.vy;
-        var ox = this.ox, oy = this.oy, stiff = this.stiff, damp = this.damp;
-        var lx = this.leaderX, ly = this.leaderY;
-        for (var i = 0; i < this.active; i++) {
-          var tx = lx + ox[i] * spread, ty = ly + oy[i] * spread;
-          var ax = stiff[i] * (tx - px[i]) - damp[i] * vx[i];
-          var ay = stiff[i] * (ty - py[i]) - damp[i] * vy[i];
-          vx[i] += ax * dt; vy[i] += ay * dt; px[i] += vx[i] * dt; py[i] += vy[i] * dt;
+        if (b.openProgress > 0.8 && !b.hasBloomed) {
+          b.hasBloomed = true;
+          // Chain reaction to nearby blooms
+          for (var j = 0; j < this.list.length; j++) {
+            if (j !== i) {
+              var other = this.list[j];
+              var dx = other.pos.x - b.pos.x;
+              var dz = other.pos.z - b.pos.z;
+              var dist = Math.sqrt(dx*dx + dz*dz);
+              if (dist < CONFIG.BLOOM_CHAIN_RADIUS) {
+                other.chainTimer = CONFIG.BLOOM_CHAIN_DELAY;
+              }
+            }
+          }
+          // Environmental memory
+          if (EnvironmentalMemory) EnvironmentalMemory.recordBloom(b.pos.x, b.pos.z);
         }
-
-        for (var p = this.pulses.length - 1; p >= 0; p--) { this.pulses[p].age += dt; if (this.pulses[p].age >= CONFIG.PULSE_DURATION) this.pulses.splice(p, 1); }
-        this.flash = Math.max(0, this.flash - dt * 2.5);
-
-        if (recording.phase === 'PLAYING') {
-          var leaderSpeed = Math.sqrt(Math.pow(this.leaderX - (this.lastLeaderX || this.leaderX), 2) + Math.pow(this.leaderY - (this.lastLeaderY || this.leaderY), 2)) / dt;
-          this.lastLeaderX = this.leaderX; this.lastLeaderY = this.leaderY;
-          recording.recordLeader(this.leaderX, this.leaderY, leaderSpeed, this.time);
-        }
-      } catch (e) { recordError(e, 'swarm.update'); }
+        if (b.openProgress < 0.2) b.hasBloomed = false;
+      }
     },
-
-    draw: function (dt) {
-      try {
-        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.drawImage(bgCanvas, 0, 0, W, H);
-        updateDarknessLayer(dt);
-        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.drawImage(darknessCanvas, 0, 0, W, H);
-        world.drawPulseReactions(ctx); wallPictures.draw(ctx, this.time); lamps.draw(ctx, this.time);
-
-        var fade = 1 - Math.pow(1 - CONFIG.TRAIL_FADE, dt * 60);
-        trailCtx.globalCompositeOperation = 'destination-out'; trailCtx.globalAlpha = fade; trailCtx.fillStyle = '#000000'; trailCtx.fillRect(0, 0, W, H);
-
-        var warmA = this.state === GATHER ? (0.25 + 0.6 * this.energy) : 0.12;
-        var coolA = 0.55 - (this.state === GATHER ? 0.25 * this.energy : 0);
-        var baseSize = CONFIG.PARTICLE_SIZE * W;
-        trailCtx.globalCompositeOperation = 'lighter';
-        for (var i = 0; i < this.active; i++) {
-          var s = baseSize * this.size[i]; var x = this.px[i] - s / 2; var y = this.py[i] - s / 2;
-          trailCtx.globalAlpha = coolA * 0.5; trailCtx.drawImage(glowTurquoise, x, y, s, s);
-          trailCtx.globalAlpha = warmA * 0.5; trailCtx.drawImage(glowWarm, x, y, s, s);
+    onResonance: function(event) {
+      if (event.type === 'PULSE') {
+        for (var i = 0; i < this.list.length; i++) {
+          var b = this.list[i];
+          var dx = b.pos.x - event.data.pos.x;
+          var dz = b.pos.z - event.data.pos.z;
+          var dist = Math.sqrt(dx*dx + dz*dz);
+          if (dist < 5) {
+            b.targetOpen = Math.min(1, b.targetOpen + CONFIG.BLOOM_PULSE_BOOST * event.data.strength);
+          }
         }
-        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1; ctx.drawImage(trailCanvas, 0, 0, W, H);
-        for (var k = 0; k < this.active; k++) {
-          var s2 = baseSize * this.size[k]; var x2 = this.px[k] - s2 / 2; var y2 = this.py[k] - s2 / 2;
-          ctx.globalAlpha = coolA; ctx.drawImage(glowTurquoise, x2, y2, s2, s2);
-          ctx.globalAlpha = warmA; ctx.drawImage(glowWarm, x2, y2, s2, s2);
+      }
+    },
+    render: function(ctx, renderer) {
+      if (!Camera) return;
+      for (var i = 0; i < this.list.length; i++) {
+        var b = this.list[i];
+        if (b.openProgress < 0.05) continue;
+
+        var screen = Vec3.create();
+        if (!Camera.worldToScreen(b.pos, screen) || screen.z <= 0 || screen.z >= 1) continue;
+
+        var size = b.openProgress * 0.8 * renderer.height * 0.02 / (1 + screen.z);
+        if (size < 1) continue;
+
+        ctx.save();
+        ctx.translate(screen.x, screen.y);
+
+        // Petals (golden angle arrangement)
+        var petals = 5;
+        for (var p = 0; p < petals; p++) {
+          var angle = p * CONFIG.BLOOM_GOLDEN_ANGLE + b.bloomPhase;
+          var petalSize = size * (0.5 + b.openProgress * 0.5);
+          ctx.save();
+          ctx.rotate(angle);
+          var grad = ctx.createRadialGradient(0, 0, 0, 0, 0, petalSize);
+          grad.addColorStop(0, CONFIG.BLOOM_CENTER);
+          grad.addColorStop(1, 'rgba(255,216,160,0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.ellipse(petalSize * 0.7, 0, petalSize, petalSize * 0.4, 0, 0, TAU);
+          ctx.fill();
+          ctx.restore();
         }
-        for (var m = 0; m < moths.length; m++) { var lightA = getLightAtPoint(moths[m].x, moths[m].y); drawMoth(ctx, moths[m], lightA); }
-        ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = CONFIG.WARM_WHITE;
-        for (var d = 0; d < world.dust.length; d++) { var dust = world.dust[d]; var lightA = getLightAtPoint(dust.x, dust.y); var alpha = dust.alpha * (0.2 + lightA * 0.8); if (alpha > 0.02) { ctx.globalAlpha = alpha; ctx.beginPath(); ctx.arc(dust.x, dust.y, dust.size, 0, TAU); ctx.fill(); } }
-        if (this.state === GATHER) { var t = this.energy; var radius = lerp(W * 0.13, W * 0.05, t); ctx.globalAlpha = 0.15 + 0.4 * t; ctx.strokeStyle = CONFIG.WARM_WHITE; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(this.leaderX, this.leaderY, radius, 0, TAU); ctx.stroke(); var gs = W * 0.15 * (0.6 + 0.8 * t); ctx.globalAlpha = 0.25 + 0.45 * t; ctx.drawImage(glowWarm, this.leaderX - gs / 2, this.leaderY - gs / 2, gs, gs); }
-        for (var q = 0; q < this.pulses.length; q++) {
-          var pulse = this.pulses[q]; var pt = clamp(pulse.age / CONFIG.PULSE_DURATION, 0, 1);
-          var finalR = W * (CONFIG.PULSE_MIN_RADIUS + CONFIG.PULSE_RANGE * pulse.strength);
-          var r = finalR * easeOutCubic(pt); var alpha = (1 - pt) * (0.35 + 0.55 * pulse.strength);
-          ctx.globalAlpha = alpha; ctx.strokeStyle = CONFIG.WARM_WHITE; ctx.lineWidth = 2 + 4 * (1 - pt); ctx.beginPath(); ctx.arc(pulse.x, pulse.y, r, 0, TAU); ctx.stroke();
-          ctx.globalAlpha = alpha * 0.5; ctx.strokeStyle = CONFIG.TURQUOISE; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(pulse.x, pulse.y, r * 0.92, 0, TAU); ctx.stroke();
+
+        // Center
+        ctx.fillStyle = CONFIG.BLOOM_CENTER;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.beginPath();
+        ctx.arc(0, 0, size * 0.2, 0, TAU);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+
+        ctx.restore();
+      }
+    },
+  };
+
+  // --- WALL PLANTS ---
+  var WallPlants = {
+    list: [],
+    init: function() {
+      var rng = createRNG(0xC0000004);
+      for (var i = 0; i < CONFIG.WALL_PLANT_COUNT; i++) {
+        var side = rng() < 0.5 ? -1 : 1;
+        var x = side * (CONFIG.STREET_WIDTH/2 + 0.5 + rng() * 2);
+        var z = -20 + rng() * 70;
+        var height = 2 + rng() * 4;
+        var buildingX = side === -1 ? -CONFIG.STREET_WIDTH/2 - 0.5 - 12 : CONFIG.STREET_WIDTH/2 + 0.5;
+        this.list.push({
+          baseX: buildingX,
+          baseZ: z,
+          height: height,
+          growth: 0,
+          targetGrowth: 0,
+          swayPhase: rng() * TAU,
+          leafCount: 5 + Math.floor(rng() * 4),
+          side: side,
+        });
+      }
+      console.log('[WallPlants] Initialized', this.list.length, 'plants');
+    },
+    update: function(dt) {
+      var worm = GameState.worm;
+      var wormLightPos = worm && worm.segments.length > 0 ? worm.segments[0].pos : null;
+
+      for (var i = 0; i < this.list.length; i++) {
+        var p = this.list[i];
+        p.swayPhase += CONFIG.WALL_PLANT_SWAY_SPEED * dt;
+
+        var lightLevel = 0;
+        if (wormLightPos) {
+          var dx = p.baseX - wormLightPos.x;
+          var dz = p.baseZ - wormLightPos.z;
+          var dist = Math.sqrt(dx*dx + dz*dz);
+          if (dist < 6) lightLevel = Math.max(lightLevel, 1 - dist / 6);
         }
-        if (this.flash > 0) { ctx.globalAlpha = this.flash * 0.10; ctx.fillStyle = CONFIG.WARM_WHITE; ctx.fillRect(0, 0, W, H); }
-        onboarding.drawGhost(ctx); onboarding.drawHint(ctx);
-        ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-      } catch (e) { recordError(e, 'swarm.draw'); }
-    }
+        if (EnvironmentalMemory && EnvironmentalMemory.getLightAt(p.baseX, p.baseZ) > 0) {
+          lightLevel = Math.max(lightLevel, EnvironmentalMemory.getLightAt(p.baseX, p.baseZ));
+        }
+
+        p.targetGrowth = lightLevel * CONFIG.WALL_PLANT_LIGHT_RESPONSE;
+        p.growth += (p.targetGrowth - p.growth) * dt * CONFIG.WALL_PLANT_GROWTH_SPEED;
+      }
+    },
+    onResonance: function(event) {
+      if (event.type === 'PULSE') {
+        for (var i = 0; i < this.list.length; i++) {
+          var p = this.list[i];
+          var dx = p.baseX - event.data.pos.x;
+          var dz = p.baseZ - event.data.pos.z;
+          var dist = Math.sqrt(dx*dx + dz*dz);
+          if (dist < 8) {
+            p.targetGrowth = Math.min(1, p.growth + CONFIG.WALL_PLANT_LIGHT_RESPONSE * event.data.strength * 0.5);
+          }
+        }
+      }
+    },
+    render: function(ctx, renderer) {
+      if (!Camera) return;
+      for (var i = 0; i < this.list.length; i++) {
+        var p = this.list[i];
+        if (p.growth < 0.1) continue;
+
+        var screen = Vec3.create();
+        var basePos = Vec3.create(p.baseX, p.growth * p.height * 0.5, p.baseZ);
+        if (!Camera.worldToScreen(basePos, screen) || screen.z <= 0 || screen.z >= 1) continue;
+
+        var height = p.growth * p.height * renderer.height * 0.02 / (1 + screen.z);
+        if (height < 2) continue;
+
+        ctx.save();
+        ctx.translate(screen.x, screen.y);
+
+        // Stem
+        ctx.strokeStyle = CONFIG.PLANT_STEM;
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        for (var s = 0; s <= 10; s++) {
+          var t = s / 10;
+          var sway = Math.sin(p.swayPhase + t * TAU) * CONFIG.WALL_PLANT_SWAY_AMOUNT * height * 0.5;
+          ctx.lineTo(sway, -t * height);
+        }
+        ctx.stroke();
+
+        // Leaves
+        ctx.fillStyle = CONFIG.PLANT_LEAF;
+        for (var l = 0; l < p.leafCount; l++) {
+          var leafY = -height * (l / p.leafCount) * 0.8;
+          var leafSize = (p.growth * 0.5 + 0.5) * height * 0.15;
+          var leafSway = Math.sin(p.swayPhase + l) * CONFIG.WALL_PLANT_SWAY_AMOUNT * 0.5;
+          var side = (l % 2 === 0) ? -1 : 1;
+          ctx.save();
+          ctx.translate(0, leafY);
+          ctx.rotate(side * 0.3 + leafSway);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, leafSize, leafSize * 0.3, 0, 0, TAU);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+    },
+  };
+
+  // --- ENVIRONMENTAL MEMORY ---
+  var EnvironmentalMemory = {
+    entries: [], // { x, z, type: 'pulse'|'bloom'|'object', intensity, time, age }
+    maxEntries: CONFIG.MEMORY_MAX_ENTRIES,
+    init: function() { console.log('[EnvironmentalMemory] Initialized'); },
+    recordPulse: function(x, z, strength) {
+      this.entries.push({ x: x, z: z, type: 'pulse', intensity: strength, time: Engine.time, age: 0 });
+      if (this.entries.length > this.maxEntries) this.entries.shift();
+    },
+    recordBloom: function(x, z) {
+      this.entries.push({ x: x, z: z, type: 'bloom', intensity: 1, time: Engine.time, age: 0 });
+      if (this.entries.length > this.maxEntries) this.entries.shift();
+    },
+    recordObject: function(x, z, objectId) {
+      this.entries.push({ x: x, z: z, type: 'object', intensity: 0.5, time: Engine.time, age: 0, objectId: objectId });
+      if (this.entries.length > this.maxEntries) this.entries.shift();
+    },
+    getLightAt: function(x, z) {
+      var maxLight = 0;
+      for (var i = 0; i < this.entries.length; i++) {
+        var e = this.entries[i];
+        var dx = x - e.x, dz = z - e.z;
+        var dist = Math.sqrt(dx*dx + dz*dz);
+        var fade = Math.max(0, 1 - e.age * CONFIG.MEMORY_PULSE_FADE);
+        if (fade > 0) {
+          var light = e.intensity * fade * Math.max(0, 1 - dist / 4);
+          maxLight = Math.max(maxLight, light);
+        }
+      }
+      return maxLight;
+    },
+    update: function(dt) {
+      for (var i = this.entries.length - 1; i >= 0; i--) {
+        this.entries[i].age += dt;
+        if (this.entries[i].age > CONFIG.MEMORY_DURATION) this.entries.splice(i, 1);
+      }
+    },
+    render: function(ctx, renderer) {
+      if (!Camera) return;
+      for (var i = 0; i < this.entries.length; i++) {
+        var e = this.entries[i];
+        if (e.age > CONFIG.MEMORY_DURATION * 0.8) continue;
+
+        var screen = Vec3.create();
+        if (!Camera.worldToScreen(Vec3.create(e.x, 0.1, e.z), screen) || screen.z <= 0 || screen.z >= 1) continue;
+
+        var fade = Math.max(0, 1 - e.age / CONFIG.MEMORY_DURATION);
+        var intensity = e.intensity * fade * 0.3;
+        if (intensity < CONFIG.MEMORY_VISIBILITY_THRESHOLD) continue;
+
+        var radius = 3 * renderer.height * 0.01 / (1 + screen.z);
+        if (radius < 0.5) continue;
+
+        ctx.globalCompositeOperation = 'lighter';
+        var grad = ctx.createRadialGradient(screen.x, screen.y, 0, screen.x, screen.y, radius);
+        var r = parseInt(CONFIG.MEMORY_TRACE.slice(1,3),16), g = parseInt(CONFIG.MEMORY_TRACE.slice(3,5),16), b = parseInt(CONFIG.MEMORY_TRACE.slice(5,7),16);
+        grad.addColorStop(0, 'rgba('+r+','+g+','+b+',' + (intensity * 0.5) + ')');
+        grad.addColorStop(1, 'rgba('+r+','+g+','+b+',0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(screen.x, screen.y, radius, 0, TAU);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+      }
+    },
+  };
+
+  // --- HIDDEN PASSAGE GLYPHS ---
+  var PassageGlyphs = {
+    list: [],
+    init: function() {
+      for (var i = 0; i < CONFIG.CHAMBER_GLYPH_COUNT; i++) {
+        var angle = (i / CONFIG.CHAMBER_GLYPH_COUNT) * TAU;
+        var r = 3;
+        this.list.push({
+          pos: Vec3.create(Math.cos(angle) * r, 1, CONFIG.HIDDEN_CHAMBER_Z + Math.sin(angle) * r),
+          angle: angle,
+          radius: CONFIG.PASSAGE_LIGHT_RADIUS,
+          dormant: true,
+          activationProgress: 0,
+          glyphIndex: i,
+        });
+      }
+      console.log('[PassageGlyphs] Initialized', this.list.length, 'glyphs');
+    },
+    update: function(dt) {
+      var worm = GameState.worm;
+      var wormLightPos = worm && worm.segments.length > 0 ? worm.segments[0].pos : null;
+
+      for (var i = 0; i < this.list.length; i++) {
+        var g = this.list[i];
+        var dx = g.pos.x - (wormLightPos ? wormLightPos.x : 0);
+        var dz = g.pos.z - (wormLightPos ? wormLightPos.z : CONFIG.HIDDEN_CHAMBER_Z);
+        var dist = Math.sqrt(dx*dx + dz*dz);
+
+        if (wormLightPos && dist < 5) {
+          g.dormant = false;
+          g.activationProgress = Math.min(1, g.activationProgress + dt * 0.5);
+        } else if (!g.dormant) {
+          g.activationProgress = Math.max(0, g.activationProgress - dt * 0.2);
+          if (g.activationProgress <= 0) g.dormant = true;
+        }
+      }
+    },
+    onResonance: function(event) {
+      if (event.type === 'PULSE') {
+        for (var i = 0; i < this.list.length; i++) {
+          var g = this.list[i];
+          var dx = g.pos.x - event.data.pos.x;
+          var dz = g.pos.z - event.data.pos.z;
+          var dist = Math.sqrt(dx*dx + dz*dz);
+          if (dist < 6) {
+            g.activationProgress = Math.min(1, g.activationProgress + 0.3 * event.data.strength);
+            g.dormant = false;
+          }
+        }
+      }
+    },
+    render: function(ctx, renderer) {
+      if (!Camera) return;
+      for (var i = 0; i < this.list.length; i++) {
+        var g = this.list[i];
+        var screen = Vec3.create();
+        if (!Camera.worldToScreen(g.pos, screen) || screen.z <= 0 || screen.z >= 1) continue;
+
+        var r = CONFIG.PASSAGE_LIGHT_RADIUS * g.activationProgress * renderer.height * 0.02 / (1 + screen.z);
+        if (r < 0.5) continue;
+
+        var alpha = g.dormant ? 0.2 : 0.5 + g.activationProgress * 0.5;
+
+        ctx.save();
+        ctx.translate(screen.x, screen.y);
+        ctx.rotate(g.angle + Engine.time * 0.1);
+
+        // Glyph - simple geometric pattern
+        ctx.strokeStyle = 'rgba(212,168,72,' + alpha + ')';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(0, r);
+        ctx.moveTo(-r, 0);
+        ctx.lineTo(r, 0);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.7, 0, TAU);
+        ctx.stroke();
+
+        // Activation pulse
+        if (!g.dormant && g.activationProgress > 0.5) {
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = 'rgba(255,243,214,' + (g.activationProgress * 0.3) + ')';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * (1 + g.activationProgress), 0, TAU);
+          ctx.stroke();
+          ctx.globalCompositeOperation = 'source-over';
+        }
+
+        ctx.restore();
+      }
+    },
+  };
+
+  // Register Stage 3 systems
+  Objects.register('moths', Moths);
+  Objects.register('nightBlooms', NightBlooms);
+  Objects.register('wallPlants', WallPlants);
+  Objects.register('environmentalMemory', EnvironmentalMemory);
+  Objects.register('passageGlyphs', PassageGlyphs);
+
+  /* ============================================================
+     RESONANCE CONNECTIONS — Extended Chain
+     ============================================================ */
+  Resonance.register('worm', ['metalCan', 'waterChannel']);
+  Resonance.register('metalCan', ['bell'], function(data) { return data.strength > 0.4; });
+  Resonance.register('bell', ['interactiveWindow'], function(data) { return data.strength > 0.3; });
+  Resonance.register('interactiveWindow', ['hiddenSymbol'], function(data) { return data.strength > 0.2; });
+  Resonance.register('waterChannel', ['metalCan', 'bell'], function(data) { return data.strength > 0.5; });
+
+  // Stage 3 connections
+  Resonance.register('worm', ['moths', 'nightBlooms', 'wallPlants', 'environmentalMemory']);
+  Resonance.register('metalCan', ['moths', 'nightBlooms'], function(data) { return data.strength > 0.5; });
+  Resonance.register('bell', ['nightBlooms', 'wallPlants'], function(data) { return data.strength > 0.4; });
+  Resonance.register('interactiveWindow', ['wallPlants', 'nightBlooms'], function(data) { return data.strength > 0.3; });
+  Resonance.register('hiddenSymbol', ['passageGlyphs', 'environmentalMemory'], function(data) { return data.strength > 0.3; });
+  Resonance.register('waterChannel', ['wallPlants', 'moths'], function(data) { return data.strength > 0.4; });
+  Resonance.register('nightBlooms', ['moths', 'environmentalMemory'], function(data) { return data.strength > 0.3; });
+  Resonance.register('passageGlyphs', ['environmentalMemory'], function(data) { return data.strength > 0.2; });
+
+  /* ============================================================
+     AUDIO (Enhanced)
+     ============================================================ */
+  var Audio = {
+    ctx: null, master: null, initialized: false, voices: 0, maxVoices: 12,
+    init: function() { if (this.initialized) return; try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.master = this.ctx.createGain(); this.master.gain.value = CONFIG.MASTER_GAIN; this.master.connect(this.ctx.destination); this.initialized = true; } catch(e) { console.warn('Audio init failed'); } },
+    resume: function() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
+    playTone: function(freq, dur, type, gain, when) {
+      if (!this.initialized || this.voices >= this.maxVoices) return;
+      this.voices++;
+      var osc = this.ctx.createOscillator(); var g = this.ctx.createGain();
+      osc.type = type || 'sine'; osc.frequency.value = freq; g.gain.value = gain || 0.1;
+      osc.connect(g); g.connect(this.master);
+      var t = this.ctx.currentTime + (when || 0);
+      osc.start(t); osc.stop(t + (dur || 0.5));
+      g.gain.exponentialRampToValueAtTime(0.001, t + (dur || 0.5));
+      setTimeout(function() { Audio.voices = Math.max(0, Audio.voices - 1); }, (dur || 0.5) * 1000);
+    },
   };
 
   /* ============================================================
-     MAIN LOOP — schedules next frame FIRST, then try/catch each subsystem
+     GAME STATE
      ============================================================ */
-  var last = performance.now(); var paused = false; var qualityDone = false; var perfTime = 0; var perfFrames = 0;
+  var GameState = {
+    phase: 'PLAYING', worm: null, camera: null, renderer: null, input: null, time: 0,
+    init: function() {
+      this.worm = Worm; Worm.init();
+      this.camera = Camera; Camera.init(0,0);
+      this.renderer = Renderer; Renderer.init(document.getElementById('game'));
+      this.input = Input; Input.init();
+      World.init(); Audio.init(); Engine.init();
+      // Initialize objects
+      MetalCan.init(); InteractiveWindow.init(); Bell.init(); HiddenSymbol.init(); WaterChannel.init();
+      // Initialize Stage 3 systems
+      Moths.init(); NightBlooms.init(); WallPlants.init(); EnvironmentalMemory.init(); PassageGlyphs.init();
+    },
+    update: function(dt) { this.time += dt; Engine.step(this.frame.bind(this)); },
+    frame: function(dt, time) {
+      this.worm.update(dt, this.input);
+      this.camera.follow(this.worm.segments[0].pos, Vec3.create(0,0,0), dt);
+      Objects.updateAll(dt);
+      Resonance.process();
+      WaterChannel.update(dt);
+      EnvironmentalMemory.update(dt);
+      PassageGlyphs.update(dt);
+      this.renderer.render(dt, this);
+    },
+    renderEntities: function(ctx, dt) {
+      this.worm.render(ctx, this.renderer);
+    },
+  };
 
-  function loop(now) {
-    requestAnimationFrame(loop); // Schedule NEXT frame FIRST - never drop frames
+  /* ============================================================
+     DIAGNOSTICS / ERROR HANDLING
+     ============================================================ */
+  var errorLog = [], errorCounts = {}, lastErrorTime = 0, softResetPending = false;
+  var debugOverlayVisible = false, debugTapCount = 0, debugLastTap = 0;
+  function recordError(err, context) { var msg = err && err.message ? err.message : String(err); var now = performance.now(); errorLog.push({ time: now, msg: msg, ctx: context }); if (errorLog.length > 20) errorLog.shift(); var key = msg + '|' + context; errorCounts[key] = (errorCounts[key] || 0) + 1; if (now - lastErrorTime < 2000 && errorCounts[key] >= 5) softResetPending = true; lastErrorTime = now; console.error('[Dhaw Error]', context, msg); }
+  window.addEventListener('error', function(e) { recordError(e.error || e, 'window.onerror'); });
+  window.addEventListener('unhandledrejection', function(e) { recordError(e.reason, 'unhandledrejection'); });
+  function toggleDebugOverlay() { debugOverlayVisible = !debugOverlayVisible; document.getElementById('debugOverlay').style.display = debugOverlayVisible ? 'block' : 'none'; }
 
-    if (paused) { last = now; updateDebugOverlay(); return; }
+  /* ============================================================
+     BOOT
+     ============================================================ */
+  console.log('[Dhaw Engine] Booting... Stage 3');
+  document.body.style.background = '#1a0a2a';
+  document.title = 'Dhaw Engine Running';
+  var testDiv = document.createElement('div');
+  testDiv.id = 'dbg';
+  testDiv.style.cssText = 'position:fixed;top:10px;left:10px;color:#fff3d6;font:14px monospace;z-index:9999;background:rgba(0,0,0,0.8);padding:8px;';
+  testDiv.textContent = 'Dhaw Engine: JS Running';
+  document.body.appendChild(testDiv);
+  window.onerror = function(msg, url, line, col, err) { var d = document.getElementById('dbg'); if (d) d.textContent = 'ERROR: ' + msg + ' at ' + line + ':' + col; console.error(msg, url, line, col, err); return true; };
+  setTimeout(function() { document.body.style.background = '#2a0a3a'; var d = document.getElementById('dbg'); if (d) d.textContent = 'Dhaw Engine: setTimeout fired'; }, 1000);
 
-    var rawDt = (now - last) / 1000; last = now; if (rawDt < 0) rawDt = 0;
-
-    if (!qualityDone) {
-      perfTime += Math.min(rawDt, 0.1); perfFrames++;
-      if (perfTime >= 2) { var avg = perfTime / perfFrames; if (avg > 0.024) { swarm.active = Math.max(24, Math.floor(swarm.active * 0.7)); CONFIG.DARKNESS_HALF_RES = true; moths.length = Math.floor(moths.length * 0.7); } qualityDone = true; }
+  // Auto-test: trigger resonance chain
+  setTimeout(function() {
+    console.log('[AutoTest] Triggering resonance chain test');
+    if (typeof onWormPulse === 'function') {
+      onWormPulse({ x: -2.5, y: 0.2, z: -10 }, 1.0);
+      var d = document.getElementById('dbg');
+      if (d) d.textContent = 'AutoTest: Pulse at Can';
     }
-
-    var dt = Math.min(rawDt, CONFIG.MAX_DT); if (dt <= 0) dt = 0.001;
-
-    // Track frame time for FPS
-    loopDtSamples.push(dt); if (loopDtSamples.length > 60) loopDtSamples.shift();
-    var sum = 0; for (var i = 0; i < loopDtSamples.length; i++) sum += loopDtSamples[i];
-    loopAvgDt = sum / loopDtSamples.length;
-
-    // Soft reset on repeated errors
-    if (softResetPending) { softResetPending = false; fullReset(); }
-
-    // Each subsystem in its own try/catch
-    try { swarm.update(dt); } catch (e) { recordError(e, 'loop.swarm.update'); }
-    try { world.update(dt); } catch (e) { recordError(e, 'loop.world.update'); }
-    try { lamps.update(dt, swarm.leaderX, swarm.leaderY, world.pulseReactions); } catch (e) { recordError(e, 'loop.lamps.update'); }
-    try { wallPictures.update(dt, recording.phase); } catch (e) { recordError(e, 'loop.wallPictures.update'); }
-    try { updateMoths(dt, world.pulseReactions); } catch (e) { recordError(e, 'loop.updateMoths'); }
-    try { onboarding.update(dt, swarm.leaderX, swarm.leaderY); } catch (e) { recordError(e, 'loop.onboarding.update'); }
-    try { updateAutoTest(dt); } catch (e) { recordError(e, 'loop.autoTest'); }
-
-    // Song playback trigger
-    if (recording.phase === 'ENDING' && !recording.songPlayed) {
-      try { playSong(); recording.songPlayed = true; } catch (e) { recordError(e, 'loop.playSong'); }
+  }, 3000);
+  setTimeout(function() {
+    console.log('[AutoTest] Second pulse');
+    if (typeof onWormPulse === 'function') {
+      onWormPulse({ x: -1.5, y: 0.2, z: -5 }, 1.0);
+      var d = document.getElementById('dbg');
+      if (d) d.textContent = 'AutoTest: Pulse at Bell';
     }
+  }, 6000);
 
-    // Ending complete
-    if (recording.phase === 'ENDING') {
-      try { var elapsed = swarm.time - wallPictures.dawnStartTime; if (elapsed >= CONFIG.ENDING_TOTAL_DURATION) recording.phase = 'SUMMARY'; } catch (e) { recordError(e, 'loop.endingCheck'); }
-    }
-
-    try { swarm.draw(dt); } catch (e) { recordError(e, 'loop.swarm.draw'); }
-    updateDebugOverlay();
+  function boot() {
+    GameState.init();
+    function loop(now) { requestAnimationFrame(loop); if (Engine.paused) return; var dt = Math.min((now - (Engine.lastTime || now)) / 1000, CONFIG.MAX_DT); Engine.lastTime = now; GameState.frame(dt, Engine.time); }
+    requestAnimationFrame(loop);
+    window.addEventListener('resize', function() { GameState.renderer.resize(); Camera.resize(window.innerWidth, window.innerHeight); });
+    window.addEventListener('orientationchange', function() { setTimeout(function() { boot.resize(); }, 120); });
+    document.addEventListener('visibilitychange', function() { Engine.paused = document.hidden; if (!document.hidden) Audio.resume(); });
   }
-
-  function playSong() {
-    var notes = [];
-    for (var i = 0; i < recording.lampWakes.length; i++) {
-      var lw = recording.lampWakes[i];
-      notes.push({ freq: [CONFIG.SCALE.LAMP1, CONFIG.SCALE.LAMP2, CONFIG.SCALE.LAMP3][lw.lampIndex], originalTime: lw.t, lampIndex: lw.lampIndex });
-    }
-    if (notes.length === 0) return;
-    notes.sort(function(a, b) { return a.originalTime - b.originalTime; });
-    var firstTime = notes[0].originalTime; var lastTime = notes[notes.length - 1].originalTime;
-    var totalSpan = lastTime - firstTime;
-    var targetSpan = Math.min(totalSpan, CONFIG.SONG_MAX_DURATION - CONFIG.SONG_MIN_GAP * (notes.length - 1));
-    var scale = totalSpan > 0 ? targetSpan / totalSpan : 1;
-    for (var i = 0; i < notes.length; i++) {
-      var delay = (notes[i].originalTime - firstTime) * scale;
-      if (i > 0) { var prevDelay = (notes[i-1].originalTime - firstTime) * scale; delay = Math.max(delay, prevDelay + CONFIG.SONG_MIN_GAP); }
-      audio.playSongNote(notes[i].freq, delay, notes[i].lampIndex);
-    }
-    var pulses = recording.pulses.slice().sort(function(a, b) { return b.strength - a.strength; });
-    for (var i = 0; i < Math.min(CONFIG.SONG_MAX_PULSES, pulses.length); i++) {
-      var p = pulses[i]; var delay = (p.t - firstTime) * scale;
-      audio.playSongPulse(p.strength, delay);
-    }
-  }
-
-  document.addEventListener('visibilitychange', function () { if (document.hidden) paused = true; else { paused = false; last = performance.now(); audio.resume(); } });
-
-  window.addEventListener('resize', resize);
-  window.addEventListener('orientationchange', function () { setTimeout(resize, 120); });
-
-  resize(); swarm.init(); lamps.init(); wallPictures.init(); onboarding.reset(); recording.reset(); audio.init(); startAutoTest(); requestAnimationFrame(loop);
+  boot();
 
 })();
 </script>
