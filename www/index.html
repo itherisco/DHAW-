@@ -3419,7 +3419,8 @@
   testDiv.textContent = 'Dhaw Engine: JS Running';
   document.body.appendChild(testDiv);
   window.onerror = function(msg, url, line, col, err) { var d = document.getElementById('dbg'); if (d) d.textContent = 'ERROR: ' + msg + ' at ' + line + ':' + col; console.error(msg, url, line, col, err); return true; };
-  setTimeout(function() { document.body.style.background = '#2a0a3a'; var d = document.getElementById('dbg'); if (d) d.textContent = 'Dhaw Engine: setTimeout fired'; }, 1000);
+  // Diagnostic setTimeout disabled - was causing purple diagnostic screen
+  // setTimeout(function() { document.body.style.background = '#2a0a3a'; var d = document.getElementById('dbg'); if (d) d.textContent = 'Dhaw Engine: setTimeout fired'; }, 1000);
 
   // Auto-test: trigger resonance chain (DISABLED for normal gameplay)
   // setTimeout(function() {
