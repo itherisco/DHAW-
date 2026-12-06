@@ -2275,14 +2275,6 @@
   Objects.register('environmentalMemory', EnvironmentalMemory);
   Objects.register('passageGlyphs', PassageGlyphs);
 
-  // Register Stage 4 systems
-  Objects.register('discoveryManager', DiscoveryManager);
-  Objects.register('endingManager', EndingManager);
-  Objects.register('nightArtwork', NightArtwork);
-  Objects.register('saveManager', SaveManager);
-  Objects.register('shareManager', ShareManager);
-  Objects.register('newNightManager', NewNightManager);
-
   /* ============================================================
      RESONANCE CONNECTIONS — Extended Chain
      ============================================================ */
@@ -3148,6 +3140,15 @@
       console.log('[NewNightManager] Applied world variation');
     },
   };
+
+  // Register Stage 4 systems
+  Objects.register('discoveryManager', DiscoveryManager);
+  Objects.register('endingManager', EndingManager);
+  Objects.register('nightArtwork', NightArtwork);
+  Objects.register('saveManager', SaveManager);
+  Objects.register('shareManager', ShareManager);
+  Objects.register('newNightManager', NewNightManager);
+
   Resonance.register('worm', ['metalCan', 'waterChannel']);
   Resonance.register('metalCan', ['bell'], function(data) { return data.strength > 0.4; });
   Resonance.register('bell', ['interactiveWindow'], function(data) { return data.strength > 0.3; });
