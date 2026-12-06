@@ -2990,6 +2990,22 @@
   // --- SHARE MANAGER ---
   var ShareManager = {
     sharing: false,
+    nativeAvailable: false,
+
+    // Initialize sharing capability detection.
+    // Sharing is OPTIONAL: the game must run fine with or without it.
+    init: function() {
+      try {
+        this.nativeAvailable = !!(window.Capacitor &&
+          window.Capacitor.isNativePlatform &&
+          window.Capacitor.Plugins &&
+          window.Capacitor.Plugins.Share &&
+          window.Capacitor.Plugins.Filesystem);
+      } catch (e) {
+        this.nativeAvailable = false;
+      }
+      console.log('[ShareManager] Initialized (native sharing ' + (this.nativeAvailable ? 'available' : 'unavailable; web fallback active') + ')');
+    },
 
     // Export artwork as PNG and share via Capacitor or fallback
     shareArtwork: function(artworkCanvas) {
@@ -3312,8 +3328,14 @@
       MetalCan.init(); InteractiveWindow.init(); Bell.init(); HiddenSymbol.init(); WaterChannel.init();
       // Initialize Stage 3 systems
       Moths.init(); NightBlooms.init(); WallPlants.init(); EnvironmentalMemory.init(); PassageGlyphs.init();
-      // Initialize Stage 4 systems
-      DiscoveryManager.init(); EndingManager.init(); NightArtwork.init(); ShareManager.init(); NewNightManager.init();
+      // Initialize Stage 4 systems.
+      // Each optional subsystem is wrapped so one failure can never
+      // prevent the core game from starting.
+      try { DiscoveryManager.init(); } catch (e) { recordError(e, 'DiscoveryManager.init'); }
+      try { EndingManager.init(); } catch (e) { recordError(e, 'EndingManager.init'); }
+      try { NightArtwork.init(); } catch (e) { recordError(e, 'NightArtwork.init'); }
+      try { ShareManager.init(); } catch (e) { recordError(e, 'ShareManager.init'); }
+      try { NewNightManager.init(); } catch (e) { recordError(e, 'NewNightManager.init'); }
     },
     update: function(dt) { this.time += dt; Engine.step(this.frame.bind(this)); },
     frame: function(dt, time) {
