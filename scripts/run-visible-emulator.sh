@@ -11,6 +11,8 @@ APK_PATH="/home/bss/dhaw/android/app/build/outputs/apk/debug/app-debug.apk"
 AVD_HOME="/home/bss/.config/.android/avd"
 EMULATOR="/home/bss/android-sdk/emulator/emulator"
 ADB="/home/bss/android-sdk/platform-tools/adb"
+PACKAGE="com.dhaw.game"
+ACTIVITY="com.dhaw.game.MainActivity"
 
 # Colors for output
 RED='\033[0;31m'
@@ -115,7 +117,7 @@ adb -s emulator-5554 install -r /home/bss/dhaw/android/app/build/outputs/apk/deb
 
 # Launch app
 echo "Launching Dhaw..."
-adb shell am start -n com.dhaw.game/com.dhaw.game.MainActivity
+adb -s emulator-5554 shell am start -n com.dhaw.game/com.dhaw.game.MainActivity
 
 echo ""
 echo -e "${GREEN}=== DHAW IS NOW RUNNING IN VISIBLE EMULATOR ===${NC}"
