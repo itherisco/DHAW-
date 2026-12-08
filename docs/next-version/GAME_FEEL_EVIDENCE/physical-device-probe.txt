@@ -1,0 +1,10 @@
+# Physical device probe
+timestamp_utc=2026-12-08T21:47:00Z
+branch=next-version/living-medina-p0
+head=bc5049cde2723406ef4dd5cdb28d4bf602bfbdaa
+apk_sha256=56cdb67f48b02c934772addaca9841848f7dfadafbb16a750e43f224f7e43e6b
+adb_version=Android Debug Bridge version 1.0.41
+adb_devices=List of devices attached;;
+mdns_services=List of discovered mdns services;adb-R52R207X6DN-zTuunc	_adb-tls-connect._tcp	192.168.100.12:38927;;
+usb=Bus 001 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub;Bus 001 Device 002: ID 8087:0024 Intel Corp. Integrated Rate Matching Hub;Bus 001 Device 004: ID 5986:02d2 Bison Electronics Inc. ThinkPad Integrated Camera;Bus 002 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub;Bus 002 Device 002: ID 03f0:094a HP, Inc Optical Mouse [672662-001];Bus 003 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub;Bus 003 Device 002: ID 8087:0024 Intel Corp. Integrated Rate Matching Hub;Bus 004 Device 001: ID 1d6b:0003 Linux Foundation 3.0 root hub;
+connect_attempt=failed to connect to '192.168.100.12:38927': Connection refused
