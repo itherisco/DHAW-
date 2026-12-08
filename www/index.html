@@ -61,7 +61,7 @@
      ============================================================ */
   var CONFIG = {
     TITLE: "Dhaw — The Sleeping City",
-    VERSION: "0.3.0-stage3",
+    VERSION: "0.4.1-complete",
 
     ENABLE_ENGINE: true,
     ENABLE_PARTICLES: true,
@@ -69,9 +69,21 @@
     ENABLE_NIGHT_BLOOMS: true,
     ENABLE_WALL_PLANTS: true,
     ENABLE_DUST: true,
+    ENABLE_HAPTICS: true,
+    DUST_COUNT: 28,
+    BLOOM_SCALE_NOTES: [523.25, 587.33, 659.25, 783.99, 880.00],
     ENABLE_AUDIO: true,
     ENABLE_DIAGNOSTICS: false,
     ENABLE_AUTO_QUALITY: true,
+    ENABLE_HUD: true,
+
+    PALETTES: {
+      gold: { id: 'gold', name: 'Gold Dawn', head: '#f0e0a0', mid: '#d4a848', tail: '#2fb8b0', glow: '255,243,214' },
+      jade: { id: 'jade', name: 'Jade Moon', head: '#d8fff0', mid: '#2fb8b0', tail: '#3f76c8', glow: '185,255,232' },
+      ember: { id: 'ember', name: 'Rose Ember', head: '#ffe2c4', mid: '#e87f5a', tail: '#9c4b7e', glow: '255,198,160' },
+      violet: { id: 'violet', name: 'Celestial Violet', head: '#f3e4ff', mid: '#9e7bff', tail: '#2fb8b0', glow: '220,196,255' }
+    },
+    NIGHT_MOODS: ['Moonlit Clear', 'Misty Alley', 'Firefly Tide', 'Crescent Eclipse'],
 
     MAX_DT: 1 / 30,
     DPR_CAP: 2,
@@ -190,11 +202,11 @@
     QUALITY_THRESHOLD_MS: 24,
 
     // Palette
-    NIGHT_SKY_TOP: "#060814",
-    NIGHT_SKY_BOTTOM: "#0d1020",
-    DEEP_INDIGO: "#0a0e20",
-    CHARCOAL: "#181c28",
-    MUTED_BLUE: "#2a3550",
+    NIGHT_SKY_TOP: "#0b112e",
+    NIGHT_SKY_BOTTOM: "#18224a",
+    DEEP_INDIGO: "#0e1530",
+    CHARCOAL: "#1e2538",
+    MUTED_BLUE: "#2d3b5c",
     WARM_AMBER: "#d4a848",
     PALE_GOLD: "#f0e0a0",
     TURQUOISE_ACCENT: "#2fb8b0",
@@ -225,7 +237,7 @@
     // --- Stage 4: Discovery & Endings ---
     DISCOVERY_MAX_EVENTS: 100,
     DISCOVERY_SPAM_WINDOW: 5.0,        // seconds to consider as spam
-    DISCOVERY_SPAM_THRESHOLD: 3,       // max same-object events in window
+    DISCOVERY_SPAM_THRESHOLD: 1,       // max same-object events in window
     AWAKENING_WEIGHT: 1.0,
     UNRAVELING_WEIGHT: 1.0,
     CELEBRATION_WEIGHT: 1.0,
@@ -271,6 +283,13 @@
 
   function finite(v, fb) { return (typeof v === 'number' && isFinite(v)) ? v : fb; }
   function safeDiv(a, b, fb) { return (b !== 0 && isFinite(a) && isFinite(b)) ? a / b : fb; }
+  function triggerHaptic(pattern) {
+    try {
+      if (CONFIG.ENABLE_HAPTICS && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(pattern);
+      }
+    } catch (_) {}
+  }
   function safeNorm(dx, dy, dz, fb) {
     var d = Math.sqrt(dx*dx + dy*dy + dz*dz);
     return d > 1e-4 ? { x: dx/d, y: dy/d, z: dz/d } : fb || { x: 0, y: 0, z: 0 };
@@ -299,10 +318,12 @@
 
     init: function() { recordInit('engineInit'); this.lastTime = performance.now(); this.running = true; },
 
-    step: function(callback) {
+    step: function(callback, frameDt) {
       if (!this.running) return;
       var now = performance.now();
-      this.rawDt = (now - this.lastTime) / 1000;
+      this.rawDt = (typeof frameDt === 'number' && isFinite(frameDt) && frameDt > 0)
+        ? frameDt
+        : (now - this.lastTime) / 1000;
       this.lastTime = now;
       if (this.rawDt < 0) this.rawDt = 0;
 
@@ -352,13 +373,6 @@
       CONFIG.ENABLE_NIGHT_BLOOMS = tier < 2;
       CONFIG.ENABLE_WALL_PLANTS = tier < 2;
       CONFIG.ENABLE_DUST = tier === 0;
-      // Preserve entity lists - never destroy them
-      if (tier >= 1) {
-        // Reduce visual fidelity but keep entities alive
-        CONFIG.MOTH_COUNT = Math.max(0, CONFIG.MOTH_COUNT - (tier === 2 ? 2 : 1));
-        CONFIG.BLOOM_COUNT = Math.max(0, CONFIG.BLOOM_COUNT - (tier === 2 ? 2 : 1));
-        CONFIG.WALL_PLANT_COUNT = Math.max(0, CONFIG.WALL_PLANT_COUNT - (tier === 2 ? 3 : 1));
-      }
     },
 
     pause: function() { this.paused = true; },
@@ -383,11 +397,21 @@
     transformMat4: function(out, a, m) {
       var x = a.x, y = a.y, z = a.z;
       var w = m[3]*x + m[7]*y + m[11]*z + m[15];
-      w = w || 1;
-      out.x = (m[0]*x + m[4]*y + m[8]*z + m[12]) / w;
-      out.y = (m[1]*x + m[5]*y + m[9]*z + m[13]) / w;
-      out.z = (m[2]*x + m[6]*y + m[10]*z + m[14]) / w;
+      var safeW = Math.abs(w) > 1e-6 ? w : (w < 0 ? -1e-6 : 1e-6);
+      out.x = (m[0]*x + m[4]*y + m[8]*z + m[12]) / safeW;
+      out.y = (m[1]*x + m[5]*y + m[9]*z + m[13]) / safeW;
+      out.z = (m[2]*x + m[6]*y + m[10]*z + m[14]) / safeW;
+      out.w = w;
       return out;
+    },
+    transformMat4Clip: function(a, m) {
+      var x = a.x, y = a.y, z = a.z;
+      return {
+        x: m[0]*x + m[4]*y + m[8]*z + m[12],
+        y: m[1]*x + m[5]*y + m[9]*z + m[13],
+        z: m[2]*x + m[6]*y + m[10]*z + m[14],
+        w: m[3]*x + m[7]*y + m[11]*z + m[15]
+      };
     },
   };
 
@@ -423,31 +447,27 @@
     },
     multiply: function(out, a, b) {
       var a00=a[0],a01=a[1],a02=a[2],a03=a[3], a10=a[4],a11=a[5],a12=a[6],a13=a[7], a20=a[8],a21=a[9],a22=a[10],a23=a[11], a30=a[12],a31=a[13],a32=a[14],a33=a[15];
-      var b0=b[0],b1=b[1],b2=b[2],b3=b[3], b4=b[4],b5=b[5],b6=b[6],b7=b[7], b8=b[8],b9=b[9],b10=b[10],b11=b[11], b12=b[12],b13=b[13],b14=b[14],b15=b[15];
-      out[0]=a00*b0+a01*b4+a02*b8+a03*b12; out[1]=a00*b1+a01*b5+a02*b9+a03*b13; out[2]=a00*b2+a01*b6+a02*b10+a03*b14; out[3]=a00*b3+a01*b7+a02*b11+a03*b15;
-      out[4]=a10*b0+a11*b4+a12*b8+a13*b12; out[5]=a10*b1+a11*b5+a12*b9+a13*b13; out[6]=a10*b2+a11*b6+a12*b10+a13*b14; out[7]=a10*b3+a11*b7+a12*b11+a13*b15;
-      out[8]=a20*b0+a21*b4+a22*b8+a23*b12; out[9]=a20*b1+a21*b5+a22*b9+a23*b13; out[10]=a20*b2+a21*b6+a22*b10+a23*b14; out[11]=a20*b3+a21*b7+a22*b11+a23*b15;
-      out[12]=a30*b0+a31*b4+a32*b8+a33*b12; out[13]=a30*b1+a31*b5+a32*b9+a33*b13; out[14]=a30*b2+a31*b6+a32*b10+a33*b14; out[15]=a30*b3+a31*b7+a32*b11+a33*b15;
+      var b0=b[0],b1=b[1],b2=b[2],b3=b[3];
+      out[0]=b0*a00+b1*a10+b2*a20+b3*a30; out[1]=b0*a01+b1*a11+b2*a21+b3*a31; out[2]=b0*a02+b1*a12+b2*a22+b3*a32; out[3]=b0*a03+b1*a13+b2*a23+b3*a33;
+      b0=b[4];b1=b[5];b2=b[6];b3=b[7];
+      out[4]=b0*a00+b1*a10+b2*a20+b3*a30; out[5]=b0*a01+b1*a11+b2*a21+b3*a31; out[6]=b0*a02+b1*a12+b2*a22+b3*a32; out[7]=b0*a03+b1*a13+b2*a23+b3*a33;
+      b0=b[8];b1=b[9];b2=b[10];b3=b[11];
+      out[8]=b0*a00+b1*a10+b2*a20+b3*a30; out[9]=b0*a01+b1*a11+b2*a21+b3*a31; out[10]=b0*a02+b1*a12+b2*a22+b3*a32; out[11]=b0*a03+b1*a13+b2*a23+b3*a33;
+      b0=b[12];b1=b[13];b2=b[14];b3=b[15];
+      out[12]=b0*a00+b1*a10+b2*a20+b3*a30; out[13]=b0*a01+b1*a11+b2*a21+b3*a31; out[14]=b0*a02+b1*a12+b2*a22+b3*a32; out[15]=b0*a03+b1*a13+b2*a23+b3*a33;
       return out;
     },
-    invert: function(out, m) {
-      var a00=m[0],a01=m[1],a02=m[2], a10=m[4],a11=m[5],a12=m[6], a20=m[8],a21=m[9],a22=m[10], a30=m[12],a31=m[13],a32=m[14];
-      var det = a00*(a11*a22-a12*a21) - a01*(a10*a22-a12*a20) + a02*(a10*a21-a11*a20);
-      if (Math.abs(det) < 1e-6) return Mat4.identity(out);
-      var invDet = 1/det;
-      out[0] = (a11*a22 - a12*a21) * invDet;
-      out[1] = (a02*a21 - a01*a22) * invDet;
-      out[2] = (a01*a12 - a02*a11) * invDet;
-      out[4] = (a12*a20 - a10*a22) * invDet;
-      out[5] = (a00*a22 - a02*a20) * invDet;
-      out[6] = (a02*a10 - a00*a12) * invDet;
-      out[8] = (a10*a21 - a11*a20) * invDet;
-      out[9] = (a01*a20 - a00*a21) * invDet;
-      out[10] = (a00*a11 - a01*a10) * invDet;
-      out[12] = -(a30*out[0] + a31*out[4] + a32*out[8]);
-      out[13] = -(a30*out[1] + a31*out[5] + a32*out[9]);
-      out[14] = -(a30*out[2] + a31*out[6] + a32*out[10]);
-      out[3]=out[7]=out[11]=0; out[15]=1;
+    invert: function(out, a) {
+      var a00=a[0],a01=a[1],a02=a[2],a03=a[3], a10=a[4],a11=a[5],a12=a[6],a13=a[7], a20=a[8],a21=a[9],a22=a[10],a23=a[11], a30=a[12],a31=a[13],a32=a[14],a33=a[15];
+      var b00=a00*a11-a01*a10, b01=a00*a12-a02*a10, b02=a00*a13-a03*a10, b03=a01*a12-a02*a11, b04=a01*a13-a03*a11, b05=a02*a13-a03*a12;
+      var b06=a20*a31-a21*a30, b07=a20*a32-a22*a30, b08=a20*a33-a23*a30, b09=a21*a32-a22*a31, b10=a21*a33-a23*a31, b11=a22*a33-a23*a32;
+      var det=b00*b11-b01*b10+b02*b09+b03*b08-b04*b07+b05*b06;
+      if (Math.abs(det) < 1e-8) return Mat4.identity(out);
+      det = 1 / det;
+      out[0]=(a11*b11-a12*b10+a13*b09)*det; out[1]=(a02*b10-a01*b11-a03*b09)*det; out[2]=(a31*b05-a32*b04+a33*b03)*det; out[3]=(a22*b04-a21*b05-a23*b03)*det;
+      out[4]=(a12*b08-a10*b11-a13*b07)*det; out[5]=(a00*b11-a02*b08+a03*b07)*det; out[6]=(a32*b02-a30*b05-a33*b01)*det; out[7]=(a20*b05-a22*b02+a23*b01)*det;
+      out[8]=(a10*b10-a11*b08+a13*b06)*det; out[9]=(a01*b08-a00*b10-a03*b06)*det; out[10]=(a30*b04-a31*b02+a33*b00)*det; out[11]=(a21*b02-a20*b04-a23*b00)*det;
+      out[12]=(a11*b07-a10*b09-a12*b06)*det; out[13]=(a00*b09-a01*b07+a02*b06)*det; out[14]=(a31*b01-a30*b03-a32*b00)*det; out[15]=(a20*b03-a21*b01+a22*b00)*det;
       return out;
     },
   };
@@ -467,14 +487,16 @@
     near: CONFIG.CAMERA_NEAR,
     far: CONFIG.CAMERA_FAR,
     smooth: CONFIG.CAMERA_SMOOTH,
-    height: CONFIG.CAMERA_HEIGHT,
+    camHeight: CONFIG.CAMERA_HEIGHT,
     distance: CONFIG.CAMERA_DISTANCE,
     lookAhead: CONFIG.CAMERA_LOOK_AHEAD,
     width: 0, height: 0, aspect: 1,
 
     init: function(w, h) { recordInit('cameraInit'); this.resize(w, h); this.updateMatrices(); },
     resize: function(w, h) {
-      this.width = w; this.height = h; this.aspect = w / h;
+      this.width = Math.max(1, finite(w, 390));
+      this.height = Math.max(1, finite(h, 844));
+      this.aspect = this.width / this.height;
       Mat4.perspective(this.proj, this.fov, this.aspect, this.near, this.far);
     },
     updateMatrices: function() {
@@ -485,7 +507,7 @@
     follow: function(playerPos, playerVel, dt) {
       var desiredEye = Vec3.create();
       Vec3.copy(desiredEye, playerPos);
-      desiredEye.y += this.height;
+      desiredEye.y += this.camHeight;
       desiredEye.z += this.distance;
       var desiredTarget = Vec3.create();
       Vec3.copy(desiredTarget, playerPos);
@@ -503,15 +525,22 @@
     worldToScreen: function(worldPos, out) {
       var clip = Vec3.create();
       Vec3.transformMat4(clip, worldPos, this.viewProj);
-      if (clip.z < -1 || clip.z > 1) return false;
+      if (!isFinite(clip.x) || !isFinite(clip.y) || !isFinite(clip.z) || !isFinite(clip.w) ||
+          clip.w <= 0.05 || clip.z < -1 || clip.z > 1) return false;
       out.x = (clip.x * 0.5 + 0.5) * this.width;
       out.y = (-clip.y * 0.5 + 0.5) * this.height;
       out.z = clip.z;
+      out.w = clip.w;
       return true;
     },
+    projectSize: function(worldSize, viewDepth) {
+      var focal = (this.height * 0.5) / Math.tan(this.fov * DEG2RAD * 0.5);
+      var size = worldSize * focal / Math.max(0.5, finite(viewDepth, 8));
+      return isFinite(size) ? size : 0;
+    },
     screenToRay: function(screenX, screenY, outOrigin, outDir) {
-      var ndcX = (screenX / this.width) * 2 - 1;
-      var ndcY = -(screenY / this.height) * 2 + 1;
+      var ndcX = (screenX / Math.max(1, this.width)) * 2 - 1;
+      var ndcY = -(screenY / Math.max(1, this.height)) * 2 + 1;
       var near = Vec3.create(ndcX, ndcY, -1);
       var far = Vec3.create(ndcX, ndcY, 1);
       Vec3.transformMat4(outOrigin, near, this.invViewProj);
@@ -523,9 +552,8 @@
     screenToGround: function(screenX, screenY, out) {
       var origin = Vec3.create(), dir = Vec3.create();
       this.screenToRay(screenX, screenY, origin, dir);
-      if (Math.abs(dir.y) < 1e-6) return false;
-      var t = -origin.y / dir.y;
-      if (t < 0) return false;
+      var dy = dir.y < -0.05 ? dir.y : -0.05;
+      var t = Math.min(45, Math.max(0.5, -origin.y / dy));
       out.x = origin.x + dir.x * t; out.y = 0; out.z = origin.z + dir.z * t;
       return true;
     },
@@ -547,6 +575,11 @@
       var rng = createRNG(0xDEAD001);
       this.buildings = []; this.groundPolys = []; this.decorations = []; this.waterChannels = []; this.lights = [];
       this.groundPolys.push({
+        type: 'alley_base',
+        points: [ Vec3.create(-12, -0.02, -30), Vec3.create(12, -0.02, -30), Vec3.create(12, -0.02, 30), Vec3.create(-12, -0.02, 30) ],
+        color: '#131828',
+      });
+      this.groundPolys.push({
         type: 'street',
         points: [ Vec3.create(-CONFIG.STREET_WIDTH/2, 0, -30), Vec3.create(CONFIG.STREET_WIDTH/2, 0, -30), Vec3.create(CONFIG.STREET_WIDTH/2, 0, 30), Vec3.create(-CONFIG.STREET_WIDTH/2, 0, 30) ],
         color: CONFIG.CHARCOAL,
@@ -560,7 +593,7 @@
       for (var i = 0; i < 5; i++) {
         var tmpl = this.buildingTemplates[Math.floor(rng() * this.buildingTemplates.length)];
         var z = -25 + i * 10 + rng() * 2;
-        this.addBuilding(leftX - tmpl.depth, z, tmpl, -1, rng);
+        this.addBuilding(leftX, z, tmpl, -1, rng);
       }
       var rightX = CONFIG.STREET_WIDTH/2 + 0.5;
       for (var i = 0; i < 5; i++) {
@@ -568,10 +601,12 @@
         var z = -25 + i * 10 + rng() * 2;
         this.addBuilding(rightX, z, tmpl, 1, rng);
       }
-      for (var i = 0; i < 3; i++) {
+      // Flanking courtyard entrance buildings (leave center path open)
+      for (var i = 0; i < 2; i++) {
         var tmpl = this.buildingTemplates[Math.floor(rng() * this.buildingTemplates.length)];
-        var x = -8 + i * 8;
-        this.addBuilding(x, 12, tmpl, 0, rng);
+        var side = i === 0 ? -1 : 1;
+        var x = side * 6;
+        this.addBuilding(x, 12, tmpl, side, rng);
       }
       this.waterChannels.push({
         points: [ Vec3.create(-CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_START), Vec3.create(CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_START), Vec3.create(CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_END), Vec3.create(-CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_END) ],
@@ -616,7 +651,7 @@
         var side = i % 2 === 0 ? -1 : 1;
         var x = side * (CONFIG.COURTYARD_WIDTH/2 + 0.5);
         var z = CONFIG.COURTYARD_Z_START + 2 + i * 6;
-        this.addBuilding(x - (side === -1 ? tmpl.depth : 0), z, tmpl, side, rng);
+        this.addBuilding(x, z, tmpl, side, rng);
       }
       // Passage entrance
       this.groundPolys.push({
@@ -635,7 +670,7 @@
         var side = i % 2 === 0 ? -1 : 1;
         var x = side * (CONFIG.PASSAGE_WIDTH/2 + 0.5);
         var z = CONFIG.PASSAGE_Z_START + 3 + i * 4;
-        this.addBuilding(x - (side === -1 ? tmpl.depth : 0), z, tmpl, side, rng);
+        this.addBuilding(x, z, tmpl, side, rng);
       }
       // Courtyard lights
       this.lights.push(
@@ -674,15 +709,15 @@
         var side = i % 2 === 0 ? -1 : 1;
         var x = side * (CONFIG.PASSAGE_WIDTH/2 + 0.5);
         var z = CONFIG.PASSAGE_Z_START + 2 + i * 3;
-        this.addBuilding(x - (side === -1 ? tmpl.depth : 0), z, tmpl, side, rng);
+        this.addBuilding(x, z, tmpl, side, rng);
       }
       // Chamber walls (partial, ruined)
       for (var i = 0; i < 2; i++) {
         var tmpl = { width: 8, depth: 4, height: 6, stories: 1, windows: { rows: 1, cols: 2 } };
         var side = i === 0 ? -1 : 1;
-        var x = side * (CONFIG.PASSAGE_WIDTH/2 + 0.5);
+        var x = side * 6;
         var z = CONFIG.HIDDEN_CHAMBER_Z - 2;
-        this.addBuilding(x - (side === -1 ? tmpl.depth : 0), z, tmpl, side, rng);
+        this.addBuilding(x, z, tmpl, side, rng);
       }
       // Chamber lights (dormant glyphs)
       for (var i = 0; i < CONFIG.CHAMBER_GLYPH_COUNT; i++) {
@@ -705,18 +740,78 @@
         plasterColor: lerpColor(CONFIG.PLASTER_DARK, CONFIG.PLASTER_LIGHT, rng()),
         windowColor: CONFIG.WINDOW_DARK, windows: tmpl.windows, stories: tmpl.stories, side: side };
       this.buildings.push(building);
-      if (rng() < 0.3) {
-        this.decorations.push({ type: 'balcony', x: bx + (side === -1 ? d : 0) + (side === -1 ? -0.5 : 0.5),
-          y: 3 + rng() * 4, z: bz + rng() * d, width: 1.5, depth: 0.5 });
+      if (rng() < 0.35) {
+        var wallEdgeX = bx + (side === -1 ? d : 0);
+        this.decorations.push({
+          type: 'balcony',
+          x: wallEdgeX,
+          y: 2.8 + rng() * Math.max(1.5, h - 3.5),
+          z: bz + 1 + rng() * Math.max(1, d - 3),
+          width: 1.6,
+          depth: 0.55,
+          side: side
+        });
       }
+    },
+    resolveCollision: function(pos, pad) {
+      if (!pos || !this.buildings || this.buildings.length === 0) return pos;
+      var p = pad || 0.3;
+      // Sealed Passage Echo Gate stops entry into Hidden Passage until unlocked
+      if (typeof PassageGate !== 'undefined' && PassageGate.locked && typeof GameState !== 'undefined' && GameState.phase === 'PLAYING') {
+        if (pos.z > PassageGate.pos.z - 0.45 && pos.z < PassageGate.pos.z + 3.2 && Math.abs(pos.x) < 4.5) {
+          pos.z = PassageGate.pos.z - 0.45;
+          PassageGate.bumpFlash = 1.0;
+        }
+      }
+      // Keep the hidden chamber interior open around z = HIDDEN_CHAMBER_Z
+      if (pos.z >= CONFIG.HIDDEN_CHAMBER_Z - 3.5 && pos.z <= CONFIG.HIDDEN_CHAMBER_Z + 3.5 && Math.abs(pos.x) <= 5.5) {
+        pos.x = clamp(pos.x, -5.5 + p, 5.5 - p);
+        return pos;
+      }
+      for (var i = 0; i < this.buildings.length; i++) {
+        var b = this.buildings[i];
+        var minX = b.x - p;
+        var maxX = b.x + b.depth + p;
+        var minZ = b.z - p;
+        var maxZ = b.z + b.depth + p;
+        if (pos.x > minX && pos.x < maxX && pos.z > minZ && pos.z < maxZ) {
+          var dLeft = pos.x - minX;
+          var dRight = maxX - pos.x;
+          var dBack = pos.z - minZ;
+          var dFront = maxZ - pos.z;
+          var minD = Math.min(dLeft, dRight, dBack, dFront);
+          if (minD === dLeft) pos.x = minX;
+          else if (minD === dRight) pos.x = maxX;
+          else if (minD === dBack) pos.z = minZ;
+          else pos.z = maxZ;
+        }
+      }
+      return pos;
     },
   };
 
   function lerpColor(a, b, t) {
-    var ar = parseInt(a.slice(1,3),16), ag = parseInt(a.slice(3,5),16), ab = parseInt(a.slice(5,7),16);
-    var br = parseInt(b.slice(1,3),16), bg = parseInt(b.slice(3,5),16), bb = parseInt(b.slice(5,7),16);
-    var r = Math.round(ar + (br-ar)*t), g = Math.round(ag + (bg-ag)*t), b = Math.round(ab + (bb-ab)*t);
-    return '#' + r.toString(16).padStart(2,'0') + g.toString(16).padStart(2,'0') + b.toString(16).padStart(2,'0');
+    function parseHex(hex) {
+      if (!hex || typeof hex !== 'string' || hex[0] !== '#') return [0, 0, 0];
+      if (hex.length === 4) {
+        return [
+          parseInt(hex[1] + hex[1], 16) || 0,
+          parseInt(hex[2] + hex[2], 16) || 0,
+          parseInt(hex[3] + hex[3], 16) || 0
+        ];
+      }
+      return [
+        parseInt(hex.slice(1, 3), 16) || 0,
+        parseInt(hex.slice(3, 5), 16) || 0,
+        parseInt(hex.slice(5, 7), 16) || 0
+      ];
+    }
+    var ac = parseHex(a), bc = parseHex(b);
+    var tt = clamp(finite(t, 0), 0, 1);
+    var r = clamp(Math.round(ac[0] + (bc[0] - ac[0]) * tt), 0, 255);
+    var g = clamp(Math.round(ac[1] + (bc[1] - ac[1]) * tt), 0, 255);
+    var bl = clamp(Math.round(ac[2] + (bc[2] - ac[2]) * tt), 0, 255);
+    return '#' + r.toString(16).padStart(2, '0') + g.toString(16).padStart(2, '0') + bl.toString(16).padStart(2, '0');
   }
 
   /* ============================================================
@@ -727,7 +822,10 @@
     bgCanvas: null, bgCtx: null, lightCanvas: null, lightCtx: null,
     init: function(canvas) { recordInit('rendererInit'); this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.resize(); },
     resize: function() {
-      this.width = window.innerWidth; this.height = window.innerHeight;
+      var cw = window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || (this.canvas && this.canvas.clientWidth) || 390;
+      var ch = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || (this.canvas && this.canvas.clientHeight) || 844;
+      this.width = Math.max(1, cw);
+      this.height = Math.max(1, ch);
       this.dpr = Math.min(window.devicePixelRatio || 1, CONFIG.DPR_CAP);
       this.canvas.width = Math.round(this.width * this.dpr);
       this.canvas.height = Math.round(this.height * this.dpr);
@@ -746,50 +844,190 @@
     buildStaticGeometry: function() { this.renderBackground(this.bgCtx); },
     renderBackground: function(ctx) {
       var g = ctx.createLinearGradient(0, 0, 0, this.height);
-      g.addColorStop(0, CONFIG.NIGHT_SKY_TOP); g.addColorStop(1, CONFIG.NIGHT_SKY_BOTTOM);
-      ctx.fillStyle = g; ctx.fillRect(0, 0, this.width, this.height);
+      g.addColorStop(0, CONFIG.NIGHT_SKY_TOP);
+      g.addColorStop(0.55, CONFIG.NIGHT_SKY_BOTTOM);
+      g.addColorStop(1, '#121830');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, this.width, this.height);
+
+      // Subtle moonlit horizon glow behind the alley
+      var horizonY = this.height * 0.36;
+      var glow = ctx.createRadialGradient(this.width * 0.5, horizonY, 0, this.width * 0.5, horizonY, Math.max(this.width, this.height) * 0.45);
+      glow.addColorStop(0, 'rgba(65, 86, 145, 0.28)');
+      glow.addColorStop(0.6, 'rgba(32, 46, 92, 0.12)');
+      glow.addColorStop(1, 'rgba(11, 17, 46, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, this.width, this.height);
+
+      // Subtle starfield in upper sky
+      var starRng = createRNG(0x57A9501);
+      for (var i = 0; i < 45; i++) {
+        var sx = starRng() * this.width;
+        var sy = starRng() * this.height * 0.42;
+        var sr = 0.6 + starRng() * 1.1;
+        var sa = 0.25 + starRng() * 0.55;
+        ctx.fillStyle = 'rgba(255, 243, 214, ' + sa.toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, TAU);
+        ctx.fill();
+      }
     },
     render: function(dt, gameState) {
       var ctx = this.ctx;
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, this.width, this.height);
       ctx.drawImage(this.bgCanvas, 0, 0, this.width, this.height);
-      this.renderWorld(ctx, gameState);
-      this.renderLighting(ctx, gameState);
-      if (gameState.renderEntities) gameState.renderEntities(ctx, dt);
-      Objects.renderAll(ctx, this);
+      if (gameState.phase !== 'SUMMARY') {
+        this.renderWorld(ctx, gameState);
+        this.renderLighting(ctx, gameState);
+        Objects.renderAll(ctx, this);
+        if (gameState.renderEntities) gameState.renderEntities(ctx, dt);
+        this.renderOnboardingCue(ctx, gameState);
+        if (gameState.renderPlayingHUD) gameState.renderPlayingHUD(ctx);
+      } else {
+        if (gameState.renderEntities) gameState.renderEntities(ctx, dt);
+      }
+      if (gameState.archiveOpen && gameState.renderArchiveOverlay) {
+        gameState.renderArchiveOverlay(ctx, this.width, this.height);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
       if (CONFIG.ENABLE_DIAGNOSTICS) this.renderDiagnostics(ctx, gameState);
     },
+    renderOnboardingCue: function(ctx, gameState) {
+      if (gameState.phase !== 'PLAYING' || (Input && Input.hasInteracted)) return;
+      var age = Engine.time || 0;
+      if (age > 9) return;
+      var fade = age < 1 ? age : (age > 6.5 ? Math.max(0, (9 - age) / 2.5) : 1);
+      if (fade <= 0.02) return;
+      ctx.save();
+      ctx.globalAlpha = fade * 0.62;
+      ctx.font = '13px sans-serif';
+      ctx.fillStyle = '#fff3d6';
+      ctx.textAlign = 'center';
+      ctx.fillText('Drag to move the light  ·  Hold & release to pulse', this.width * 0.5, this.height * 0.88);
+      ctx.restore();
+    },
     renderWorld: function(ctx, gameState) {
-      var polys = [];
+      var groundQueue = [];
       for (var i = 0; i < World.groundPolys.length; i++) {
         var gp = World.groundPolys[i];
         var poly = this.projectPolygon(gp.points, gp.color, 0);
-        if (poly) polys.push({ depth: poly.avgDepth, draw: poly.draw, color: gp.color });
+        if (poly) {
+          var layerOrder = gp.type === 'alley_base' ? 0 : (gp.type === 'basin' ? 2 : 1);
+          groundQueue.push({ layer: layerOrder, depth: poly.avgDepth, draw: poly.draw });
+        }
       }
+      groundQueue.sort(function(a, b) {
+        if (a.layer !== b.layer) return a.layer - b.layer;
+        return b.depth - a.depth;
+      });
+      for (var i = 0; i < groundQueue.length; i++) groundQueue[i].draw(ctx);
+
+      for (var i = 0; i < World.waterChannels.length; i++) {
+        var wc = World.waterChannels[i];
+        var wpoly = this.projectPolygon(wc.points, wc.color, 0.02);
+        if (wpoly) wpoly.draw(ctx);
+      }
+
+      var buildingPolys = [];
       for (var i = 0; i < World.buildings.length; i++) {
         var b = World.buildings[i];
         var polys3d = this.buildBuildingPolys(b);
         for (var j = 0; j < polys3d.length; j++) {
-          polys.push({ depth: polys3d[j].avgDepth, draw: polys3d[j].draw, color: polys3d[j].color });
+          buildingPolys.push(polys3d[j]);
         }
       }
-      for (var i = 0; i < World.waterChannels.length; i++) {
-        var wc = World.waterChannels[i];
-        var poly = this.projectPolygon(wc.points, wc.color, 0.02);
-        if (poly) polys.push({ depth: poly.avgDepth, draw: poly.draw, color: wc.color });
+      // Architectural balconies from World.decorations
+      for (var i = 0; i < World.decorations.length; i++) {
+        var dec = World.decorations[i];
+        if (dec.type !== 'balcony') continue;
+        var dir = dec.side === -1 ? 1 : -1;
+        var xInner = dec.x;
+        var xOuter = dec.x + dir * (dec.depth || 0.55);
+        var z0 = dec.z;
+        var z1 = dec.z + (dec.width || 1.6);
+        var y0 = dec.y;
+        var yRail = dec.y + 0.32;
+        var slab = this.projectPolygon([
+          Vec3.create(xInner, y0, z0),
+          Vec3.create(xOuter, y0, z0),
+          Vec3.create(xOuter, y0, z1),
+          Vec3.create(xInner, y0, z1)
+        ], '#382c26', 0);
+        if (slab) buildingPolys.push({ avgDepth: slab.avgDepth - 0.02, draw: slab.draw, color: slab.color });
+        var rail = this.projectPolygon([
+          Vec3.create(xOuter, y0, z0),
+          Vec3.create(xOuter, yRail, z0),
+          Vec3.create(xOuter, yRail, z1),
+          Vec3.create(xOuter, y0, z1)
+        ], '#4d3a30', 0);
+        if (rail) buildingPolys.push({ avgDepth: rail.avgDepth - 0.03, draw: rail.draw, color: rail.color });
       }
-      polys.sort(function(a, b) { return b.depth - a.depth; });
-      for (var i = 0; i < polys.length; i++) polys[i].draw(ctx);
+      buildingPolys.sort(function(a, b) { return b.avgDepth - a.avgDepth; });
+      for (var i = 0; i < buildingPolys.length; i++) buildingPolys[i].draw(ctx);
+    },
+    clipPolyPlane: function(poly, evalDist) {
+      if (poly.length === 0) return poly;
+      var out = [];
+      var prev = poly[poly.length - 1];
+      var prevD = evalDist(prev);
+      for (var i = 0; i < poly.length; i++) {
+        var curr = poly[i];
+        var currD = evalDist(curr);
+        if (currD >= 0) {
+          if (prevD < 0) {
+            var t = prevD / (prevD - currD);
+            out.push({
+              x: prev.x + (curr.x - prev.x) * t,
+              y: prev.y + (curr.y - prev.y) * t,
+              z: prev.z + (curr.z - prev.z) * t,
+              w: prev.w + (curr.w - prev.w) * t
+            });
+          }
+          out.push(curr);
+        } else if (prevD >= 0) {
+          var t = prevD / (prevD - currD);
+          out.push({
+            x: prev.x + (curr.x - prev.x) * t,
+            y: prev.y + (curr.y - prev.y) * t,
+            z: prev.z + (curr.z - prev.z) * t,
+            w: prev.w + (curr.w - prev.w) * t
+          });
+        }
+        prev = curr;
+        prevD = currD;
+      }
+      return out;
     },
     projectPolygon: function(points3d, color, yOffset) {
-      var screenPts = []; var valid = true; var depthSum = 0;
+      var clipPts = [];
       for (var i = 0; i < points3d.length; i++) {
-        var screen = Vec3.create();
-        if (!Camera.worldToScreen(points3d[i], screen)) { valid = false; break; }
-        screenPts.push(screen); depthSum += screen.z;
+        clipPts.push(Vec3.transformMat4Clip(points3d[i], Camera.viewProj));
       }
-      if (!valid || screenPts.length < 3) return null;
+      // Clip against near plane (z + w >= 0) and far plane (w - z >= 0)
+      clipPts = this.clipPolyPlane(clipPts, function(p) { return p.z + p.w; });
+      if (clipPts.length < 3) return null;
+      clipPts = this.clipPolyPlane(clipPts, function(p) { return p.w - p.z; });
+      if (clipPts.length < 3) return null;
+
+      var screenPts = [];
+      var depthSum = 0;
+      for (var i = 0; i < clipPts.length; i++) {
+        var c = clipPts[i];
+        var w = Math.max(1e-4, c.w);
+        var ndcX = c.x / w;
+        var ndcY = c.y / w;
+        var ndcZ = c.z / w;
+        screenPts.push({
+          x: (ndcX * 0.5 + 0.5) * Camera.width,
+          y: (-ndcY * 0.5 + 0.5) * Camera.height,
+          z: ndcZ
+        });
+        depthSum += w;
+      }
       var avgDepth = depthSum / screenPts.length;
       return { avgDepth: avgDepth, color: color, draw: function(ctx) {
         ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(screenPts[0].x, screenPts[0].y);
@@ -798,63 +1036,92 @@
     },
     buildBuildingPolys: function(b) {
       var polys = [];
-      var x = b.x, z = b.z, w = b.width, d = b.depth, h = b.height;
+      var x = b.x, z = b.z, d = b.depth, h = b.height;
       var wallX = x + (b.side === -1 ? d : 0);
-      var baseY = CONFIG.GROUND_Y;
       var wallColor = b.side === -1 ? b.color : b.plasterColor;
-      polys.push(this.makeQuad(
-        Vec3.create(wallX, CONFIG.GROUND_Y, z),
-        Vec3.create(wallX, CONFIG.GROUND_Y, z + d),
-        Vec3.create(wallX, CONFIG.GROUND_Y + h, z + d),
-        Vec3.create(wallX, CONFIG.GROUND_Y + h, z),
-        wallColor
-      ));
-      if (b.side === -1) {
-        polys.push(this.makeQuad(
+      var endColor = lerpColor(wallColor, '#000000', 0.35);
+      var showStreetWall = (b.side === -1) ? (Camera.eye.x >= wallX - 0.1) : (Camera.eye.x <= wallX + 0.1);
+      var wallAvgDepth = 0;
+
+      // Street-facing wall
+      if (showStreetWall) {
+        var swQuad = this.makeQuad(
+          Vec3.create(wallX, CONFIG.GROUND_Y, z),
           Vec3.create(wallX, CONFIG.GROUND_Y, z + d),
-          Vec3.create(wallX - d, CONFIG.GROUND_Y, z + d),
-          Vec3.create(wallX - d, CONFIG.GROUND_Y + h, z + d),
           Vec3.create(wallX, CONFIG.GROUND_Y + h, z + d),
-          lerpColor(b.color, '#000', 0.3)
-        ));
-      } else {
-        polys.push(this.makeQuad(
-          Vec3.create(x, CONFIG.GROUND_Y, z),
-          Vec3.create(x, CONFIG.GROUND_Y, z + d),
-          Vec3.create(x, CONFIG.GROUND_Y + h, z + d),
-          Vec3.create(x, CONFIG.GROUND_Y + h, z),
-          lerpColor(b.plasterColor, '#000', 0.3)
-        ));
-      }
-      var roofColor = lerpColor(b.color, '#000', 0.5);
-      polys.push(this.makeQuad(
-        Vec3.create(x, CONFIG.GROUND_Y + h, z),
-        Vec3.create(x + w, CONFIG.GROUND_Y + h, z),
-        Vec3.create(x + w, CONFIG.GROUND_Y + h, z + d),
-        Vec3.create(x, CONFIG.GROUND_Y + h, z + d),
-        roofColor
-      ));
-      var win = b.windows; var winW = w * 0.2, winH = h / (win.rows + 1) * 0.6;
-      var startX = x + w * 0.15; var startY = CONFIG.GROUND_Y + h / (win.rows + 1) * 0.5; var startZ = z + d * 0.1;
-      for (var row = 0; row < win.rows; row++) {
-        for (var col = 0; col < win.cols; col++) {
-          var wx = startX + col * (w * 0.3); var wy = CONFIG.GROUND_Y + h / (win.rows + 1) * (row + 1) * 0.5;
-          polys.push(this.makeQuad(
-            Vec3.create(wallX, wy, startZ + col * (d * 0.8 / win.cols)),
-            Vec3.create(wallX, wy + winH, startZ + col * (d * 0.8 / win.cols)),
-            Vec3.create(wallX, wy + winH, startZ + (col+1) * (d * 0.8 / win.cols)),
-            Vec3.create(wallX, wy, startZ + (col+1) * (d * 0.8 / win.cols)),
-            b.windowColor
-          ));
+          Vec3.create(wallX, CONFIG.GROUND_Y + h, z),
+          wallColor
+        );
+        var swProj = this.projectPolygon(swQuad.points, swQuad.color, 0);
+        if (swProj) {
+          wallAvgDepth = swProj.avgDepth;
+          polys.push({ avgDepth: swProj.avgDepth, draw: swProj.draw, color: swQuad.color });
         }
       }
-      var out = [];
-      for (var i = 0; i < polys.length; i++) {
-        var p = polys[i];
-        var projected = this.projectPolygon(p.points, p.color, 0);
-        if (projected) out.push({ avgDepth: projected.avgDepth, draw: projected.draw, color: p.color });
+      // Camera-facing near end wall (z + d)
+      if (Camera.eye.z > z + d) {
+        var neQuad = this.makeQuad(
+          Vec3.create(x, CONFIG.GROUND_Y, z + d),
+          Vec3.create(x + d, CONFIG.GROUND_Y, z + d),
+          Vec3.create(x + d, CONFIG.GROUND_Y + h, z + d),
+          Vec3.create(x, CONFIG.GROUND_Y + h, z + d),
+          endColor
+        );
+        var neProj = this.projectPolygon(neQuad.points, neQuad.color, 0);
+        if (neProj) polys.push({ avgDepth: neProj.avgDepth, draw: neProj.draw, color: neQuad.color });
       }
-      return out;
+      // Far end wall (z) only when camera is behind it
+      if (Camera.eye.z < z) {
+        var feQuad = this.makeQuad(
+          Vec3.create(x, CONFIG.GROUND_Y, z),
+          Vec3.create(x + d, CONFIG.GROUND_Y, z),
+          Vec3.create(x + d, CONFIG.GROUND_Y + h, z),
+          Vec3.create(x, CONFIG.GROUND_Y + h, z),
+          endColor
+        );
+        var feProj = this.projectPolygon(feQuad.points, feQuad.color, 0);
+        if (feProj) polys.push({ avgDepth: feProj.avgDepth, draw: feProj.draw, color: feQuad.color });
+      }
+      // Roof only when camera is above building height
+      if (Camera.eye.y > CONFIG.GROUND_Y + h) {
+        var roofColor = lerpColor(b.color, '#000000', 0.5);
+        var rQuad = this.makeQuad(
+          Vec3.create(x, CONFIG.GROUND_Y + h, z),
+          Vec3.create(x + d, CONFIG.GROUND_Y + h, z),
+          Vec3.create(x + d, CONFIG.GROUND_Y + h, z + d),
+          Vec3.create(x, CONFIG.GROUND_Y + h, z + d),
+          roofColor
+        );
+        var rProj = this.projectPolygon(rQuad.points, rQuad.color, 0);
+        if (rProj) polys.push({ avgDepth: rProj.avgDepth, draw: rProj.draw, color: rQuad.color });
+      }
+      // Recessed windows along street-facing wall (depth biased slightly closer than wall so never occluded by parent wall)
+      if (showStreetWall) {
+        var win = b.windows;
+        var winH = (h / (win.rows + 1)) * 0.45;
+        var slotZ = (d * 0.76) / Math.max(1, win.cols);
+        var winZLen = slotZ * 0.55;
+        var winXOffset = wallX + (b.side === -1 ? 0.02 : -0.02);
+        for (var row = 0; row < win.rows; row++) {
+          var wy = CONFIG.GROUND_Y + h * ((row + 0.8) / (win.rows + 1));
+          for (var col = 0; col < win.cols; col++) {
+            var wz = z + d * 0.12 + col * slotZ;
+            var wQuad = this.makeQuad(
+              Vec3.create(winXOffset, wy, wz),
+              Vec3.create(winXOffset, wy + winH, wz),
+              Vec3.create(winXOffset, wy + winH, wz + winZLen),
+              Vec3.create(winXOffset, wy, wz + winZLen),
+              b.windowColor
+            );
+            var wProj = this.projectPolygon(wQuad.points, wQuad.color, 0);
+            if (wProj) {
+              var winDepth = wallAvgDepth > 0 ? wallAvgDepth - 0.01 : wProj.avgDepth - 0.01;
+              polys.push({ avgDepth: winDepth, draw: wProj.draw, color: wQuad.color });
+            }
+          }
+        }
+      }
+      return polys;
     },
     makeQuad: function(a, b, c, d, color) { return { points: [a, b, c, d], color: color }; },
 
@@ -862,12 +1129,14 @@
       if (gameState.worm && gameState.worm.segments.length > 0) {
         var head = gameState.worm.segments[0];
         var screen = Vec3.create();
-        if (Camera.worldToScreen(head.pos, screen) && screen.z > 0 && screen.z < 1) {
-          var radius = 4 / (1 + screen.z * 2) * this.height * 0.3;
+        if (Camera.worldToScreen(head.pos, screen)) {
+          var reserve = finite(gameState.worm.lightReserve, 1);
+          var pal = MetaProgress.getPalette();
+          var radius = Math.max(24, Camera.projectSize(2.6 + reserve * 1.1, screen.w));
           var grad = ctx.createRadialGradient(screen.x, screen.y, 0, screen.x, screen.y, radius);
-          grad.addColorStop(0, 'rgba(255,243,214,0.3)');
-          grad.addColorStop(0.5, 'rgba(255,243,214,0.1)');
-          grad.addColorStop(1, 'rgba(255,243,214,0)');
+          grad.addColorStop(0, 'rgba(' + pal.glow + ',' + (0.24 + reserve * 0.14).toFixed(2) + ')');
+          grad.addColorStop(0.5, 'rgba(' + pal.glow + ',' + (0.07 + reserve * 0.05).toFixed(2) + ')');
+          grad.addColorStop(1, 'rgba(' + pal.glow + ',0)');
           ctx.globalCompositeOperation = 'lighter';
           ctx.fillStyle = grad; ctx.fillRect(0, 0, this.width, this.height);
           ctx.globalCompositeOperation = 'source-over';
@@ -876,16 +1145,42 @@
       for (var i = 0; i < World.lights.length; i++) {
         var l = World.lights[i];
         var screen = Vec3.create();
-        if (Camera.worldToScreen(l.pos, screen) && screen.z > 0 && screen.z < 1) {
-          var radius = l.radius / (1 + screen.z * 2) * this.height * 0.3;
+        if (Camera.worldToScreen(l.pos, screen)) {
+          var radius = Math.max(16, Camera.projectSize(l.radius * 0.9, screen.w));
           var grad = ctx.createRadialGradient(screen.x, screen.y, 0, screen.x, screen.y, radius);
           var r = parseInt(l.color.slice(1,3),16), g = parseInt(l.color.slice(3,5),16), b = parseInt(l.color.slice(5,7),16);
-          grad.addColorStop(0, 'rgba('+r+','+g+','+b+',0.2)');
-          grad.addColorStop(0.5, 'rgba('+r+','+g+','+b+',0.05)');
+          grad.addColorStop(0, 'rgba('+r+','+g+','+b+',0.22)');
+          grad.addColorStop(0.5, 'rgba('+r+','+g+','+b+',0.06)');
           grad.addColorStop(1, 'rgba('+r+','+g+','+b+',0)');
           ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = grad; ctx.fillRect(0, 0, this.width, this.height);
           ctx.globalCompositeOperation = 'source-over';
         }
+      }
+      // Subtle atmospheric night mood pass
+      var mood = (typeof NewNightManager !== 'undefined' && NewNightManager.nightMood) ? NewNightManager.nightMood : 'Moonlit Clear';
+      if (mood === 'Misty Alley') {
+        var tMist = Engine.time || 0;
+        for (var m = 0; m < 3; m++) {
+          var my = this.height * (0.48 + m * 0.16) + Math.sin(tMist * 0.35 + m * 2.1) * 14;
+          var mg = ctx.createLinearGradient(0, my - 45, 0, my + 45);
+          mg.addColorStop(0, 'rgba(130, 165, 210, 0)');
+          mg.addColorStop(0.5, 'rgba(130, 165, 210, 0.065)');
+          mg.addColorStop(1, 'rgba(130, 165, 210, 0)');
+          ctx.fillStyle = mg;
+          ctx.fillRect(0, my - 45, this.width, 90);
+        }
+      } else if (mood === 'Crescent Eclipse') {
+        var vig = ctx.createRadialGradient(this.width * 0.5, this.height * 0.42, this.width * 0.16, this.width * 0.5, this.height * 0.5, Math.max(this.width, this.height) * 0.72);
+        vig.addColorStop(0, 'rgba(47, 184, 176, 0.04)');
+        vig.addColorStop(1, 'rgba(4, 6, 18, 0.34)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, this.width, this.height);
+      } else if (mood === 'Firefly Tide') {
+        var fg = ctx.createRadialGradient(this.width * 0.5, this.height * 0.52, 0, this.width * 0.5, this.height * 0.52, Math.max(this.width, this.height) * 0.55);
+        fg.addColorStop(0, 'rgba(212, 168, 72, 0.05)');
+        fg.addColorStop(1, 'rgba(212, 168, 72, 0)');
+        ctx.fillStyle = fg;
+        ctx.fillRect(0, 0, this.width, this.height);
       }
     },
     renderDiagnostics: function(ctx, gameState) {
@@ -930,6 +1225,7 @@
   var Worm = {
     segments: [], targetPos: Vec3.create(0, 0.2, 0),
     state: 'FLOW', energy: 0, gatherTimer: 0, pulseCooldown: 0,
+    pathHistory: [], pathSampleTimer: 0,
     // Pulse visualization
     pulseRing: null, // { progress, strength, pos }
     // GATHER audio
@@ -937,28 +1233,74 @@
     // Proximity hum
     proximityHumOsc: null, proximityHumGain: null, lastProximityTarget: null,
     // Secret spiral (5s hold)
-    secretSpiralTimer: 0, secretSpiralActive: false,
+    secretSpiralTimer: 0, secretSpiralActive: false, secretSpiralBurst: 0,
+    // Light reserve & harmonic echo combos
+    lightReserve: 1.0, comboCount: 0, comboTimer: 0, bestCombo: 0, comboFlash: 0,
     GATHER_SPEED: 25 * 0.01, GATHER_DELAY: 0.45, GATHER_FILL_TIME: 1.1,
     MIN_PULSE_ENERGY: 0.35, PULSE_RADIUS: 8, PULSE_DURATION: 0.7,
-    init: function() { recordInit('wormInit'); this.segments = []; for (var i = 0; i < CONFIG.WORM_SEGMENTS; i++) {
-        var t = i / (CONFIG.WORM_SEGMENTS - 1);
+    init: function() {
+      recordInit('wormInit');
+      var totalSegs = CONFIG.WORM_SEGMENTS + (typeof MetaProgress !== 'undefined' ? MetaProgress.bonusSegments() : 0);
+      var pal = (typeof MetaProgress !== 'undefined' && MetaProgress.getPalette) ? MetaProgress.getPalette() : CONFIG.PALETTES.gold;
+      this.segments = [];
+      for (var i = 0; i < totalSegs; i++) {
+        var t = i / (totalSegs - 1);
         this.segments.push({
-          pos: Vec3.create(0, 0.2, -i * CONFIG.WORM_SEGMENT_LENGTH),
-          prevPos: Vec3.create(0, 0.2, -i * CONFIG.WORM_SEGMENT_LENGTH),
+          pos: Vec3.create(Math.sin(t * Math.PI * 1.5) * 0.25, 0.2, -i * CONFIG.WORM_SEGMENT_LENGTH),
+          prevPos: Vec3.create(Math.sin(t * Math.PI * 1.5) * 0.25, 0.2, -i * CONFIG.WORM_SEGMENT_LENGTH),
           radius: lerp(CONFIG.WORM_HEAD_RADIUS, CONFIG.WORM_TAIL_RADIUS, t),
           baseRadius: lerp(CONFIG.WORM_HEAD_RADIUS, CONFIG.WORM_TAIL_RADIUS, t),
-          color: t < 0.2 ? CONFIG.PALE_GOLD : (t < 0.5 ? CONFIG.WARM_AMBER : CONFIG.TURQUOISE_ACCENT),
+          glow: 0,
+          color: t < 0.2 ? pal.head : (t < 0.5 ? pal.mid : pal.tail),
         });
       }
       this.targetPos = Vec3.create(0, 0.2, 0);
+      this.state = 'FLOW'; this.energy = 0; this.gatherTimer = 0; this.pulseCooldown = 0;
+      this.wasDown = false;
+      this.pathHistory = [{ x: 0, z: 0 }]; this.pathSampleTimer = 0;
       this.pulseRing = null;
       this.gatherChimePlayed = false;
-      this.gatherHumOsc = null; this.gatherHumGain = null;
-      this.proximityHumOsc = null; this.proximityHumGain = null; this.lastProximityTarget = null;
-      this.secretSpiralTimer = 0; this.secretSpiralActive = false;
+      this.stopGatherAudio();
+      this.stopProximityHum();
+      this.secretSpiralTimer = 0; this.secretSpiralActive = false; this.secretSpiralBurst = 0;
+      this.lightReserve = 1.0; this.comboCount = 0; this.comboTimer = 0; this.bestCombo = 0; this.comboFlash = 0;
     },
-    setTarget: function(worldX, worldZ) { this.targetPos.x = worldX; this.targetPos.z = worldZ; this.targetPos.y = 0.2; },
+    applyPalette: function() {
+      var pal = (typeof MetaProgress !== 'undefined' && MetaProgress.getPalette) ? MetaProgress.getPalette() : CONFIG.PALETTES.gold;
+      var len = this.segments.length;
+      for (var i = 0; i < len; i++) {
+        var t = len > 1 ? i / (len - 1) : 0;
+        this.segments[i].color = t < 0.2 ? pal.head : (t < 0.5 ? pal.mid : pal.tail);
+      }
+    },
+    registerEcho: function(strength) {
+      if (this.comboTimer > 0) this.comboCount = Math.min(8, this.comboCount + 1);
+      else this.comboCount = 1;
+      this.comboTimer = 4.5;
+      this.comboFlash = 1.0;
+      if (this.comboCount > this.bestCombo) this.bestCombo = this.comboCount;
+      this.lightReserve = Math.min(1, this.lightReserve + 0.14);
+      if (this.comboCount >= 2) {
+        Audio.playHarmonicChord(this.comboCount);
+      }
+      if (this.comboCount >= 3 && DiscoveryManager) {
+        DiscoveryManager.recordCelebration('triple_echo', 'worm', {
+          combo: this.comboCount,
+          position: this.segments.length ? { x: this.segments[0].pos.x, z: this.segments[0].pos.z } : { x: 0, z: 0 }
+        });
+      }
+      if (typeof MetaProgress !== 'undefined') MetaProgress.recordCombo(this.comboCount);
+    },
+    setTarget: function(worldX, worldZ) {
+      this.targetPos.x = clamp(worldX, -11, 11);
+      this.targetPos.z = clamp(worldZ, -28, 58);
+      this.targetPos.y = 0.2;
+      if (World && World.resolveCollision) World.resolveCollision(this.targetPos, 0.35);
+    },
     update: function(dt, input) {
+      if (input.down && performance.now() - input.lastMoveTime > 60) {
+        input.speed = 0;
+      }
       var speed = input.speed || 0; var stillSpeed = this.GATHER_SPEED;
       var prevState = this.state;
       if (input.down) {
@@ -1009,11 +1351,40 @@
         this.secretSpiralTimer = 0;
         this.secretSpiralActive = false;
       }
+      if (this.secretSpiralBurst > 0) this.secretSpiralBurst = Math.max(0, this.secretSpiralBurst - dt * 0.6);
+      if (this.comboTimer > 0) {
+        this.comboTimer -= dt;
+        if (this.comboTimer <= 0) { this.comboTimer = 0; this.comboCount = 0; }
+      }
+      if (this.comboFlash > 0) this.comboFlash = Math.max(0, this.comboFlash - dt * 2.2);
 
-      var k = 1 - Math.exp(-dt * CONFIG.WORM_SMOOTH);
+      // Gentle light reserve: drains slightly moving fast in dark, recharges near lights/water/blooms
+      var headNow = this.segments[0].pos;
+      var nearLightSource = false;
+      for (var li = 0; li < World.lights.length; li++) {
+        var wl = World.lights[li];
+        if (!wl.dormant && Math.hypot(headNow.x - wl.pos.x, headNow.z - wl.pos.z) < (wl.radius || 3.5) + 1.2) {
+          nearLightSource = true; break;
+        }
+      }
+      if (!nearLightSource && Math.abs(headNow.x) < CONFIG.WATER_WIDTH * 1.4 && headNow.z >= CONFIG.WATER_CHANNEL_Z_START && headNow.z <= CONFIG.WATER_CHANNEL_Z_END) {
+        nearLightSource = true;
+      }
+      if (nearLightSource || this.state === 'GATHER') {
+        this.lightReserve = Math.min(1, this.lightReserve + dt * 0.24);
+      } else if (speed >= this.GATHER_SPEED && input.down) {
+        var eclipseDrain = (typeof NewNightManager !== 'undefined' && NewNightManager.nightMood === 'Crescent Eclipse') ? 0.045 : 0.025;
+        this.lightReserve = Math.max(0.32, this.lightReserve - dt * eclipseDrain);
+      } else {
+        this.lightReserve = Math.min(1, this.lightReserve + dt * 0.06);
+      }
+
+      var smoothRate = CONFIG.WORM_SMOOTH * (0.65 + 0.35 * this.lightReserve);
+      var k = 1 - Math.exp(-dt * smoothRate);
       this.segments[0].pos.x += (this.targetPos.x - this.segments[0].pos.x) * k;
       this.segments[0].pos.z += (this.targetPos.z - this.segments[0].pos.z) * k;
       this.segments[0].pos.y = 0.2;
+      if (World && World.resolveCollision) World.resolveCollision(this.segments[0].pos, 0.35);
       var contractMult = (this.state === 'GATHER') ? CONFIG.WORM_GATHER_CONTRACT : 1;
       var segLen = CONFIG.WORM_SEGMENT_LENGTH * contractMult;
       for (var i = 1; i < this.segments.length; i++) {
@@ -1024,7 +1395,28 @@
         curr.pos.y += (prev.pos.y - curr.pos.y) * 0.3;
       }
       if (this.pulseCooldown > 0) this.pulseCooldown -= dt;
-      var head = this.segments[0]; head.glow = this.state === 'GATHER' ? this.energy : 0;
+      var head = this.segments[0];
+      var gatherVal = this.state === 'GATHER' ? this.energy : 0;
+      for (var g = 0; g < this.segments.length; g++) {
+        var falloff = Math.max(0, 1 - g / (this.segments.length * 0.5));
+        this.segments[g].glow = (gatherVal + this.comboFlash * 0.35) * falloff;
+      }
+
+      // Sample path history for NightArtwork
+      this.pathSampleTimer += dt;
+      if (this.pathSampleTimer >= 0.15) {
+        this.pathSampleTimer = 0;
+        var lastPt = this.pathHistory[this.pathHistory.length - 1];
+        if (!lastPt || Math.hypot(head.pos.x - lastPt.x, head.pos.z - lastPt.z) > 0.2) {
+          this.pathHistory.push({ x: head.pos.x, z: head.pos.z });
+          if (this.pathHistory.length > CONFIG.ARTWORK_PATH_SAMPLES) this.pathHistory.shift();
+        }
+      }
+
+      // Entering Hidden Chamber awards unraveling discovery
+      if (head.pos.z >= CONFIG.PASSAGE_Z_START && DiscoveryManager) {
+        DiscoveryManager.recordUnraveling('passage_entered', 'hiddenPassage', { position: { x: head.pos.x, z: head.pos.z } });
+      }
     },
 
     startGatherAudio: function() {
@@ -1042,12 +1434,14 @@
     },
 
     updateGatherAudio: function(dt) {
-      if (this.gatherHumOsc && this.gatherHumGain) {
-        // Frequency and volume rise with energy
-        var targetFreq = 220 + this.energy * 440; // 220-660 Hz
-        var targetGain = this.energy * 0.15;
-        this.gatherHumOsc.frequency.linearRampToValueAtTime(targetFreq, Audio.ctx.currentTime + 0.1);
-        this.gatherHumGain.gain.linearRampToValueAtTime(targetGain, Audio.ctx.currentTime + 0.1);
+      if (this.gatherHumOsc && this.gatherHumGain && Audio.ctx) {
+        try {
+          // Frequency and volume rise with energy
+          var targetFreq = 220 + this.energy * 440; // 220-660 Hz
+          var targetGain = this.energy * 0.15;
+          this.gatherHumOsc.frequency.linearRampToValueAtTime(targetFreq, Audio.ctx.currentTime + 0.1);
+          this.gatherHumGain.gain.linearRampToValueAtTime(targetGain, Audio.ctx.currentTime + 0.1);
+        } catch(_) {}
       }
     },
 
@@ -1060,7 +1454,7 @@
     },
 
     updateProximityHum: function(dt) {
-      if (!Audio.initialized) return;
+      if (!Audio.initialized || !Audio.ctx) return;
       // Find nearest resonant object
       var objects = [
         { id: 'metalCan', obj: MetalCan, range: 10 },
@@ -1077,7 +1471,8 @@
         var dx = head.pos.x - o.pos.x;
         var dz = head.pos.z - o.pos.z;
         var dist = Math.sqrt(dx*dx + dz*dz);
-        if (dist < o.interactionRadius * 2 && dist < nearestDist) {
+        var maxRange = (o.interactionRadius || 4) * 2;
+        if (dist < maxRange && dist < nearestDist) {
           nearestDist = dist; nearest = o;
         }
       }
@@ -1090,7 +1485,7 @@
           // Volume inversely proportional to distance
           var maxRange = (nearest.interactionRadius || 5) * 2;
           var vol = Math.max(0, 1 - nearestDist / maxRange) * 0.1;
-          this.proximityHumGain.gain.linearRampToValueAtTime(vol, Audio.ctx.currentTime + 0.2);
+          try { this.proximityHumGain.gain.linearRampToValueAtTime(vol, Audio.ctx.currentTime + 0.2); } catch(_) {}
         }
         this.lastProximityTarget = nearest;
       } else {
@@ -1128,21 +1523,18 @@
 
     triggerSecretSpiral: function() {
       console.log('[Worm] Secret spiral activated!');
-      // Visual feedback
       this.secretSpiralActive = true;
-      // Audio feedback - special tone
+      this.secretSpiralBurst = 1.0;
+      triggerHaptic([18, 40, 24]);
       if (Audio.initialized) {
-        Audio.playTone(523, 0.5, 'sine', 0.15); // C5
-        setTimeout(function() { Audio.playTone(659, 0.5, 'sine', 0.15); }, 200); // E5
-        setTimeout(function() { Audio.playTone(784, 0.5, 'sine', 0.15); }, 400); // G5
+        Audio.playTone(523, 0.5, 'sine', 0.15);
+        setTimeout(function() { Audio.playTone(659, 0.5, 'sine', 0.15); }, 200);
+        setTimeout(function() { Audio.playTone(784, 0.5, 'sine', 0.15); }, 400);
       }
-      // Spawn sparks
       if (Sparks) Sparks.spawn(this.segments[0].pos.x, this.segments[0].pos.z, 10, 3);
-      // Record in environmental memory
       if (EnvironmentalMemory) {
         EnvironmentalMemory.recordObject(this.segments[0].pos.x, this.segments[0].pos.z, 'secret_spiral');
       }
-      // Award celebration points
       if (DiscoveryManager) {
         DiscoveryManager.recordCelebration('secret_spiral', 'worm', { position: { x: this.segments[0].pos.x, z: this.segments[0].pos.z } });
       }
@@ -1150,39 +1542,84 @@
 
     emitPulse: function() {
       this.pulseCooldown = this.PULSE_DURATION;
-      if (typeof onWormPulse === 'function') onWormPulse(this.segments[0].pos, this.energy);
-      // Create pulse ring for visualization
-      this.pulseRing = { progress: 0, strength: this.energy, pos: Vec3.copy({}, this.segments[0].pos) };
-      // Stop proximity hum on pulse
+      triggerHaptic(15);
+      var bonusScale = (typeof MetaProgress !== 'undefined' && MetaProgress.bonusPulseScale) ? MetaProgress.bonusPulseScale() : 1;
+      var comboBoost = 1 + Math.min(0.45, (this.comboCount || 0) * 0.08);
+      var effectiveStrength = Math.min(1.5, this.energy * bonusScale * comboBoost);
+      if (typeof onWormPulse === 'function') onWormPulse(this.segments[0].pos, effectiveStrength);
+      this.pulseRing = { progress: 0, strength: effectiveStrength, pos: Vec3.copy({}, this.segments[0].pos) };
       this.stopProximityHum();
     },
     render: function(ctx, renderer) {
-      if (!Camera) return; ctx.globalCompositeOperation = 'lighter';
+      if (!Camera) return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
 
-      // GATHER shimmer: energy-based glow on all segments
       var gatherGlow = this.state === 'GATHER' ? this.energy : 0;
 
-      for (var i = 0; i < this.segments.length; i++) {
+      for (var i = this.segments.length - 1; i >= 0; i--) {
         var seg = this.segments[i]; var screen = Vec3.create();
-        if (!Camera.worldToScreen(seg.pos, screen) || screen.z <= 0 || screen.z >= 1) continue;
-        var radius = seg.radius * (1 + seg.glow * 0.5 + gatherGlow * 0.5) * (renderer.height * 0.02) / (1 + screen.z);
-        if (radius < 0.5) continue;
-        var alpha = 0.6 + seg.glow * 0.4 + gatherGlow * 0.3;
+        if (!Camera.worldToScreen(seg.pos, screen)) continue;
+        var segGlow = finite(seg.glow, 0);
+        var radius = Camera.projectSize(seg.radius * (1.25 + segGlow * 0.5 + gatherGlow * 0.45), screen.w);
+        if (!isFinite(radius) || radius < 1.2) continue;
+        var alpha = Math.min(1, 0.72 + segGlow * 0.3 + gatherGlow * 0.25);
         var r = parseInt(seg.color.slice(1,3),16), g = parseInt(seg.color.slice(3,5),16), b = parseInt(seg.color.slice(5,7),16);
-        var grad = ctx.createRadialGradient(screen.x, screen.y, 0, screen.x, screen.y, radius);
+        var grad = ctx.createRadialGradient(screen.x, screen.y, 0, screen.x, screen.y, radius * 1.35);
         grad.addColorStop(0, 'rgba('+r+','+g+','+b+','+alpha+')');
-        grad.addColorStop(0.5, 'rgba('+r+','+g+','+b+','+(alpha*0.3)+')');
+        grad.addColorStop(0.5, 'rgba('+r+','+g+','+b+','+(alpha*0.4)+')');
         grad.addColorStop(1, 'rgba('+r+','+g+','+b+',0)');
-        ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(screen.x, screen.y, radius, 0, TAU); ctx.fill();
+        ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(screen.x, screen.y, radius * 1.35, 0, TAU); ctx.fill();
 
-        // GATHER shimmer particles (every 3rd segment)
         if (gatherGlow > 0.2 && i % 3 === 0 && Math.random() < gatherGlow * 0.3) {
-          var sparkR = radius * (0.5 + Math.random() * 0.5);
+          var sparkR = radius * (0.4 + Math.random() * 0.4);
           var sparkAngle = Math.random() * TAU;
-          var sparkX = screen.x + Math.cos(sparkAngle) * radius * 1.5;
-          var sparkY = screen.y + Math.sin(sparkAngle) * radius * 1.5;
+          var sparkX = screen.x + Math.cos(sparkAngle) * radius * 1.4;
+          var sparkY = screen.y + Math.sin(sparkAngle) * radius * 1.4;
           ctx.fillStyle = 'rgba(255,243,214,' + (gatherGlow * 0.6) + ')';
-          ctx.beginPath(); ctx.arc(sparkX, sparkY, sparkR * 0.3, 0, TAU); ctx.fill();
+          ctx.beginPath(); ctx.arc(sparkX, sparkY, Math.max(1.5, sparkR * 0.3), 0, TAU); ctx.fill();
+        }
+      }
+
+      // GATHER energy ring + Secret Spiral charge visual
+      if (this.state === 'GATHER' && this.segments.length > 0) {
+        var headScreen = Vec3.create();
+        if (Camera.worldToScreen(this.segments[0].pos, headScreen)) {
+          var baseRingR = Camera.projectSize(0.45 + this.energy * 0.35, headScreen.w);
+          var ready = this.energy >= this.MIN_PULSE_ENERGY;
+          ctx.strokeStyle = ready ? 'rgba(255,243,214,' + (0.35 + this.energy * 0.45) + ')' : 'rgba(47,184,176,0.45)';
+          ctx.lineWidth = ready ? 2.5 : 1.5;
+          ctx.beginPath();
+          ctx.arc(headScreen.x, headScreen.y, baseRingR, -Math.PI / 2, -Math.PI / 2 + TAU * this.energy);
+          ctx.stroke();
+          if (this.secretSpiralTimer > 1.5 && this.secretSpiralTimer < 5.0) {
+            var sp = (this.secretSpiralTimer - 1.5) / 3.5;
+            ctx.strokeStyle = 'rgba(212,168,72,' + (0.25 + sp * 0.5) + ')';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(headScreen.x, headScreen.y, baseRingR * 1.35, -Math.PI / 2, -Math.PI / 2 + TAU * sp);
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Secret spiral burst visual
+      if (this.secretSpiralBurst > 0 && this.segments.length > 0) {
+        var burstScreen = Vec3.create();
+        if (Camera.worldToScreen(this.segments[0].pos, burstScreen)) {
+          var maxSpR = Camera.projectSize(3.0 * (1 - this.secretSpiralBurst * 0.5), burstScreen.w);
+          ctx.strokeStyle = 'rgba(240,224,160,' + (this.secretSpiralBurst * 0.8) + ')';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          for (var s = 0; s <= 48; s++) {
+            var st = s / 48;
+            var sa = st * 3 * TAU + Engine.time * 2;
+            var sr = maxSpR * st;
+            var sx = burstScreen.x + Math.cos(sa) * sr;
+            var sy = burstScreen.y + Math.sin(sa) * sr;
+            if (s === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+          }
+          ctx.stroke();
         }
       }
 
@@ -1190,18 +1627,17 @@
       if (this.pulseRing) {
         var ring = this.pulseRing;
         var screen = Vec3.create();
-        if (Camera.worldToScreen(ring.pos, screen) && screen.z > 0 && screen.z < 1) {
-          var maxRadius = this.PULSE_RADIUS * ring.strength * renderer.height * 0.025 / (1 + screen.z);
+        if (Camera.worldToScreen(ring.pos, screen)) {
+          var maxRadius = Camera.projectSize(this.PULSE_RADIUS * ring.strength, screen.w);
           var currentRadius = maxRadius * ring.progress;
-          var ringAlpha = (1 - ring.progress) * 0.6 * ring.strength;
+          var ringAlpha = (1 - ring.progress) * 0.7 * ring.strength;
           if (currentRadius > 2 && ringAlpha > 0.02) {
             ctx.strokeStyle = 'rgba(255,243,214,' + ringAlpha + ')';
-            ctx.lineWidth = 3 * ring.strength;
+            ctx.lineWidth = Math.max(1.5, 3 * ring.strength);
             ctx.lineCap = 'round';
             ctx.beginPath();
             ctx.arc(screen.x, screen.y, currentRadius, 0, TAU);
             ctx.stroke();
-            // Inner highlight
             ctx.strokeStyle = 'rgba(255,243,214,' + (ringAlpha * 0.5) + ')';
             ctx.lineWidth = 1;
             ctx.beginPath();
@@ -1211,7 +1647,7 @@
         }
       }
 
-      ctx.globalCompositeOperation = 'source-over';
+      ctx.restore();
     },
   };
 
@@ -1220,19 +1656,26 @@
      ============================================================ */
   var Input = {
     down: false, id: null, screenX: 0, screenY: 0, worldX: 0, worldZ: 0,
-    speed: 0, lastMoveTime: 0, lastX: 0, lastY: 0,
+    speed: 0, lastMoveTime: 0, lastX: 0, lastY: 0, hasInteracted: false,
     initialized: false,
     // Triple-tap for debug overlay (bottom-left corner)
     tapCount: 0, lastTapTime: 0, lastTapX: 0, lastTapY: 0,
+    updateWorldFromScreen: function(clientX, clientY) {
+      if (!Camera) return;
+      var groundPos = { x: this.worldX, y: 0, z: this.worldZ };
+      if (Camera.screenToGround(clientX, clientY, groundPos)) {
+        this.worldX = groundPos.x;
+        this.worldZ = groundPos.z;
+      }
+    },
     init: function() { recordInit('inputInit'); if (this.initialized) return; this.initialized = true; var canvas = document.getElementById('game'); canvas.addEventListener('pointerdown', function(e) {
-        if (Input.id !== null) return;
-        Input.id = e.pointerId; Input.down = true;
-        Input.screenX = Input.lastX = e.clientX; Input.screenY = Input.lastY = e.clientY;
-        Input.speed = 0; Input.lastMoveTime = performance.now();
-        try { canvas.setPointerCapture(e.pointerId); } catch(_) {}
+        if (!Audio.initialized) Audio.init();
+        Audio.resume();
+        Input.hasInteracted = true;
 
-        // Triple-tap debug overlay (bottom-left corner, 20% of screen)
-        var w = canvas.width; var h = canvas.height;
+        // Triple-tap debug overlay (bottom-left corner, 20% of CSS screen)
+        var w = (Renderer && Renderer.width) ? Renderer.width : window.innerWidth;
+        var h = (Renderer && Renderer.height) ? Renderer.height : window.innerHeight;
         if (e.clientX < w * 0.2 && e.clientY > h * 0.8) {
           var now = performance.now();
           if (now - Input.lastTapTime < 500 &&
@@ -1251,27 +1694,118 @@
           Input.lastTapY = e.clientY;
         }
 
-        // Handle summary screen buttons
+        // Handle Archive overlay clicks before anything else
+        if (GameState.archiveOpen && GameState.archiveButtons) {
+          var ab = GameState.archiveButtons;
+          var ax = e.clientX, ay = e.clientY;
+          if (ab.palettes) {
+            for (var pi = 0; pi < ab.palettes.length; pi++) {
+              var pb = ab.palettes[pi];
+              if (ax >= pb.x && ax <= pb.x + pb.w && ay >= pb.y && ay <= pb.y + pb.h) {
+                MetaProgress.setPalette(pb.id);
+                e.preventDefault();
+                return;
+              }
+            }
+          }
+          if (ab.sound && ax >= ab.sound.x && ax <= ab.sound.x + ab.sound.w && ay >= ab.sound.y && ay <= ab.sound.y + ab.sound.h) {
+            Audio.setMuted(!Audio.muted);
+            e.preventDefault();
+            return;
+          }
+          if (ab.newNight && ax >= ab.newNight.x && ax <= ab.newNight.x + ab.newNight.w && ay >= ab.newNight.y && ay <= ab.newNight.y + ab.newNight.h) {
+            GameState.archiveOpen = false;
+            NewNightManager.startNewNight();
+            e.preventDefault();
+            return;
+          }
+          if (ab.close && ax >= ab.close.x && ax <= ab.close.x + ab.close.w && ay >= ab.close.y && ay <= ab.close.y + ab.close.h) {
+            GameState.archiveOpen = false;
+            e.preventDefault();
+            return;
+          }
+          if (ab.panel && (ax < ab.panel.x || ax > ab.panel.x + ab.panel.w || ay < ab.panel.y || ay > ab.panel.y + ab.panel.h)) {
+            GameState.archiveOpen = false;
+          }
+          e.preventDefault();
+          return;
+        }
+
+        // Handle unobtrusive PLAYING HUD buttons (Archive, Greet Dawn)
+        if (GameState.phase === 'PLAYING' && GameState.hudButtons) {
+          var hb = GameState.hudButtons;
+          var hx = e.clientX, hy = e.clientY;
+          if (hb.archive && hx >= hb.archive.x && hx <= hb.archive.x + hb.archive.w && hy >= hb.archive.y && hy <= hb.archive.y + hb.archive.h) {
+            GameState.archiveOpen = true;
+            e.preventDefault();
+            return;
+          }
+          if (hb.greetDawn && hx >= hb.greetDawn.x && hx <= hb.greetDawn.x + hb.greetDawn.w && hy >= hb.greetDawn.y && hy <= hb.greetDawn.y + hb.greetDawn.h) {
+            if (typeof DawnAltar !== 'undefined' && DawnAltar.unlocked) {
+              DawnAltar.triggerEnding();
+              e.preventDefault();
+              return;
+            }
+          }
+        }
+
+        // Handle summary screen & past nights gallery buttons before locking active drag pointer
         if (GameState.phase === 'SUMMARY' && GameState.summaryButtons) {
           var btn = GameState.summaryButtons;
           var x = e.clientX, y = e.clientY;
+          if (GameState.galleryOpen) {
+            if (GameState.gallerySelected !== null) {
+              GameState.gallerySelected = null;
+              e.preventDefault();
+              return;
+            }
+            if (btn.galleryBack && x >= btn.galleryBack.x && x <= btn.galleryBack.x + btn.galleryBack.w &&
+                y >= btn.galleryBack.y && y <= btn.galleryBack.y + btn.galleryBack.h) {
+              GameState.galleryOpen = false;
+              e.preventDefault();
+              return;
+            }
+            if (GameState.galleryCards) {
+              for (var gc = 0; gc < GameState.galleryCards.length; gc++) {
+                var card = GameState.galleryCards[gc];
+                if (x >= card.x && x <= card.x + card.w && y >= card.y && y <= card.y + card.h) {
+                  GameState.gallerySelected = card.index;
+                  e.preventDefault();
+                  return;
+                }
+              }
+            }
+            e.preventDefault();
+            return;
+          }
           if (x >= btn.share.x && x <= btn.share.x + btn.share.w &&
               y >= btn.share.y && y <= btn.share.y + btn.share.h) {
-            // Share button
             ShareManager.shareArtwork(NightArtwork.canvas);
             e.preventDefault();
             return;
           }
           if (x >= btn.replay.x && x <= btn.replay.x + btn.replay.w &&
               y >= btn.replay.y && y <= btn.replay.y + btn.replay.h) {
-            // Play Again button
             NewNightManager.startNewNight();
+            e.preventDefault();
+            return;
+          }
+          if (btn.gallery && x >= btn.gallery.x && x <= btn.gallery.x + btn.gallery.w &&
+              y >= btn.gallery.y && y <= btn.gallery.y + btn.gallery.h) {
+            GameState.galleryOpen = true;
+            GameState.gallerySelected = null;
             e.preventDefault();
             return;
           }
         }
 
-        if (Camera) Camera.screenToGround(e.clientX, e.clientY, { x: Input.worldX, y: 0, z: Input.worldZ });
+        if (Input.id !== null) return;
+        Input.id = e.pointerId; Input.down = true;
+        Input.screenX = Input.lastX = e.clientX; Input.screenY = Input.lastY = e.clientY;
+        Input.speed = 0; Input.lastMoveTime = performance.now();
+        try { canvas.setPointerCapture(e.pointerId); } catch(_) {}
+
+        Input.updateWorldFromScreen(e.clientX, e.clientY);
         if (Worm) Worm.setTarget(Input.worldX, Input.worldZ);
         e.preventDefault();
       }, { passive: false });
@@ -1281,7 +1815,7 @@
         var dt = Math.max(0.001, (now - Input.lastMoveTime) / 1000);
         Input.speed = Math.sqrt(dx*dx + dy*dy) / dt * 0.01;
         Input.screenX = e.clientX; Input.screenY = e.clientY; Input.lastMoveTime = now;
-        if (Camera) Camera.screenToGround(e.clientX, e.clientY, { x: Input.worldX, y: 0, z: Input.worldZ });
+        Input.updateWorldFromScreen(e.clientX, e.clientY);
         if (Worm) Worm.setTarget(Input.worldX, Input.worldZ);
         e.preventDefault();
       }, { passive: false });
@@ -1324,7 +1858,40 @@
       console.log('[Resonance.register] ' + sourceId + ' -> ' + conn.targets.map(function(t) { return t.id; }).join(','));
     },
     emit: function(event) { console.log('[Resonance.emit] ' + event.type + ' from ' + event.source); var key = event.type + ':' + event.source; for (var i = 0; i < this.events.length; i++) { if (this.events[i].key === key && this.events[i].time > Engine.time - 0.1) return; } this.events.push({ key: key, type: event.type, source: event.source, data: event.data, time: Engine.time, depth: 0 }); this.process(); },
-    process: function() { var connKeys = Object.keys(this.connections); console.log('[Resonance.process] q=' + this.events.length + ' conns=' + connKeys.join(',')); var processed = 0; for (var i = this.events.length - 1; i >= 0; i--) { var ev = this.events[i]; console.log('[Resonance.process] ev=' + ev.type + ' src=' + ev.source + ' d=' + ev.depth + ' t=' + ev.time.toFixed(2) + ' Eng.t=' + Engine.time.toFixed(2)); if (ev.depth >= CONFIG.MAX_RESONANCE_DEPTH) { this.events.splice(i, 1); continue; } if (processed >= CONFIG.MAX_SIMULTANEOUS_EVENTS) break; var conn = this.connections[ev.source]; if (!conn) { console.log('[Resonance.process] leaf node ' + ev.source + ' (no connections)'); this.events.splice(i, 1); continue; } console.log('[Resonance.process] conn=found for ' + ev.source + ' cd=' + conn.cooldown.toFixed(2) + ' diff=' + (ev.time - conn.cooldown).toFixed(2) + ' ok=' + (ev.time - conn.cooldown > CONFIG.RESONANCE_COOLDOWN)); if (conn && ev.time - conn.cooldown > CONFIG.RESONANCE_COOLDOWN) { for (var t = 0; t < conn.targets.length; t++) { var target = conn.targets[t]; var targetId = target.id; var condition = target.condition; console.log('[Resonance.process] check target ' + targetId + ' cond=' + (condition ? 'fn' : 'none')); if (!condition || condition(ev.data)) { console.log('[Resonance.process] ADDING ' + targetId); this.events.push({ key: ev.type + ':' + targetId, type: ev.type, source: targetId, data: ev.data, time: Engine.time, depth: ev.depth + 1 }); if (typeof onResonanceEvent === 'function') onResonanceEvent(targetId, ev); } } conn.cooldown = ev.time; } processed++; this.events.splice(i, 1); } },
+    process: function() {
+      if (this.events.length === 0) return;
+      var processed = 0;
+      for (var i = this.events.length - 1; i >= 0; i--) {
+        var ev = this.events[i];
+        if (ev.depth >= CONFIG.MAX_RESONANCE_DEPTH) { this.events.splice(i, 1); continue; }
+        if (processed >= CONFIG.MAX_SIMULTANEOUS_EVENTS) break;
+        var conn = this.connections[ev.source];
+        if (!conn) { this.events.splice(i, 1); continue; }
+        if (ev.time - conn.cooldown > CONFIG.RESONANCE_COOLDOWN) {
+          var srcObj = window[ev.source];
+          var propData = (srcObj && srcObj.pos) ? { pos: srcObj.pos, strength: (ev.data && ev.data.strength ? ev.data.strength : 0.5) * 0.85 } : ev.data;
+          for (var t = 0; t < conn.targets.length; t++) {
+            var target = conn.targets[t];
+            var targetId = target.id;
+            var condition = target.condition;
+            var checkData = ev.source === 'worm' ? ev.data : propData;
+            if (!condition || condition(checkData)) {
+              this.events.push({ key: ev.type + ':' + targetId, type: ev.type, source: targetId, data: checkData, time: Engine.time, depth: ev.depth + 1 });
+              if (typeof onResonanceEvent === 'function') onResonanceEvent(targetId, { type: ev.type, source: ev.source, data: checkData, time: Engine.time, depth: ev.depth + 1 });
+            }
+          }
+          conn.cooldown = ev.time;
+        }
+        processed++;
+        this.events.splice(i, 1);
+      }
+    },
+    reset: function() {
+      this.events = [];
+      for (var k in this.connections) {
+        this.connections[k].cooldown = -Infinity;
+      }
+    },
   };
   function onWormPulse(pos, strength) { Resonance.emit({ type: 'PULSE', source: 'worm', data: { pos: pos, strength: strength }, time: Engine.time }); }
   function onResonanceEvent(targetId, event) { if (window[targetId] && window[targetId].onResonance) window[targetId].onResonance(event); }
@@ -1336,7 +1903,7 @@
   var Objects = {
     list: {},
     register: function(id, obj) { this.list[id] = obj; window[id] = obj; if (obj.init) obj.init(); },
-    updateAll: function(dt) { for (var id in this.list) if (this.list[id].update) this.list[id].update(dt); },
+    updateAll: function(dt) { for (var id in this.list) { if (id === 'endingManager') continue; if (this.list[id].update) this.list[id].update(dt); } },
     renderAll: function(ctx, renderer) { for (var id in this.list) if (this.list[id].render) this.list[id].render(ctx, renderer); },
   };
 
@@ -1361,8 +1928,21 @@
     // Personality: Deep Sleeper - needs sustained energy or strong pulse
     lastPulseStrength: 0,
     sustainedEnergyTimer: 0,
+    pulseHits: 0,
     initialized: false,
     init: function() { if (this.initialized) return; this.initialized = true; console.log('[MetalCan] Initialized at', this.pos.x, this.pos.z); },
+    reset: function() {
+      this.pos = Vec3.create(CONFIG.CAN_POS.x, CONFIG.CAN_HEIGHT/2, CONFIG.CAN_POS.z);
+      this.state = 'SLEEPING';
+      this.proximity = 0;
+      this.pulseResponse = 0;
+      this.wobble = 0;
+      this.rollOffset = 0;
+      this.rollVelocity = 0;
+      this.lastPulseStrength = 0;
+      this.sustainedEnergyTimer = 0;
+      this.pulseHits = 0;
+    },
     update: function(dt) {
       var worm = GameState.worm;
       if (!worm || worm.segments.length === 0) return;
@@ -1374,8 +1954,10 @@
       this.proximity += (targetProximity - this.proximity) * dt * CONFIG.PROXIMITY_FADE_SPEED;
 
       if (this.pulseResponse > 0) {
-        this.pulseResponse -= dt * 2;
+        this.pulseResponse = Math.max(0, this.pulseResponse - dt * 2);
         this.wobble = Math.sin(Engine.time * 15) * this.pulseResponse * 0.3;
+      } else {
+        this.wobble = 0;
       }
 
       // Rolling physics
@@ -1383,15 +1965,17 @@
       this.rollOffset += this.rollVelocity * dt;
 
       // Personality: Deep Sleeper - track sustained energy
-      if (worm && worm.energy > 0.6) {
+      if (worm && worm.energy > 0.5 && dist < this.interactionRadius * 2) {
         this.sustainedEnergyTimer += dt;
       } else {
-        this.sustainedEnergyTimer = Math.max(0, this.sustainedEnergyTimer - dt);
+        this.sustainedEnergyTimer = Math.max(0, this.sustainedEnergyTimer - dt * 0.5);
       }
 
-      // State transitions
-      if (this.proximity > 0.5 && this.state === 'SLEEPING') this.state = 'NOTICING';
-      else if (this.proximity <= 0.1 && this.state !== 'SLEEPING') this.state = 'SLEEPING';
+      // State transitions (AWAKENED persists for the night)
+      if (this.state !== 'AWAKENED') {
+        if (this.proximity > 0.45 && this.state === 'SLEEPING') this.state = 'NOTICING';
+        else if (this.proximity <= 0.1 && this.state === 'NOTICING') this.state = 'SLEEPING';
+      }
     },
     onResonance: function(event) {
       if (event.type === 'PULSE') {
@@ -1399,63 +1983,75 @@
         var dz = this.pos.z - event.data.pos.z;
         var dist = Math.sqrt(dx*dx + dz*dz);
         this.lastPulseStrength = event.data.strength;
-        // Personality: Deep Sleeper - needs sustained energy OR strong pulse
-        var canAwaken = this.sustainedEnergyTimer >= 2.0 || event.data.strength >= 0.8;
-        if (dist < this.interactionRadius * 1.5 && (this.state !== 'AWAKENED' || canAwaken)) {
+        if (dist < this.interactionRadius * 2.2) {
+          this.pulseHits++;
+          // Personality: Deep Sleeper - needs sustained energy, strong pulse, or repeated pulses
+          var canAwaken = this.sustainedEnergyTimer >= 1.2 || event.data.strength >= 0.6 || this.pulseHits >= 2;
           this.pulseResponse = 1;
-          var force = this.pulseForce * event.data.strength * (1 - dist / (this.interactionRadius * 1.5));
+          var force = this.pulseForce * event.data.strength * (1 - dist / (this.interactionRadius * 2.2));
           this.rollVelocity = force;
           Audio.playTone(400, 0.3, 'triangle', 0.15);
-          console.log('[MetalCan] Pulse received, rolling', 'sustainedTimer:', this.sustainedEnergyTimer.toFixed(1));
-        }
-        if (canAwaken && this.state !== 'AWAKENED') {
-          this.state = 'AWAKENED';
-          if (Sparks) Sparks.spawn(this.pos.x, this.pos.z, 5, 2);
+          if (Worm && Worm.registerEcho) Worm.registerEcho(event.data.strength);
+          if (canAwaken && this.state !== 'AWAKENED') {
+            this.state = 'AWAKENED';
+            triggerHaptic(20);
+            if (Sparks) Sparks.spawn(this.pos.x, this.pos.z, 5, 2);
+            if (DiscoveryManager) DiscoveryManager.recordAwakening('can_awakened', 'metalCan', { position: { x: this.pos.x, z: this.pos.z } });
+          }
         }
       }
     },
     render: function(ctx, renderer) {
       if (!Camera) return;
       var screen = Vec3.create();
-      if (!Camera.worldToScreen(this.pos, screen) || screen.z <= 0 || screen.z >= 1) return;
+      if (!Camera.worldToScreen(this.pos, screen)) return;
 
-      var radius = this.radius * renderer.height * 0.03 / (1 + screen.z);
+      var radius = Camera.projectSize(this.radius, screen.w);
+      var halfH = Camera.projectSize(this.height * 0.5, screen.w);
       if (radius < 1) return;
 
+      var rollShift = Math.sin(this.rollOffset) * radius * 0.3;
       ctx.save();
-      ctx.translate(screen.x + this.wobble * 5, screen.y - this.height * renderer.height * 0.015 / (1 + screen.z));
+      ctx.translate(screen.x + rollShift + this.wobble * 5, screen.y);
+
+      // Soft ground contact shadow
+      ctx.fillStyle = 'rgba(4, 6, 14, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(this.wobble * 3, halfH + 1, radius * 1.15, Math.max(2, radius * 0.35), 0, 0, TAU);
+      ctx.fill();
 
       // Can body - metallic cylinder
       var grad = ctx.createLinearGradient(-radius, 0, radius, 0);
       grad.addColorStop(0, CONFIG.CAN_METAL);
-      grad.addColorStop(0.3, CONFIG.CAN_METAL_LIGHT);
-      grad.addColorStop(0.7, CONFIG.CAN_METAL_LIGHT);
+      grad.addColorStop(0.35, CONFIG.CAN_METAL_LIGHT);
+      grad.addColorStop(0.65, CONFIG.CAN_METAL_LIGHT);
       grad.addColorStop(1, CONFIG.CAN_METAL);
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.moveTo(-radius, -this.height * renderer.height * 0.02 / (1 + screen.z));
-      ctx.lineTo(radius, -this.height * renderer.height * 0.02 / (1 + screen.z));
-      ctx.lineTo(radius + this.wobble * 3, this.height * renderer.height * 0.02 / (1 + screen.z));
-      ctx.lineTo(-radius + this.wobble * 3, this.height * renderer.height * 0.02 / (1 + screen.z));
+      ctx.moveTo(-radius, -halfH);
+      ctx.lineTo(radius, -halfH);
+      ctx.lineTo(radius + this.wobble * 3, halfH);
+      ctx.lineTo(-radius + this.wobble * 3, halfH);
       ctx.closePath();
       ctx.fill();
 
-      // Top rim
-      ctx.strokeStyle = CONFIG.CAN_METAL_LIGHT;
-      ctx.lineWidth = 2;
+      // Bottom & top rims
+      ctx.strokeStyle = this.state === 'AWAKENED' ? CONFIG.PALE_GOLD : CONFIG.CAN_METAL_LIGHT;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.ellipse(this.wobble * 3, -this.height * renderer.height * 0.02 / (1 + screen.z), radius * 0.9, radius * 0.2, 0, 0, TAU);
+      ctx.ellipse(this.wobble * 3, -halfH, radius * 0.95, Math.max(1.5, radius * 0.25), 0, 0, TAU);
       ctx.stroke();
 
-      // Proximity glow
-      if (this.proximity > 0) {
+      // Awakened / proximity glow
+      var glowAmt = this.state === 'AWAKENED' ? Math.max(0.45, this.proximity) : this.proximity;
+      if (glowAmt > 0) {
         ctx.globalCompositeOperation = 'lighter';
-        var glowGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 2);
-        glowGrad.addColorStop(0, 'rgba(255,243,214,' + (this.proximity * 0.3) + ')');
+        var glowGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 2.5);
+        glowGrad.addColorStop(0, 'rgba(255,243,214,' + (glowAmt * 0.35) + ')');
         glowGrad.addColorStop(1, 'rgba(255,243,214,0)');
         ctx.fillStyle = glowGrad;
         ctx.beginPath();
-        ctx.arc(0, 0, radius * 2, 0, TAU);
+        ctx.arc(0, 0, radius * 2.5, 0, TAU);
         ctx.fill();
         ctx.globalCompositeOperation = 'source-over';
       }
@@ -1486,11 +2082,19 @@
     glowIntensity: 0,
     targetGlow: 0,
     pulseFlash: 0,
-    // Personality: Shy - needs 2+ pulses within 3s
+    // Personality: Shy - needs 2+ pulses within 6s
     pulseCount: 0,
     pulseTimer: 0,
     initialized: false,
     init: function() { if (this.initialized) return; this.initialized = true; console.log('[InteractiveWindow] Initialized at', this.pos.x, this.pos.z); },
+    reset: function() {
+      this.state = 'DARK';
+      this.glowIntensity = 0;
+      this.targetGlow = 0;
+      this.pulseFlash = 0;
+      this.pulseCount = 0;
+      this.pulseTimer = 0;
+    },
     update: function(dt) {
       var worm = GameState.worm;
       if (!worm || worm.segments.length === 0) return;
@@ -1499,14 +2103,16 @@
       var dz = head.pos.z - this.pos.z;
       var dist = Math.sqrt(dx*dx + dz*dz);
 
-      if (dist < this.interactionRadius) {
-        this.targetGlow = Math.max(this.targetGlow, 1 - dist / this.interactionRadius);
+      if (this.state === 'LIT') {
+        this.targetGlow = 1;
+      } else if (dist < this.interactionRadius * 1.4) {
+        this.targetGlow = Math.max(this.targetGlow, 1 - dist / (this.interactionRadius * 1.4));
       } else {
         this.targetGlow *= 0.98;
       }
       this.glowIntensity += (this.targetGlow - this.glowIntensity) * dt * 3;
 
-      if (this.pulseFlash > 0) this.pulseFlash -= dt * 4;
+      if (this.pulseFlash > 0) this.pulseFlash = Math.max(0, this.pulseFlash - dt * 4);
 
       // Personality: Shy - pulse timer
       if (this.pulseTimer > 0) {
@@ -1514,26 +2120,34 @@
         if (this.pulseTimer <= 0) this.pulseCount = 0;
       }
 
-      if (this.glowIntensity > 0.7 && this.state === 'DARK') this.state = 'GLOWING';
-      else if (this.glowIntensity > 0.95 && this.state === 'GLOWING') this.state = 'LIT';
-      else if (this.glowIntensity < 0.2 && this.state !== 'DARK') this.state = 'DARK';
+      if (this.state !== 'LIT') {
+        if (this.glowIntensity > 0.7 && this.state === 'DARK') this.state = 'GLOWING';
+        else if (this.glowIntensity > 0.95 && this.state === 'GLOWING') {
+          this.state = 'LIT';
+          if (DiscoveryManager) DiscoveryManager.recordAwakening('window_lit', 'interactiveWindow', { position: { x: this.pos.x, z: this.pos.z } });
+        }
+        else if (this.glowIntensity < 0.2 && this.state === 'GLOWING') this.state = 'DARK';
+      }
     },
     onResonance: function(event) {
       if (event.type === 'PULSE') {
         var dx = this.pos.x - event.data.pos.x;
         var dz = this.pos.z - event.data.pos.z;
         var dist = Math.sqrt(dx*dx + dz*dz);
-        if (dist < this.interactionRadius * 2) {
+        if (dist < this.interactionRadius * 2.5) {
           this.pulseFlash = 1;
-          this.targetGlow = Math.min(1, this.glowIntensity + event.data.strength * 0.5);
+          this.targetGlow = Math.min(1, this.glowIntensity + event.data.strength * 0.55);
           Audio.playTone(600, 0.5, 'sine', 0.2);
-          console.log('[InteractiveWindow] Pulse received, glowing');
-          // Personality: Shy - count pulses within 3s
+          if (Worm && Worm.registerEcho) Worm.registerEcho(event.data.strength);
+          // Personality: Shy - count pulses within 6s
           this.pulseCount++;
-          this.pulseTimer = 3.0;
+          this.pulseTimer = 6.0;
           if (this.pulseCount >= 2 && this.state !== 'LIT') {
             this.state = 'LIT';
+            this.targetGlow = 1;
+            triggerHaptic(18);
             if (Sparks) Sparks.spawn(this.pos.x, this.pos.z, 3, 1.5);
+            if (DiscoveryManager) DiscoveryManager.recordAwakening('window_lit', 'interactiveWindow', { position: { x: this.pos.x, z: this.pos.z } });
           }
         }
       }
@@ -1541,51 +2155,87 @@
     render: function(ctx, renderer) {
       if (!Camera) return;
       var screen = Vec3.create();
-      if (!Camera.worldToScreen(this.pos, screen) || screen.z <= 0 || screen.z >= 1) return;
+      if (!Camera.worldToScreen(this.pos, screen)) return;
 
-      var w = this.width * renderer.height * 0.02 / (1 + screen.z);
-      var h = this.height * renderer.height * 0.02 / (1 + screen.z);
-      if (w < 2 || h < 2) return;
+      var wx = this.pos.x - 0.04;
+      var y0 = this.baseY;
+      var y1 = this.baseY + this.height;
+      var z0 = this.pos.z - this.width * 0.5;
+      var z1 = this.pos.z + this.width * 0.5;
+
+      var pTL = Vec3.create(), pTR = Vec3.create(), pBR = Vec3.create(), pBL = Vec3.create();
+      if (!Camera.worldToScreen(Vec3.create(wx, y1, z0), pTL) ||
+          !Camera.worldToScreen(Vec3.create(wx, y1, z1), pTR) ||
+          !Camera.worldToScreen(Vec3.create(wx, y0, z1), pBR) ||
+          !Camera.worldToScreen(Vec3.create(wx, y0, z0), pBL)) {
+        return;
+      }
+
+      var approxW = Math.hypot(pTR.x - pTL.x, pTR.y - pTL.y);
+      var approxH = Math.hypot(pBL.x - pTL.x, pBL.y - pTL.y);
+      if (!isFinite(approxW) || !isFinite(approxH) || approxW < 2 || approxH < 2) return;
 
       ctx.save();
-      ctx.translate(screen.x, screen.y);
 
-      // Window frame
-      ctx.strokeStyle = CONFIG.BRICK_MID;
-      ctx.lineWidth = 3;
-      ctx.strokeRect(-w/2, -h/2, w, h);
-
-      // Window panes
-      var paneColor = this.state === 'LIT' ? CONFIG.WINDOW_LIT : (this.state === 'GLOWING' ? 'rgba(255,216,128,' + this.glowIntensity + ')' : CONFIG.WINDOW_DARK);
+      // Window panes in 3D wall perspective
+      var paneColor = this.state === 'LIT'
+        ? CONFIG.WINDOW_LIT
+        : (this.state === 'GLOWING' ? 'rgba(255,216,128,' + clamp(this.glowIntensity, 0.25, 1) + ')' : '#141c30');
       ctx.fillStyle = paneColor;
-      ctx.fillRect(-w/2 + 3, -h/2 + 3, w - 6, h - 6);
-
-      // Cross muntins
-      ctx.strokeStyle = CONFIG.BRICK_DARK;
-      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(0, -h/2 + 3);
-      ctx.lineTo(0, h/2 - 3);
-      ctx.moveTo(-w/2 + 3, 0);
-      ctx.lineTo(w/2 - 3, 0);
+      ctx.moveTo(pTL.x, pTL.y);
+      ctx.lineTo(pTR.x, pTR.y);
+      ctx.lineTo(pBR.x, pBR.y);
+      ctx.lineTo(pBL.x, pBL.y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Window outer frame
+      ctx.strokeStyle = this.state === 'LIT' ? CONFIG.WARM_AMBER : '#6b422d';
+      ctx.lineWidth = Math.max(1.5, Math.min(3.5, approxW * 0.06));
+      ctx.stroke();
+
+      // Perspective cross muntins
+      var topMidX = (pTL.x + pTR.x) * 0.5, topMidY = (pTL.y + pTR.y) * 0.5;
+      var botMidX = (pBL.x + pBR.x) * 0.5, botMidY = (pBL.y + pBR.y) * 0.5;
+      var leftMidX = (pTL.x + pBL.x) * 0.5, leftMidY = (pTL.y + pBL.y) * 0.5;
+      var rightMidX = (pTR.x + pBR.x) * 0.5, rightMidY = (pTR.y + pBR.y) * 0.5;
+      ctx.strokeStyle = '#4f2a1d';
+      ctx.lineWidth = Math.max(1, Math.min(2.5, approxW * 0.04));
+      ctx.beginPath();
+      ctx.moveTo(topMidX, topMidY);
+      ctx.lineTo(botMidX, botMidY);
+      ctx.moveTo(leftMidX, leftMidY);
+      ctx.lineTo(rightMidX, rightMidY);
       ctx.stroke();
 
       // Pulse flash
       if (this.pulseFlash > 0) {
         ctx.globalCompositeOperation = 'lighter';
         ctx.fillStyle = 'rgba(255,243,214,' + (this.pulseFlash * 0.5) + ')';
-        ctx.fillRect(-w/2, -h/2, w, h);
+        ctx.beginPath();
+        ctx.moveTo(pTL.x, pTL.y);
+        ctx.lineTo(pTR.x, pTR.y);
+        ctx.lineTo(pBR.x, pBR.y);
+        ctx.lineTo(pBL.x, pBL.y);
+        ctx.closePath();
+        ctx.fill();
         ctx.globalCompositeOperation = 'source-over';
       }
 
-      // Proximity glow
-      if (this.targetGlow > 0 && this.state !== 'LIT') {
+      // Proximity / lit glow
+      if (this.targetGlow > 0) {
         ctx.globalCompositeOperation = 'lighter';
-        var glowGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(w, h));
-        glowGrad.addColorStop(0, 'rgba(255,243,214,' + (this.targetGlow * 0.2) + ')');
-        glowGrad.addColorStop(1, 'rgba(255,243,214,0)');
-        ctx.fillStyle = glowGrad;
-        ctx.fillRect(-w, -h, w*2, h*2);
+        var haloR = Math.max(approxW, approxH) * 1.4;
+        if (isFinite(haloR) && haloR > 1) {
+          var glowGrad = ctx.createRadialGradient(screen.x, screen.y, 0, screen.x, screen.y, haloR);
+          glowGrad.addColorStop(0, 'rgba(255,243,214,' + (this.targetGlow * (this.state === 'LIT' ? 0.4 : 0.22)) + ')');
+          glowGrad.addColorStop(1, 'rgba(255,243,214,0)');
+          ctx.fillStyle = glowGrad;
+          ctx.beginPath();
+          ctx.arc(screen.x, screen.y, haloR, 0, TAU);
+          ctx.fill();
+        }
         ctx.globalCompositeOperation = 'source-over';
       }
 
@@ -1606,8 +2256,16 @@
     ringIntensity: 0,
     ringDecay: 0.8,
     // Personality: Immediate - reacts to any pulse >= 0.3
+    awakened: false,
     initialized: false,
     init: function() { if (this.initialized) return; this.initialized = true; console.log('[Bell] Initialized at', this.pos.x, this.pos.z); },
+    reset: function() {
+      this.state = 'SILENT';
+      this.awakened = false;
+      this.swing = 0;
+      this.swingVelocity = 0;
+      this.ringIntensity = 0;
+    },
     update: function(dt) {
       var worm = GameState.worm;
       if (!worm || worm.segments.length === 0) return;
@@ -1635,55 +2293,91 @@
         var dz = this.pos.z - event.data.pos.z;
         var dist = Math.sqrt(dx*dx + dz*dz);
         // Personality: Immediate - reacts to any pulse >= 0.3
-        if (dist < this.interactionRadius * 2 && event.data.strength >= 0.3) {
+        if (dist < this.interactionRadius * 2.5 && event.data.strength >= 0.3) {
           this.ringIntensity = 1;
-          this.swingVelocity = event.data.strength * 2;
+          this.swingVelocity = event.data.strength * 2.5;
           this.state = 'RINGING';
+          this.awakened = true;
           var freq = 440 + event.data.strength * 200;
           Audio.playTone(freq, 1.5, 'sine', 0.25);
-          console.log('[Bell] Pulse received, ringing at', freq.toFixed(0), 'Hz');
+          if (Worm && Worm.registerEcho) Worm.registerEcho(event.data.strength);
           if (Sparks) Sparks.spawn(this.pos.x, this.pos.z, 2, 1);
+          if (DiscoveryManager) DiscoveryManager.recordCelebration('bell_rung', 'bell', { position: { x: this.pos.x, z: this.pos.z } });
         }
       }
     },
     render: function(ctx, renderer) {
       if (!Camera) return;
       var screen = Vec3.create();
-      if (!Camera.worldToScreen(this.pos, screen) || screen.z <= 0 || screen.z >= 1) return;
+      if (!Camera.worldToScreen(this.pos, screen)) return;
 
-      var r = this.radius * renderer.height * 0.025 / (1 + screen.z);
-      if (r < 1) return;
+      var r = Camera.projectSize(this.radius, screen.w);
+      if (!isFinite(r) || r < 1) return;
+
+      // Wrought-iron wall bracket connecting left alley wall to hanging bell
+      var wallAnchor = Vec3.create();
+      var armTip = Vec3.create();
+      var wallBase = Vec3.create();
+      if (Camera.worldToScreen(Vec3.create(-CONFIG.STREET_WIDTH * 0.5 - 0.5, this.pos.y + this.radius * 1.35, this.pos.z), wallAnchor) &&
+          Camera.worldToScreen(Vec3.create(this.pos.x, this.pos.y + this.radius * 1.35, this.pos.z), armTip)) {
+        ctx.save();
+        ctx.strokeStyle = '#3a3438';
+        ctx.lineWidth = Math.max(1.5, r * 0.14);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(wallAnchor.x, wallAnchor.y);
+        ctx.lineTo(armTip.x, armTip.y);
+        ctx.lineTo(screen.x, screen.y - r * 1.05);
+        ctx.stroke();
+        if (Camera.worldToScreen(Vec3.create(-CONFIG.STREET_WIDTH * 0.5 - 0.5, this.pos.y + this.radius * 0.3, this.pos.z), wallBase)) {
+          ctx.lineWidth = Math.max(1, r * 0.1);
+          ctx.beginPath();
+          ctx.moveTo(wallBase.x, wallBase.y);
+          ctx.lineTo((wallAnchor.x + armTip.x) * 0.5, (wallAnchor.y + armTip.y) * 0.5);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
 
       ctx.save();
       ctx.translate(screen.x, screen.y);
       ctx.rotate(this.swing);
 
       // Bell body
-      var grad = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+      var grad = ctx.createRadialGradient(-r * 0.25, -r * 0.3, 0, 0, 0, r * 1.2);
       grad.addColorStop(0, CONFIG.BELL_BRONZE_LIGHT);
-      grad.addColorStop(0.5, CONFIG.BELL_BRONZE);
-      grad.addColorStop(1, CONFIG.BELL_BRONZE);
+      grad.addColorStop(0.55, CONFIG.BELL_BRONZE);
+      grad.addColorStop(1, '#584122');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.moveTo(-r, -r);
-      ctx.quadraticCurveTo(0, -r*1.5, r, -r);
-      ctx.lineTo(r*0.8, r);
-      ctx.lineTo(-r*0.8, r);
+      ctx.moveTo(-r * 0.65, -r * 0.85);
+      ctx.quadraticCurveTo(0, -r * 1.35, r * 0.65, -r * 0.85);
+      ctx.lineTo(r * 0.9, r * 0.85);
+      ctx.lineTo(-r * 0.9, r * 0.85);
       ctx.closePath();
       ctx.fill();
 
-      // Clapper
-      ctx.fillStyle = CONFIG.BELL_BRONZE;
+      // Rim highlight
+      ctx.strokeStyle = this.awakened ? CONFIG.PALE_GOLD : CONFIG.BELL_BRONZE_LIGHT;
+      ctx.lineWidth = Math.max(1, r * 0.08);
       ctx.beginPath();
-      ctx.arc(0, r, r*0.15, 0, TAU);
+      ctx.moveTo(-r * 0.9, r * 0.85);
+      ctx.lineTo(r * 0.9, r * 0.85);
+      ctx.stroke();
+
+      // Clapper
+      ctx.fillStyle = this.awakened ? CONFIG.PALE_GOLD : CONFIG.BELL_BRONZE_LIGHT;
+      ctx.beginPath();
+      ctx.arc(0, r * 0.98, Math.max(2, r * 0.18), 0, TAU);
       ctx.fill();
 
-      // Ring intensity glow
-      if (this.ringIntensity > 0) {
+      // Ring / awakened glow
+      var bellGlow = this.awakened ? Math.max(0.25, this.ringIntensity) : this.ringIntensity;
+      if (bellGlow > 0) {
         ctx.globalCompositeOperation = 'lighter';
         var glowGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 3);
-        grad.addColorStop(0, 'rgba(255,243,214,' + (this.ringIntensity * 0.4) + ')');
-        grad.addColorStop(1, 'rgba(255,243,214,0)');
+        glowGrad.addColorStop(0, 'rgba(255,243,214,' + (bellGlow * 0.4) + ')');
+        glowGrad.addColorStop(1, 'rgba(255,243,214,0)');
         ctx.fillStyle = glowGrad;
         ctx.beginPath();
         ctx.arc(0, 0, r * 3, 0, TAU);
@@ -1705,24 +2399,28 @@
     revealProgress: 0,
     glowPhase: 0,
     pulseFlash: 0,
-    // Personality: Threshold - requires pulse strength >= 0.5
+    // Personality: Threshold - requires pulse strength >= 0.45
     initialized: false,
     init: function() { if (this.initialized) return; this.initialized = true; console.log('[HiddenSymbol] Initialized at', this.pos.x, this.pos.z); },
+    reset: function() {
+      this.state = 'HIDDEN';
+      this.revealProgress = 0;
+      this.glowPhase = 0;
+      this.pulseFlash = 0;
+    },
     update: function(dt) {
       var worm = GameState.worm;
       if (!worm || worm.segments.length === 0) return;
-      var head = worm.segments[0];
-      var dx = head.pos.x - this.pos.x;
-      var dz = head.pos.z - this.pos.z;
-      var dist = Math.sqrt(dx*dx + dz*dz);
 
       this.glowPhase += dt * 2;
-
-      if (this.pulseFlash > 0) this.pulseFlash -= dt * 3;
+      if (this.pulseFlash > 0) this.pulseFlash = Math.max(0, this.pulseFlash - dt * 3);
 
       if (this.state === 'REVEALING') {
         this.revealProgress = Math.min(1, this.revealProgress + dt);
-        if (this.revealProgress >= 1) this.state = 'REVEALED';
+        if (this.revealProgress >= 1) {
+          this.state = 'REVEALED';
+          if (DiscoveryManager) DiscoveryManager.recordUnraveling('symbol_revealed', 'hiddenSymbol', { position: { x: this.pos.x, z: this.pos.z } });
+        }
       } else if (this.state === 'REVEALED') {
         this.revealProgress = 1;
       }
@@ -1732,14 +2430,16 @@
         var dx = this.pos.x - event.data.pos.x;
         var dz = this.pos.z - event.data.pos.z;
         var dist = Math.sqrt(dx*dx + dz*dz);
-        // Personality: Threshold - requires pulse strength >= 0.5
-        if (dist < this.interactionRadius * 2 && event.data.strength >= 0.5) {
+        // Personality: Threshold - requires pulse strength >= 0.45
+        if (dist < this.interactionRadius * 2.5 && event.data.strength >= 0.45) {
           this.pulseFlash = 1;
+          if (Worm && Worm.registerEcho) Worm.registerEcho(event.data.strength);
           if (this.state === 'HIDDEN') {
             this.state = 'REVEALING';
             Audio.playTone(800, 0.8, 'triangle', 0.2);
-            console.log('[HiddenSymbol] Pulse received, revealing');
+            triggerHaptic(20);
             if (Sparks) Sparks.spawn(this.pos.x, this.pos.z, 4, 2);
+            if (DiscoveryManager) DiscoveryManager.recordUnraveling('symbol_revealed', 'hiddenSymbol', { position: { x: this.pos.x, z: this.pos.z } });
           }
         }
       }
@@ -1747,23 +2447,33 @@
         if (this.state === 'HIDDEN') {
           this.state = 'REVEALING';
           Audio.playTone(800, 0.8, 'triangle', 0.2);
+          if (DiscoveryManager) DiscoveryManager.recordUnraveling('symbol_revealed', 'hiddenSymbol', { position: { x: this.pos.x, z: this.pos.z } });
         }
       }
     },
     render: function(ctx, renderer) {
       if (!Camera) return;
-      if (this.state === 'HIDDEN' && this.pulseFlash <= 0) return; // Completely hidden
+      var worm = GameState.worm;
+      var nearAlpha = 0;
+      if (worm && worm.segments.length > 0 && this.state === 'HIDDEN') {
+        var head = worm.segments[0];
+        var d = Math.hypot(head.pos.x - this.pos.x, head.pos.z - this.pos.z);
+        if (d < this.interactionRadius * 1.6) {
+          nearAlpha = (1 - d / (this.interactionRadius * 1.6)) * 0.35;
+        }
+      }
+      if (this.state === 'HIDDEN' && this.pulseFlash <= 0 && nearAlpha <= 0) return;
 
       var screen = Vec3.create();
-      if (!Camera.worldToScreen(this.pos, screen) || screen.z <= 0 || screen.z >= 1) return;
+      if (!Camera.worldToScreen(this.pos, screen)) return;
 
-      var r = this.radius * this.revealProgress * renderer.height * 0.02 / (1 + screen.z);
-      if (r < 1) return;
+      var r = Camera.projectSize(this.radius * Math.max(0.25, this.revealProgress), screen.w);
+      if (!isFinite(r) || r < 1) return;
 
       ctx.save();
       ctx.translate(screen.x, screen.y);
 
-      var alpha = this.revealProgress;
+      var alpha = Math.max(this.revealProgress, nearAlpha);
       if (this.pulseFlash > 0) alpha = Math.max(alpha, this.pulseFlash);
 
       // Golden ratio spiral (Fibonacci)
@@ -1815,6 +2525,10 @@
     dripTimer: 0,
     dripInterval: 8, // seconds between drips
     init: function() { if (this.initialized) return; this.initialized = true; this.dripTimer = Math.random() * this.dripInterval; console.log('[WaterChannel] Initialized'); },
+    reset: function() {
+      this.ripples = [];
+      this.dripTimer = Math.random() * this.dripInterval;
+    },
     update: function(dt) {
       // Update existing ripples
       for (var i = this.ripples.length - 1; i >= 0; i--) {
@@ -1830,8 +2544,7 @@
       var worm = GameState.worm;
       if (worm && worm.segments.length > 0) {
         var head = worm.segments[0];
-        if (Math.abs(head.pos.x) < CONFIG.WATER_WIDTH/2 + 1) {
-          // Worm is near water channel
+        if (Math.abs(head.pos.x) < CONFIG.WATER_WIDTH/2 + 1 && head.pos.z >= CONFIG.WATER_CHANNEL_Z_START && head.pos.z <= CONFIG.WATER_CHANNEL_Z_END) {
           if (Math.random() < dt * 5) {
             this.ripples.push({
               x: head.pos.x + (Math.random() - 0.5) * 0.5,
@@ -1868,40 +2581,39 @@
       if (event.type === 'PULSE') {
         var dx = event.data.pos.x;
         var dz = event.data.pos.z;
-        if (Math.abs(dx) < CONFIG.WATER_WIDTH/2 + 2) {
+        if (Math.abs(dx) < CONFIG.WATER_WIDTH/2 + 2 && dz >= CONFIG.WATER_CHANNEL_Z_START - 2 && dz <= CONFIG.WATER_CHANNEL_Z_END + 2) {
           this.addPulseRipple(dx, dz, event.data.strength);
-          console.log('[WaterChannel] Pulse received, rippling');
+          if (DiscoveryManager) DiscoveryManager.recordAwakening('water_activated', 'waterChannel', { position: { x: 0, z: dz } });
         }
       }
     },
     render: function(ctx, renderer) {
       if (!Camera) return;
 
-      // Draw water surface
-      var waterPoly = {
+      // Subtle moonlit highlight along center of water channel
+      var shimmerPoly = {
         points: [
-          Vec3.create(-CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_START),
-          Vec3.create(CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_START),
-          Vec3.create(CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_END),
-          Vec3.create(-CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_END)
+          Vec3.create(-CONFIG.WATER_WIDTH * 0.14, CONFIG.GROUND_Y + 0.025, CONFIG.WATER_CHANNEL_Z_START),
+          Vec3.create(CONFIG.WATER_WIDTH * 0.14, CONFIG.GROUND_Y + 0.025, CONFIG.WATER_CHANNEL_Z_START),
+          Vec3.create(CONFIG.WATER_WIDTH * 0.14, CONFIG.GROUND_Y + 0.025, CONFIG.WATER_CHANNEL_Z_END),
+          Vec3.create(-CONFIG.WATER_WIDTH * 0.14, CONFIG.GROUND_Y + 0.025, CONFIG.WATER_CHANNEL_Z_END)
         ],
-        color: CONFIG.WATER_DARK
+        color: 'rgba(47, 184, 176, 0.18)'
       };
-      var poly = renderer.projectPolygon(waterPoly.points, waterPoly.color, 0.02);
-      if (poly) poly.draw(ctx);
+      var sPoly = renderer.projectPolygon(shimmerPoly.points, shimmerPoly.color, 0.025);
+      if (sPoly) sPoly.draw(ctx);
 
       // Draw ripples
       for (var i = 0; i < this.ripples.length; i++) {
         var r = this.ripples[i];
         var screen = Vec3.create();
         if (!Camera.worldToScreen(Vec3.create(r.x, CONFIG.GROUND_Y + 0.02, r.z), screen)) continue;
-        if (screen.z <= 0 || screen.z >= 1) continue;
 
-        var screenRadius = r.radius * renderer.height * 0.03 / (1 + screen.z);
+        var screenRadius = Camera.projectSize(r.radius * 0.5, screen.w);
         if (screenRadius < 1) continue;
 
         var lifeRatio = r.life / 2;
-        ctx.strokeStyle = 'rgba(26, 53, 80,' + (r.intensity * lifeRatio * 0.5) + ')';
+        ctx.strokeStyle = 'rgba(47, 184, 176,' + (r.intensity * lifeRatio * 0.5) + ')';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(screen.x, screen.y, screenRadius, 0, TAU);
@@ -1934,6 +2646,7 @@
     initialized: false,
     init: function() { if (this.initialized) return; this.initialized = true;
       var rng = createRNG(0xC0000002);
+      this.list = [];
       for (var i = 0; i < CONFIG.MOTH_COUNT; i++) {
         this.list.push({
           pos: Vec3.create(
@@ -1950,6 +2663,11 @@
         });
       }
       console.log('[Moths] Initialized', this.list.length, 'moths');
+    },
+    reset: function() {
+      this.initialized = false;
+      this.list = [];
+      this.init();
     },
     update: function(dt) {
       var worm = GameState.worm;
@@ -2025,6 +2743,7 @@
         m.pos.x += m.velocity.x * dt;
         m.pos.z += m.velocity.z * dt;
         m.pos.y = 1 + Math.sin(Engine.time * 2 + i) * 0.3; // gentle hover
+        if (World && World.resolveCollision) World.resolveCollision(m.pos, 0.25);
 
         // Bounds
         var bound = 25;
@@ -2034,6 +2753,7 @@
     },
     onResonance: function(event) {
       if (event.type === 'PULSE') {
+        var reacted = false;
         for (var i = 0; i < this.list.length; i++) {
           var m = this.list[i];
           var dx = m.pos.x - event.data.pos.x;
@@ -2044,7 +2764,11 @@
             m.reactionTimer = CONFIG.MOTH_REACTION_DURATION;
             m.velocity.x += (dx / (dist || 1)) * event.data.strength * 2;
             m.velocity.z += (dz / (dist || 1)) * event.data.strength * 2;
+            reacted = true;
           }
+        }
+        if (reacted && DiscoveryManager) {
+          DiscoveryManager.recordCelebration('moth_approached', 'moths', { position: { x: event.data.pos.x, z: event.data.pos.z } });
         }
       }
     },
@@ -2053,10 +2777,10 @@
       for (var i = 0; i < this.list.length; i++) {
         var m = this.list[i];
         var screen = Vec3.create();
-        if (!Camera.worldToScreen(m.pos, screen) || screen.z <= 0 || screen.z >= 1) continue;
+        if (!Camera.worldToScreen(m.pos, screen)) continue;
 
-        var size = CONFIG.MOTH_SIZE * renderer.height * 0.02 / (1 + screen.z);
-        if (size < 0.5) continue;
+        var size = Camera.projectSize(CONFIG.MOTH_SIZE * (m.size || 1), screen.w);
+        if (size < 1) continue;
 
         var wingSpread = Math.sin(m.flutterPhase) * 0.5 + 0.5;
 
@@ -2094,6 +2818,7 @@
     initialized: false,
     init: function() { if (this.initialized) return; this.initialized = true;
       var rng = createRNG(0xC0000003);
+      this.list = [];
       var positions = [
         { x: -4, z: 28 }, { x: 4, z: 32 }, { x: -6, z: 36 },
         { x: 2, z: 40 }, { x: -3, z: 44 }, { x: 5, z: 34 },
@@ -2111,6 +2836,11 @@
         });
       }
       console.log('[NightBlooms] Initialized', this.list.length, 'blooms');
+    },
+    reset: function() {
+      this.initialized = false;
+      this.list = [];
+      this.init();
     },
     update: function(dt) {
       var worm = GameState.worm;
@@ -2142,7 +2872,7 @@
         if (lightLevel > CONFIG.BLOOM_LIGHT_THRESHOLD) {
           b.targetOpen = Math.max(b.targetOpen, lightLevel);
         } else {
-          b.targetOpen *= 0.99;
+          b.targetOpen = Math.max(0, b.targetOpen - dt * CONFIG.BLOOM_CLOSE_SPEED);
         }
 
         b.openProgress += (b.targetOpen - b.openProgress) * dt * CONFIG.BLOOM_OPEN_SPEED;
@@ -2162,8 +2892,12 @@
               }
             }
           }
-          // Environmental memory
+          if (Sparks) Sparks.spawn(b.pos.x, b.pos.z, 2, 1.2);
+          if (Audio.initialized && CONFIG.BLOOM_SCALE_NOTES) {
+            Audio.playTone(CONFIG.BLOOM_SCALE_NOTES[i % CONFIG.BLOOM_SCALE_NOTES.length], 0.45, 'sine', 0.06);
+          }
           if (EnvironmentalMemory) EnvironmentalMemory.recordBloom(b.pos.x, b.pos.z);
+          if (DiscoveryManager) DiscoveryManager.recordCelebration('bloom_opened', 'nightBlooms', { position: { x: b.pos.x, z: b.pos.z } });
         }
         if (b.openProgress < 0.2) b.hasBloomed = false;
       }
@@ -2175,7 +2909,7 @@
           var dx = b.pos.x - event.data.pos.x;
           var dz = b.pos.z - event.data.pos.z;
           var dist = Math.sqrt(dx*dx + dz*dz);
-          if (dist < 5) {
+          if (dist < 6) {
             b.targetOpen = Math.min(1, b.targetOpen + CONFIG.BLOOM_PULSE_BOOST * event.data.strength);
           }
         }
@@ -2185,12 +2919,21 @@
       if (!Camera) return;
       for (var i = 0; i < this.list.length; i++) {
         var b = this.list[i];
-        if (b.openProgress < 0.05) continue;
-
         var screen = Vec3.create();
-        if (!Camera.worldToScreen(b.pos, screen) || screen.z <= 0 || screen.z >= 1) continue;
+        if (!Camera.worldToScreen(b.pos, screen)) continue;
 
-        var size = b.openProgress * 0.8 * renderer.height * 0.02 / (1 + screen.z);
+        if (b.openProgress < 0.05) {
+          var budR = Camera.projectSize(0.18, screen.w);
+          if (budR >= 1) {
+            ctx.fillStyle = 'rgba(255,216,160,0.22)';
+            ctx.beginPath();
+            ctx.arc(screen.x, screen.y, budR, 0, TAU);
+            ctx.fill();
+          }
+          continue;
+        }
+
+        var size = Camera.projectSize(b.openProgress * 0.7, screen.w);
         if (size < 1) continue;
 
         ctx.save();
@@ -2217,7 +2960,7 @@
         ctx.fillStyle = CONFIG.BLOOM_CENTER;
         ctx.globalCompositeOperation = 'lighter';
         ctx.beginPath();
-        ctx.arc(0, 0, size * 0.2, 0, TAU);
+        ctx.arc(0, 0, size * 0.25, 0, TAU);
         ctx.fill();
         ctx.globalCompositeOperation = 'source-over';
 
@@ -2232,12 +2975,12 @@
     initialized: false,
     init: function() { if (this.initialized) return; this.initialized = true;
       var rng = createRNG(0xC0000004);
+      this.list = [];
       for (var i = 0; i < CONFIG.WALL_PLANT_COUNT; i++) {
         var side = rng() < 0.5 ? -1 : 1;
-        var x = side * (CONFIG.STREET_WIDTH/2 + 0.5 + rng() * 2);
         var z = -20 + rng() * 70;
         var height = 2 + rng() * 4;
-        var buildingX = side === -1 ? -CONFIG.STREET_WIDTH/2 - 0.5 - 12 : CONFIG.STREET_WIDTH/2 + 0.5;
+        var buildingX = side === -1 ? -CONFIG.STREET_WIDTH/2 - 0.5 : CONFIG.STREET_WIDTH/2 + 0.5;
         this.list.push({
           baseX: buildingX,
           baseZ: z,
@@ -2250,6 +2993,11 @@
         });
       }
       console.log('[WallPlants] Initialized', this.list.length, 'plants');
+    },
+    reset: function() {
+      this.initialized = false;
+      this.list = [];
+      this.init();
     },
     update: function(dt) {
       var worm = GameState.worm;
@@ -2276,6 +3024,7 @@
     },
     onResonance: function(event) {
       if (event.type === 'PULSE') {
+        var grew = false;
         for (var i = 0; i < this.list.length; i++) {
           var p = this.list[i];
           var dx = p.baseX - event.data.pos.x;
@@ -2283,7 +3032,11 @@
           var dist = Math.sqrt(dx*dx + dz*dz);
           if (dist < 8) {
             p.targetGrowth = Math.min(1, p.growth + CONFIG.WALL_PLANT_LIGHT_RESPONSE * event.data.strength * 0.5);
+            grew = true;
           }
+        }
+        if (grew && DiscoveryManager) {
+          DiscoveryManager.recordAwakening('plant_grown', 'wallPlants', { position: { x: event.data.pos.x, z: event.data.pos.z } });
         }
       }
     },
@@ -2291,13 +3044,13 @@
       if (!Camera) return;
       for (var i = 0; i < this.list.length; i++) {
         var p = this.list[i];
-        if (p.growth < 0.1) continue;
+        if (p.growth < 0.08) continue;
 
         var screen = Vec3.create();
         var basePos = Vec3.create(p.baseX, p.growth * p.height * 0.5, p.baseZ);
-        if (!Camera.worldToScreen(basePos, screen) || screen.z <= 0 || screen.z >= 1) continue;
+        if (!Camera.worldToScreen(basePos, screen)) continue;
 
-        var height = p.growth * p.height * renderer.height * 0.02 / (1 + screen.z);
+        var height = Camera.projectSize(p.growth * p.height * 0.6, screen.w);
         if (height < 2) continue;
 
         ctx.save();
@@ -2343,6 +3096,7 @@
     maxEntries: CONFIG.MEMORY_MAX_ENTRIES,
     initialized: false,
     init: function() { if (this.initialized) return; this.initialized = true; console.log('[EnvironmentalMemory] Initialized'); },
+    reset: function() { this.entries = []; },
     recordPulse: function(x, z, strength) {
       this.entries.push({ x: x, z: z, type: 'pulse', intensity: strength, time: Engine.time, age: 0 });
       if (this.entries.length > this.maxEntries) this.entries.shift();
@@ -2386,15 +3140,16 @@
         if (e.age > CONFIG.MEMORY_DURATION * 0.8) continue;
 
         var screen = Vec3.create();
-        if (!Camera.worldToScreen(Vec3.create(e.x, 0.1, e.z), screen) || screen.z <= 0 || screen.z >= 1) continue;
+        if (!Camera.worldToScreen(Vec3.create(e.x, 0.1, e.z), screen)) continue;
 
         var fade = Math.max(0, 1 - e.age / CONFIG.MEMORY_DURATION);
         var intensity = e.intensity * fade * 0.3;
         if (intensity < CONFIG.MEMORY_VISIBILITY_THRESHOLD) continue;
 
-        var radius = 3 * renderer.height * 0.01 / (1 + screen.z);
-        if (radius < 0.5) continue;
+        var radius = Camera.projectSize(1.2, screen.w);
+        if (!isFinite(radius) || radius < 1) continue;
 
+        ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         var grad = ctx.createRadialGradient(screen.x, screen.y, 0, screen.x, screen.y, radius);
         var r = parseInt(CONFIG.MEMORY_TRACE.slice(1,3),16), g = parseInt(CONFIG.MEMORY_TRACE.slice(3,5),16), b = parseInt(CONFIG.MEMORY_TRACE.slice(5,7),16);
@@ -2404,7 +3159,7 @@
         ctx.beginPath();
         ctx.arc(screen.x, screen.y, radius, 0, TAU);
         ctx.fill();
-        ctx.globalCompositeOperation = 'source-over';
+        ctx.restore();
       }
     },
   };
@@ -2414,6 +3169,7 @@
     list: [],
     initialized: false,
     init: function() { if (this.initialized) return; this.initialized = true;
+      this.list = [];
       for (var i = 0; i < CONFIG.CHAMBER_GLYPH_COUNT; i++) {
         var angle = (i / CONFIG.CHAMBER_GLYPH_COUNT) * TAU;
         var r = 3;
@@ -2428,6 +3184,11 @@
       }
       console.log('[PassageGlyphs] Initialized', this.list.length, 'glyphs');
     },
+    reset: function() {
+      this.initialized = false;
+      this.list = [];
+      this.init();
+    },
     update: function(dt) {
       var worm = GameState.worm;
       var wormLightPos = worm && worm.segments.length > 0 ? worm.segments[0].pos : null;
@@ -2441,6 +3202,9 @@
         if (wormLightPos && dist < 5) {
           g.dormant = false;
           g.activationProgress = Math.min(1, g.activationProgress + dt * 0.5);
+          if (g.activationProgress >= 0.8 && DiscoveryManager) {
+            DiscoveryManager.recordUnraveling('glyph_activated', 'passageGlyphs', { position: { x: g.pos.x, z: g.pos.z } });
+          }
         } else if (!g.dormant) {
           g.activationProgress = Math.max(0, g.activationProgress - dt * 0.2);
           if (g.activationProgress <= 0) g.dormant = true;
@@ -2449,6 +3213,7 @@
     },
     onResonance: function(event) {
       if (event.type === 'PULSE') {
+        var hit = false;
         for (var i = 0; i < this.list.length; i++) {
           var g = this.list[i];
           var dx = g.pos.x - event.data.pos.x;
@@ -2457,7 +3222,11 @@
           if (dist < 6) {
             g.activationProgress = Math.min(1, g.activationProgress + 0.3 * event.data.strength);
             g.dormant = false;
+            hit = true;
           }
+        }
+        if (hit && DiscoveryManager) {
+          DiscoveryManager.recordUnraveling('glyph_activated', 'passageGlyphs', { position: { x: event.data.pos.x, z: event.data.pos.z } });
         }
       }
     },
@@ -2466,10 +3235,10 @@
       for (var i = 0; i < this.list.length; i++) {
         var g = this.list[i];
         var screen = Vec3.create();
-        if (!Camera.worldToScreen(g.pos, screen) || screen.z <= 0 || screen.z >= 1) continue;
+        if (!Camera.worldToScreen(g.pos, screen)) continue;
 
-        var r = CONFIG.PASSAGE_LIGHT_RADIUS * g.activationProgress * renderer.height * 0.02 / (1 + screen.z);
-        if (r < 0.5) continue;
+        var r = Camera.projectSize(CONFIG.PASSAGE_LIGHT_RADIUS * Math.max(0.25, g.activationProgress), screen.w);
+        if (r < 1) continue;
 
         var alpha = g.dormant ? 0.2 : 0.5 + g.activationProgress * 0.5;
 
@@ -2524,6 +3293,7 @@
     maxSparks: 30,
     initialized: false,
     init: function() { if (this.initialized) return; this.initialized = true; console.log('[Sparks] Initialized'); },
+    reset: function() { this.list = []; },
     spawn: function(x, z, count, velocity) {
       count = count || 3;
       velocity = velocity || 1;
@@ -2570,6 +3340,7 @@
       }
     },
     onCollect: function(spark) {
+      spark.life = Math.min(spark.life, 0.15);
       // Boost pulse strength temporarily
       if (GameState.worm) {
         GameState.worm.energy = Math.min(1, GameState.worm.energy + 0.15);
@@ -2589,10 +3360,11 @@
       for (var i = 0; i < this.list.length; i++) {
         var s = this.list[i];
         var screen = Vec3.create();
-        if (!Camera.worldToScreen(s.pos, screen) || screen.z <= 0 || screen.z >= 1) continue;
-        var size = s.size * renderer.height * 0.02 / (1 + screen.z);
-        if (size < 0.5) continue;
+        if (!Camera.worldToScreen(s.pos, screen)) continue;
+        var size = Camera.projectSize(s.size, screen.w);
+        if (!isFinite(size) || size < 1) continue;
         var lifeRatio = s.life / s.maxLife;
+        ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         var grad = ctx.createRadialGradient(screen.x, screen.y, 0, screen.x, screen.y, size * 2);
         grad.addColorStop(0, s.color + 'FF');
@@ -2601,11 +3373,555 @@
         ctx.beginPath();
         ctx.arc(screen.x, screen.y, size * (1 + lifeRatio), 0, TAU);
         ctx.fill();
-        ctx.globalCompositeOperation = 'source-over';
+        ctx.restore();
       }
     },
   };
   Objects.register('sparks', Sparks);
+
+  /* ============================================================
+     STAGE 3C: AMBIENT DUST MOTES SYSTEM
+     ============================================================ */
+  var DustMotes = {
+    list: [],
+    initialized: false,
+    init: function() {
+      if (this.initialized) return;
+      this.initialized = true;
+      var rng = createRNG(0xD0570001);
+      this.list = [];
+      for (var i = 0; i < CONFIG.DUST_COUNT; i++) {
+        var z = -18 + rng() * 74;
+        var maxSpan = z < 24 ? 2.8 : (z < 50 ? 8.5 : 4.0);
+        this.list.push({
+          pos: Vec3.create((rng() - 0.5) * maxSpan * 2, 0.35 + rng() * 2.8, z),
+          vx: (rng() - 0.5) * 0.18,
+          vy: (rng() - 0.5) * 0.08,
+          vz: (rng() - 0.5) * 0.18,
+          phase: rng() * TAU,
+          size: 0.04 + rng() * 0.04,
+          glow: 0,
+        });
+      }
+    },
+    reset: function() {
+      this.initialized = false;
+      this.list = [];
+      this.init();
+    },
+    update: function(dt) {
+      if (!CONFIG.ENABLE_DUST) return;
+      var worm = GameState.worm;
+      var head = worm && worm.segments.length > 0 ? worm.segments[0].pos : null;
+      for (var i = 0; i < this.list.length; i++) {
+        var d = this.list[i];
+        d.phase += dt * 1.4;
+        d.pos.x += (d.vx + Math.sin(d.phase) * 0.05) * dt;
+        d.pos.y += (d.vy + Math.cos(d.phase * 0.7) * 0.03) * dt;
+        d.pos.z += d.vz * dt;
+        d.vx *= 0.995; d.vz *= 0.995;
+        if (d.pos.y < 0.25) d.pos.y = 0.25;
+        if (d.pos.y > 3.6) d.pos.y = 3.6;
+        d.glow = Math.max(0, d.glow - dt * 0.8);
+        if (head) {
+          var dist = Math.hypot(d.pos.x - head.x, d.pos.z - head.z);
+          if (dist < 5) d.glow = Math.max(d.glow, 1 - dist / 5);
+        }
+      }
+    },
+    onResonance: function(event) {
+      if (!CONFIG.ENABLE_DUST || event.type !== 'PULSE') return;
+      for (var i = 0; i < this.list.length; i++) {
+        var d = this.list[i];
+        var dx = d.pos.x - event.data.pos.x;
+        var dz = d.pos.z - event.data.pos.z;
+        var dist = Math.hypot(dx, dz);
+        if (dist < 6 && dist > 0.05) {
+          d.vx += (dx / dist) * event.data.strength * 0.9;
+          d.vz += (dz / dist) * event.data.strength * 0.9;
+          d.glow = 1;
+        }
+      }
+    },
+    render: function(ctx, renderer) {
+      if (!CONFIG.ENABLE_DUST || !Camera) return;
+      var fireflyMood = (typeof NewNightManager !== 'undefined' && NewNightManager.nightMood === 'Firefly Tide');
+      for (var i = 0; i < this.list.length; i++) {
+        var d = this.list[i];
+        var screen = Vec3.create();
+        if (!Camera.worldToScreen(d.pos, screen)) continue;
+        var r = Camera.projectSize(d.size * (fireflyMood ? 1.35 : 1), screen.w);
+        if (!isFinite(r) || r < 0.5) continue;
+        var alpha = fireflyMood
+          ? 0.22 + d.glow * 0.55 + 0.14 * Math.sin(d.phase * 1.9)
+          : 0.12 + d.glow * 0.45 + 0.06 * Math.sin(d.phase);
+        if (alpha <= 0.02) continue;
+        ctx.fillStyle = (fireflyMood ? 'rgba(255, 222, 130, ' : 'rgba(255, 243, 214, ') + clamp(alpha, 0, 0.8).toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.arc(screen.x, screen.y, Math.max(1, r), 0, TAU);
+        ctx.fill();
+      }
+    },
+  };
+  Objects.register('dustMotes', DustMotes);
+
+  /* ============================================================
+     ENHANCED EXPLORATION SYSTEMS: Wall Murals, Balcony Lanterns,
+     Passage Echo Gate, and Voluntary Dawn Altar
+     ============================================================ */
+  var WallMurals = {
+    list: [],
+    initialized: false,
+    init: function() {
+      if (this.initialized) return;
+      this.initialized = true;
+      this.list = [
+        { id: 'well', title: 'The Sunken Well', x: -3.44, y: 2.0, z: -15.5, side: -1, progress: 0, lit: false, flash: 0, color: '#2fb8b0', note: 392.00 },
+        { id: 'palm', title: 'The Night Palm', x: 10.44, y: 2.5, z: 31.5, side: 1, progress: 0, lit: false, flash: 0, color: '#d4a848', note: 523.25 },
+        { id: 'door', title: 'The Crescent Gate', x: -10.44, y: 2.2, z: 41.0, side: -1, progress: 0, lit: false, flash: 0, color: '#f0e0a0', note: 659.25 }
+      ];
+    },
+    reset: function() {
+      this.initialized = false;
+      this.list = [];
+      this.init();
+    },
+    litCount: function() {
+      var c = 0;
+      for (var i = 0; i < this.list.length; i++) if (this.list[i].lit) c++;
+      return c;
+    },
+    update: function(dt) {
+      var worm = GameState.worm;
+      var head = worm && worm.segments.length ? worm.segments[0].pos : null;
+      for (var i = 0; i < this.list.length; i++) {
+        var m = this.list[i];
+        if (m.flash > 0) m.flash = Math.max(0, m.flash - dt * 2.5);
+        if (!m.lit && head) {
+          var dist = Math.hypot(head.x - m.x, head.z - m.z);
+          if (dist < 4.8) {
+            m.progress = Math.max(m.progress, clamp((1 - dist / 4.8) * 0.35, 0, 0.35));
+            if (worm.state === 'GATHER' && worm.energy > 0.35) {
+              m.progress = Math.min(1, m.progress + dt * 0.32);
+              if (m.progress >= 1) this.ignite(m);
+            }
+          }
+        }
+      }
+    },
+    ignite: function(m) {
+      if (m.lit) return;
+      m.lit = true;
+      m.progress = 1;
+      m.flash = 1;
+      triggerHaptic(22);
+      if (Audio.initialized) {
+        Audio.playTone(m.note, 0.7, 'sine', 0.13);
+        Audio.playTone(m.note * 1.5, 0.85, 'triangle', 0.08, 0.09);
+      }
+      if (Sparks) Sparks.spawn(m.x + (m.side === -1 ? 0.6 : -0.6), m.z, 6, 2.2);
+      if (EnvironmentalMemory) EnvironmentalMemory.recordObject(m.x, m.z, 'mural_' + m.id);
+      if (DiscoveryManager) {
+        if (m.id === 'well') DiscoveryManager.recordAwakening('mural_well', 'wallMurals', { position: { x: m.x, z: m.z } });
+        else if (m.id === 'palm') DiscoveryManager.recordCelebration('mural_palm', 'wallMurals', { position: { x: m.x, z: m.z } });
+        else DiscoveryManager.recordUnraveling('mural_door', 'wallMurals', { position: { x: m.x, z: m.z } });
+      }
+      if (typeof MetaProgress !== 'undefined') MetaProgress.checkLiveMilestones();
+    },
+    onResonance: function(event) {
+      if (event.type !== 'PULSE') return;
+      for (var i = 0; i < this.list.length; i++) {
+        var m = this.list[i];
+        var dist = Math.hypot(m.x - event.data.pos.x, m.z - event.data.pos.z);
+        if (dist < 6.8) {
+          m.flash = 1;
+          if (!m.lit) {
+            m.progress = Math.min(1, m.progress + 0.55 * event.data.strength);
+            if (Worm && Worm.registerEcho) Worm.registerEcho(event.data.strength);
+            Audio.playTone(m.note, 0.4, 'sine', 0.1);
+            if (m.progress >= 1) this.ignite(m);
+          }
+        }
+      }
+    },
+    render: function(ctx) {
+      if (!Camera) return;
+      var worm = GameState.worm;
+      var head = worm && worm.segments.length ? worm.segments[0].pos : null;
+      for (var i = 0; i < this.list.length; i++) {
+        var m = this.list[i];
+        var dist = head ? Math.hypot(head.x - m.x, head.z - m.z) : 99;
+        var vis = m.lit ? 1 : Math.max(m.progress, dist < 8 ? (1 - dist / 8) * 0.25 : 0);
+        if (vis <= 0.04) continue;
+        var sCenter = Vec3.create();
+        if (!Camera.worldToScreen(Vec3.create(m.x, m.y, m.z), sCenter)) continue;
+        var sz = Camera.projectSize(1.3, sCenter.w);
+        if (!isFinite(sz) || sz < 4) continue;
+
+        ctx.save();
+        ctx.translate(sCenter.x, sCenter.y);
+        ctx.strokeStyle = m.lit ? m.color : 'rgba(255,243,214,' + clamp(vis * 0.85, 0.1, 0.85).toFixed(2) + ')';
+        ctx.lineWidth = m.lit ? 2.4 : 1.5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (m.lit) {
+          ctx.globalCompositeOperation = 'lighter';
+          var halo = ctx.createRadialGradient(0, 0, 0, 0, 0, sz * 1.9);
+          halo.addColorStop(0, 'rgba(255,243,214,' + (0.24 + m.flash * 0.25) + ')');
+          halo.addColorStop(1, 'rgba(255,243,214,0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath(); ctx.arc(0, 0, sz * 1.9, 0, TAU); ctx.fill();
+        }
+        var p = clamp(m.progress, 0.18, 1);
+        if (m.id === 'well') {
+          // Concentric stone well & hanging vessel
+          ctx.beginPath();
+          ctx.ellipse(0, sz * 0.35, sz * 0.72 * p, sz * 0.24 * p, 0, 0, TAU);
+          ctx.moveTo(-sz * 0.48, sz * 0.32); ctx.lineTo(-sz * 0.48, -sz * 0.55 * p);
+          ctx.lineTo(sz * 0.48, -sz * 0.55 * p); ctx.lineTo(sz * 0.48, sz * 0.32);
+          ctx.moveTo(0, -sz * 0.55 * p); ctx.lineTo(0, -sz * 0.05);
+          ctx.stroke();
+          if (p > 0.5) {
+            ctx.beginPath(); ctx.arc(0, sz * 0.06, sz * 0.16, 0, TAU); ctx.stroke();
+          }
+        } else if (m.id === 'palm') {
+          // Curved palm trunk + golden fronds
+          ctx.beginPath();
+          ctx.moveTo(-sz * 0.08, sz * 0.75);
+          ctx.quadraticCurveTo(sz * 0.12, sz * 0.1, 0, -sz * 0.35 * p);
+          ctx.stroke();
+          var fronds = Math.floor(5 * p);
+          for (var f = 0; f < fronds; f++) {
+            var ang = -Math.PI * 0.9 + (f / 4) * Math.PI * 0.8;
+            ctx.beginPath();
+            ctx.moveTo(0, -sz * 0.35 * p);
+            ctx.quadraticCurveTo(Math.cos(ang) * sz * 0.55, -sz * 0.65 * p, Math.cos(ang) * sz * 0.85, -sz * 0.22 + Math.sin(ang) * sz * 0.25);
+            ctx.stroke();
+          }
+        } else {
+          // Archway door + inner crescent & threshold
+          ctx.beginPath();
+          ctx.moveTo(-sz * 0.46, sz * 0.65);
+          ctx.lineTo(-sz * 0.46, -sz * 0.05);
+          ctx.arc(0, -sz * 0.05, sz * 0.46, Math.PI, 0, false);
+          ctx.lineTo(sz * 0.46, sz * 0.65);
+          ctx.stroke();
+          if (p > 0.45) {
+            ctx.beginPath();
+            ctx.arc(0, -sz * 0.08, sz * 0.18 * p, 0.3, TAU - 0.3);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+    }
+  };
+
+  var BalconyLanterns = {
+    list: [],
+    initialized: false,
+    init: function() {
+      if (this.initialized) return;
+      this.initialized = true;
+      this.syncFromWorld();
+    },
+    syncFromWorld: function() {
+      var prevLit = {};
+      for (var k = 0; k < this.list.length; k++) prevLit[k] = this.list[k].lit;
+      this.list = [];
+      var decs = (World && World.decorations) ? World.decorations : [];
+      var count = 0;
+      for (var i = 0; i < decs.length && count < 4; i++) {
+        var d = decs[i];
+        if (d.type !== 'balcony') continue;
+        var dir = d.side === -1 ? 1 : -1;
+        this.list.push({
+          id: 'lantern_' + count,
+          pos: Vec3.create(d.x + dir * 0.45, Math.max(2.1, d.y - 0.25), d.z),
+          lit: !!prevLit[count],
+          glow: prevLit[count] ? 1 : 0,
+          pulseTimer: 0
+        });
+        count++;
+      }
+      var fallback = [
+        { x: -3.0, y: 2.8, z: -12 }, { x: 3.0, y: 3.0, z: -2 },
+        { x: -3.0, y: 2.9, z: 8 }, { x: 9.6, y: 3.2, z: 34 }
+      ];
+      while (this.list.length < 4) {
+        var fb = fallback[this.list.length];
+        this.list.push({ id: 'lantern_' + this.list.length, pos: Vec3.create(fb.x, fb.y, fb.z), lit: false, glow: 0, pulseTimer: 0 });
+      }
+    },
+    reset: function() {
+      if (World && Array.isArray(World.lights)) {
+        World.lights = World.lights.filter(function(lt) { return !lt.isLanternLight; });
+      }
+      this.initialized = false;
+      this.list = [];
+      this.init();
+    },
+    litCount: function() {
+      var c = 0;
+      for (var i = 0; i < this.list.length; i++) if (this.list[i].lit) c++;
+      return c;
+    },
+    ignite: function(l) {
+      if (l.lit) return;
+      l.lit = true;
+      l.glow = 1;
+      triggerHaptic(18);
+      Audio.playTone(783.99, 0.7, 'sine', 0.14);
+      if (Sparks) Sparks.spawn(l.pos.x, l.pos.z, 5, 1.8);
+      if (World && World.lights) {
+        World.lights.push({ pos: Vec3.create(l.pos.x, l.pos.y, l.pos.z), color: CONFIG.WINDOW_LIT, radius: 5.5, isLanternLight: true });
+      }
+      if (DiscoveryManager) DiscoveryManager.recordCelebration('lantern_lit', l.id, { position: { x: l.pos.x, z: l.pos.z } });
+      if (typeof MetaProgress !== 'undefined') MetaProgress.checkLiveMilestones();
+    },
+    update: function(dt) {
+      for (var i = 0; i < this.list.length; i++) {
+        var l = this.list[i];
+        if (l.pulseTimer > 0) l.pulseTimer = Math.max(0, l.pulseTimer - dt);
+        if (l.lit) {
+          l.glow = 0.85 + 0.15 * Math.sin(Engine.time * 3 + i);
+          continue;
+        }
+        // Check if an attracted/following moth flutters close under this balcony lantern
+        if (Moths && Moths.list) {
+          for (var j = 0; j < Moths.list.length; j++) {
+            var m = Moths.list[j];
+            if (m.state === 'ATTRACTED' || m.state === 'FOLLOWING' || m.state === 'REACTING') {
+              var d = Math.hypot(m.pos.x - l.pos.x, m.pos.z - l.pos.z);
+              if (d < 3.0) {
+                this.ignite(l);
+                break;
+              }
+            }
+          }
+        }
+      }
+    },
+    onResonance: function(event) {
+      if (event.type !== 'PULSE') return;
+      for (var i = 0; i < this.list.length; i++) {
+        var l = this.list[i];
+        if (l.lit) continue;
+        var dist = Math.hypot(l.pos.x - event.data.pos.x, l.pos.z - event.data.pos.z);
+        if (dist < 6.0 && Moths && Moths.list) {
+          // Pull nearest wandering/attracted moth up toward the balcony lantern
+          var bestMoth = null, bestD = 9;
+          for (var j = 0; j < Moths.list.length; j++) {
+            var m = Moths.list[j];
+            var md = Math.hypot(m.pos.x - l.pos.x, m.pos.z - l.pos.z);
+            if (md < bestD) { bestD = md; bestMoth = m; }
+          }
+          if (bestMoth) {
+            bestMoth.velocity.x += (l.pos.x - bestMoth.pos.x) * 1.4;
+            bestMoth.velocity.z += (l.pos.z - bestMoth.pos.z) * 1.4;
+            bestMoth.state = 'REACTING';
+            bestMoth.reactionTimer = 2.0;
+            if (bestD < 4.5) {
+              this.ignite(l);
+              if (Worm && Worm.registerEcho) Worm.registerEcho(event.data.strength);
+            }
+          }
+        }
+      }
+    },
+    render: function(ctx) {
+      if (!Camera) return;
+      for (var i = 0; i < this.list.length; i++) {
+        var l = this.list[i];
+        var scr = Vec3.create();
+        if (!Camera.worldToScreen(l.pos, scr)) continue;
+        var r = Camera.projectSize(0.22, scr.w);
+        if (!isFinite(r) || r < 1.2) continue;
+        ctx.save();
+        ctx.fillStyle = l.lit ? CONFIG.WINDOW_LIT : '#282c3c';
+        ctx.strokeStyle = '#d4a848';
+        ctx.lineWidth = Math.max(1, r * 0.16);
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(scr.x - r * 0.7, scr.y - r, r * 1.4, r * 2, r * 0.35) : ctx.rect(scr.x - r * 0.7, scr.y - r, r * 1.4, r * 2);
+        ctx.fill();
+        ctx.stroke();
+        if (l.lit) {
+          ctx.globalCompositeOperation = 'lighter';
+          var g = ctx.createRadialGradient(scr.x, scr.y, 0, scr.x, scr.y, r * 6);
+          g.addColorStop(0, 'rgba(255,216,128,' + (0.45 * l.glow) + ')');
+          g.addColorStop(1, 'rgba(255,216,128,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(scr.x, scr.y, r * 6, 0, TAU); ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+  };
+
+  var PassageGate = {
+    id: 'passageGate',
+    pos: Vec3.create(0, 1.4, CONFIG.PASSAGE_Z_START - 0.8),
+    locked: true,
+    dissolve: 0,
+    bumpFlash: 0,
+    initialized: false,
+    init: function() { if (this.initialized) return; this.initialized = true; },
+    reset: function() { this.locked = true; this.dissolve = 0; this.bumpFlash = 0; },
+    countResonantObjects: function() {
+      var c = 0;
+      if (MetalCan && MetalCan.state === 'AWAKENED') c++;
+      if (InteractiveWindow && InteractiveWindow.state === 'LIT') c++;
+      if (Bell && Bell.awakened) c++;
+      if (HiddenSymbol && HiddenSymbol.state === 'REVEALED') c++;
+      if (WallMurals) c += WallMurals.litCount();
+      if (BalconyLanterns) c += BalconyLanterns.litCount();
+      return c;
+    },
+    unlock: function() {
+      if (!this.locked) return;
+      this.locked = false;
+      triggerHaptic([20, 30, 30]);
+      if (Audio.initialized) {
+        Audio.playTone(293.66, 0.8, 'triangle', 0.16);
+        Audio.playTone(440.00, 1.0, 'sine', 0.14, 0.08);
+        Audio.playTone(587.33, 1.2, 'sine', 0.12, 0.16);
+      }
+      if (Sparks) Sparks.spawn(this.pos.x, this.pos.z, 10, 2.8);
+      if (DiscoveryManager) DiscoveryManager.recordUnraveling('gate_unsealed', 'passageGate', { position: { x: this.pos.x, z: this.pos.z } });
+    },
+    update: function(dt) {
+      if (this.bumpFlash > 0) this.bumpFlash = Math.max(0, this.bumpFlash - dt * 2.5);
+      if (this.locked && this.countResonantObjects() >= 3) {
+        this.unlock();
+      }
+      if (!this.locked && this.dissolve < 1) {
+        this.dissolve = Math.min(1, this.dissolve + dt * 1.4);
+      }
+    },
+    onResonance: function(event) {
+      if (event.type !== 'PULSE' || !this.locked) return;
+      var dist = Math.hypot(this.pos.x - event.data.pos.x, this.pos.z - event.data.pos.z);
+      if (dist < 7.5 && (this.countResonantObjects() >= 2 || event.data.strength >= 0.75)) {
+        this.unlock();
+        if (Worm && Worm.registerEcho) Worm.registerEcho(event.data.strength);
+      } else if (dist < 7.5) {
+        this.bumpFlash = 1.0;
+        Audio.playTone(196, 0.35, 'triangle', 0.1);
+      }
+    },
+    render: function(ctx) {
+      if (!Camera || (!this.locked && this.dissolve >= 1)) return;
+      var alpha = this.locked ? (0.42 + this.bumpFlash * 0.45) : (1 - this.dissolve) * 0.5;
+      var pL = Vec3.create(), pR = Vec3.create(), pTop = Vec3.create();
+      if (!Camera.worldToScreen(Vec3.create(-1.8, 0.2, this.pos.z), pL) ||
+          !Camera.worldToScreen(Vec3.create(1.8, 0.2, this.pos.z), pR) ||
+          !Camera.worldToScreen(Vec3.create(0, 3.2, this.pos.z), pTop)) return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(212,168,72,' + alpha.toFixed(2) + ')';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(pL.x, pL.y);
+      ctx.quadraticCurveTo(pTop.x, pTop.y, pR.x, pR.y);
+      ctx.stroke();
+      for (var k = -1; k <= 1; k++) {
+        var gx = lerp(pL.x, pR.x, (k + 1.5) / 3);
+        var gy = lerp(pL.y, pTop.y, 0.55);
+        ctx.strokeStyle = 'rgba(47,184,176,' + (alpha * 0.8).toFixed(2) + ')';
+        ctx.beginPath(); ctx.arc(gx, gy, 10 + this.bumpFlash * 6, 0, TAU); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  };
+
+  var DawnAltar = {
+    id: 'dawnAltar',
+    pos: Vec3.create(0, 0.35, (CONFIG.COURTYARD_Z_START + CONFIG.COURTYARD_Z_END) * 0.5),
+    unlocked: false,
+    holdTimer: 0,
+    phase: 0,
+    initialized: false,
+    init: function() { if (this.initialized) return; this.initialized = true; },
+    reset: function() { this.unlocked = false; this.holdTimer = 0; this.phase = 0; },
+    unlock: function() {
+      if (this.unlocked) return;
+      this.unlocked = true;
+      triggerHaptic([15, 25, 20]);
+      if (Audio.initialized) {
+        Audio.playTone(329.63, 1.0, 'sine', 0.14);
+        Audio.playTone(493.88, 1.2, 'sine', 0.11, 0.12);
+        Audio.playTone(659.25, 1.4, 'triangle', 0.10, 0.24);
+      }
+      if (Sparks) Sparks.spawn(this.pos.x, this.pos.z, 8, 2.5);
+    },
+    triggerEnding: function() {
+      if (!this.unlocked || EndingManager.phase !== 'NONE' || GameState.phase !== 'PLAYING') return;
+      if (Worm) { Worm.stopGatherAudio(); Worm.stopProximityHum(); }
+      EndingManager.startEnding(DiscoveryManager.getEnding());
+    },
+    update: function(dt) {
+      if (!this.unlocked) return;
+      this.phase += dt * 1.4;
+      var worm = GameState.worm;
+      if (worm && worm.segments.length && EndingManager.phase === 'NONE' && GameState.phase === 'PLAYING') {
+        var head = worm.segments[0].pos;
+        var dist = Math.hypot(head.x - this.pos.x, head.z - this.pos.z);
+        if (dist < 2.2 && (worm.state === 'GATHER' || !GameState.input.down)) {
+          this.holdTimer += dt;
+          if (this.holdTimer >= 1.6) {
+            this.triggerEnding();
+          }
+        } else {
+          this.holdTimer = Math.max(0, this.holdTimer - dt * 1.5);
+        }
+      }
+    },
+    onResonance: function(event) {
+      if (!this.unlocked || event.type !== 'PULSE') return;
+      var dist = Math.hypot(this.pos.x - event.data.pos.x, this.pos.z - event.data.pos.z);
+      if (dist < 4.2 && event.data.strength >= 0.45) {
+        this.triggerEnding();
+      }
+    },
+    render: function(ctx) {
+      if (!this.unlocked || !Camera) return;
+      var scr = Vec3.create();
+      if (!Camera.worldToScreen(this.pos, scr)) return;
+      var r = Camera.projectSize(1.1, scr.w);
+      if (!isFinite(r) || r < 2) return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      var grad = ctx.createRadialGradient(scr.x, scr.y, 0, scr.x, scr.y, r * 2.8);
+      grad.addColorStop(0, 'rgba(255,243,214,0.65)');
+      grad.addColorStop(0.5, 'rgba(212,168,72,0.28)');
+      grad.addColorStop(1, 'rgba(212,168,72,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(scr.x, scr.y, r * 2.8, 0, TAU); ctx.fill();
+
+      // Rotating golden lotus rings
+      ctx.strokeStyle = 'rgba(255,243,214,0.8)';
+      ctx.lineWidth = 2;
+      for (var p = 0; p < 6; p++) {
+        var ang = this.phase + (p / 6) * TAU;
+        ctx.beginPath();
+        ctx.ellipse(scr.x + Math.cos(ang) * r * 0.45, scr.y + Math.sin(ang) * r * 0.25, r * 0.38, r * 0.16, ang, 0, TAU);
+        ctx.stroke();
+      }
+      if (this.holdTimer > 0.1) {
+        ctx.strokeStyle = '#fff3d6';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(scr.x, scr.y, r * 1.45, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(this.holdTimer / 1.6, 0, 1));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  };
+
+  Objects.register('wallMurals', WallMurals);
+  Objects.register('balconyLanterns', BalconyLanterns);
+  Objects.register('passageGate', PassageGate);
+  Objects.register('dawnAltar', DawnAltar);
 
   /* ============================================================
      RESONANCE CONNECTIONS — Extended Chain
@@ -2619,12 +3935,14 @@
     profile: { awakening: 0, unraveling: 0, celebration: 0 },
     initialized: false,
     testMode: false, // for automated testing
+    endingDelayTimer: 0,
 
     init: function() {
       this.events = [];
       this.seen = {};
       this.spamLog = {};
       this.profile = { awakening: 0, unraveling: 0, celebration: 0 };
+      this.endingDelayTimer = 0;
       this.initialized = true;
       console.log('[DiscoveryManager] Initialized');
     },
@@ -2634,6 +3952,7 @@
       this.seen = {};
       this.spamLog = {};
       this.profile = { awakening: 0, unraveling: 0, celebration: 0 };
+      this.endingDelayTimer = 0;
     },
 
     // Record a discovery event
@@ -2738,16 +4057,20 @@
         if (this.spamLog[key].length === 0) delete this.spamLog[key];
       }
 
-      // Check if all three lamps are awake to trigger ending
+      // Unlock voluntary Courtyard Dawn Altar once at least three city wonders are awake
       var awakeCount = 0;
       if (MetalCan && MetalCan.state === 'AWAKENED') awakeCount++;
       if (InteractiveWindow && InteractiveWindow.state === 'LIT') awakeCount++;
-      if (Bell && Bell.state === 'RINGING') awakeCount++;
+      if (Bell && (Bell.awakened || Bell.state === 'RINGING')) awakeCount++;
       if (HiddenSymbol && HiddenSymbol.state === 'REVEALED') awakeCount++;
 
       if (awakeCount >= 3 && EndingManager.phase === 'NONE' && GameState.phase === 'PLAYING') {
-        var ending = this.getEnding();
-        EndingManager.startEnding(ending);
+        if (typeof DawnAltar !== 'undefined' && !DawnAltar.unlocked) {
+          DawnAltar.unlock();
+        }
+      }
+      if (typeof MetaProgress !== 'undefined' && MetaProgress.checkLiveMilestones) {
+        MetaProgress.checkLiveMilestones();
       }
     },
 
@@ -2756,6 +4079,7 @@
       this.seen = {};
       this.spamLog = {};
       this.profile = { awakening: 0, unraveling: 0, celebration: 0 };
+      this.endingDelayTimer = 0;
       this.testMode = false;
     },
   };
@@ -2784,8 +4108,9 @@
       // Pause normal gameplay
       GameState.phase = 'ENDING';
 
-      // Trigger ending-specific audio
+      // Trigger ending-specific audio + ambient dawn pad
       Audio.playEndingMusic(endingType);
+      Audio.startDawnPad();
     },
 
     update: function(dt) {
@@ -3000,14 +4325,22 @@
         timestamp: Date.now(),
       };
 
-      // Sample worm path from environmental memory
-      if (EnvironmentalMemory && EnvironmentalMemory.entries) {
-        // Use memory entries as path proxies
+      // Sample worm path from tracked pathHistory, falling back to environmental memory or segments
+      if (worm && worm.pathHistory && worm.pathHistory.length > 0) {
+        for (var i = 0; i < worm.pathHistory.length; i++) {
+          this.data.path.push({ x: worm.pathHistory[i].x, z: worm.pathHistory[i].z, type: 'path', intensity: 1 });
+        }
+      } else if (EnvironmentalMemory && EnvironmentalMemory.entries && EnvironmentalMemory.entries.length > 0) {
         for (var i = 0; i < EnvironmentalMemory.entries.length; i++) {
           var e = EnvironmentalMemory.entries[i];
           if (e.type === 'pulse' || e.type === 'bloom' || e.type === 'object') {
             this.data.path.push({ x: e.x, z: e.z, type: e.type, intensity: e.intensity });
           }
+        }
+      } else if (worm && worm.segments && worm.segments.length > 0) {
+        for (var i = worm.segments.length - 1; i >= 0; i--) {
+          var seg = worm.segments[i];
+          this.data.path.push({ x: seg.pos.x, z: seg.pos.z, type: 'segment', intensity: 0.8 });
         }
       }
 
@@ -3042,7 +4375,7 @@
       // Add objects
       if (MetalCan && MetalCan.state === 'AWAKENED') this.data.objects.push({ id: 'can', x: MetalCan.pos.x, z: MetalCan.pos.z });
       if (InteractiveWindow && InteractiveWindow.state === 'LIT') this.data.objects.push({ id: 'window', x: InteractiveWindow.pos.x, z: InteractiveWindow.pos.z });
-      if (Bell && Bell.state === 'RINGING') this.data.objects.push({ id: 'bell', x: Bell.pos.x, z: Bell.pos.z });
+      if (Bell && (Bell.awakened || Bell.state === 'RINGING')) this.data.objects.push({ id: 'bell', x: Bell.pos.x, z: Bell.pos.z });
       if (HiddenSymbol && HiddenSymbol.state === 'REVEALED') this.data.objects.push({ id: 'symbol', x: HiddenSymbol.pos.x, z: HiddenSymbol.pos.z });
 
       this.generated = true;
@@ -3051,7 +4384,7 @@
 
     // Render artwork to offscreen canvas
     render: function() {
-      if (!this.generated || !this.data) return;
+      if (!this.generated || !this.data) return null;
 
       var ctx = this.ctx;
       var w = CONFIG.ARTWORK_WIDTH;
@@ -3081,11 +4414,11 @@
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, w, h);
 
-      // Map world coordinates to artwork coordinates
-      var scaleX = w / 30; // world width ~30
-      var scaleY = h / 80; // world depth ~80
+      // Map world coordinates (x in [-15,15], z in [-30,60]) inside canvas margins
+      var scaleX = (w - 160) / 30;
+      var scaleY = (h - 280) / 90;
       var offsetX = w / 2;
-      var offsetY = h * 0.8;
+      var offsetY = h - 160 - 30 * scaleY;
 
       function worldToArt(x, z) {
         return { x: offsetX + x * scaleX, y: offsetY - z * scaleY };
@@ -3254,6 +4587,25 @@
     saveNight: function(discoveryData, endingData, artworkData) {
       try {
         this.nightCount++;
+        var fullDataUrl = artworkData ? (artworkData.toDataURL ? artworkData.toDataURL() : artworkData) : null;
+        var previewDataUrl = null;
+        if (artworkData && artworkData.canvas && artworkData.canvas.width) {
+          try {
+            var thumb = document.createElement('canvas');
+            thumb.width = 135;
+            thumb.height = 180;
+            var tctx = thumb.getContext && thumb.getContext('2d');
+            if (tctx && tctx.drawImage) {
+              tctx.drawImage(artworkData.canvas, 0, 0, 135, 180);
+              previewDataUrl = thumb.toDataURL('image/png', 0.7);
+            }
+          } catch (_) {
+            previewDataUrl = null;
+          }
+        } else if (fullDataUrl && fullDataUrl.length < 4096) {
+          previewDataUrl = fullDataUrl;
+        }
+
         var saveData = {
           schemaVersion: this.schemaVersion,
           nightCount: this.nightCount,
@@ -3263,17 +4615,17 @@
             discoveryProfile: DiscoveryManager.profile,
             discoveryEvents: DiscoveryManager.events,
             ending: endingData,
-            artworkData: artworkData ? artworkData.toDataURL ? artworkData.toDataURL() : artworkData : null,
+            artworkData: fullDataUrl,
             timestamp: Date.now(),
           }
         };
 
-        // Add current night to history
+        // Add current night to history (with compact thumbnail preview)
         saveData.nights.push({
           profile: DiscoveryManager.profile,
           ending: endingData,
           timestamp: Date.now(),
-          artworkPreview: artworkData && artworkData.toDataURL ? artworkData.toDataURL() : null,
+          artworkPreview: previewDataUrl,
         });
 
         // Keep only max nights
@@ -3281,7 +4633,16 @@
           saveData.nights = saveData.nights.slice(-this.maxNights);
         }
 
-        localStorage.setItem(this.key, JSON.stringify(saveData));
+        try {
+          localStorage.setItem(this.key, JSON.stringify(saveData));
+        } catch (quotaErr) {
+          // Strip heavy artwork payloads if storage quota is tight
+          saveData.current.artworkData = null;
+          saveData.nights = saveData.nights.map(function(n) {
+            return { profile: n.profile, ending: n.ending, timestamp: n.timestamp, artworkPreview: null };
+          });
+          localStorage.setItem(this.key, JSON.stringify(saveData));
+        }
         this.lastSave = saveData.current;
         console.log('[SaveManager] Saved night #' + this.nightCount);
         return true;
@@ -3420,10 +4781,19 @@
   // --- NEW NIGHT MANAGER ---
   var NewNightManager = {
     seed: 0,
+    nightMood: 'Moonlit Clear',
+    moodBannerTimer: 0,
 
     init: function() {
       this.seed = Date.now() + CONFIG.NEW_NIGHT_SEED_OFFSET;
-      console.log('[NewNightManager] Initialized with seed:', this.seed);
+      var nights = (typeof SaveManager !== 'undefined' && SaveManager.nightCount) ? SaveManager.nightCount : 0;
+      this.nightMood = CONFIG.NIGHT_MOODS[nights % CONFIG.NIGHT_MOODS.length];
+      this.moodBannerTimer = 4.5;
+      console.log('[NewNightManager] Initialized with seed:', this.seed, 'mood:', this.nightMood);
+    },
+
+    update: function(dt) {
+      if (this.moodBannerTimer > 0) this.moodBannerTimer = Math.max(0, this.moodBannerTimer - dt);
     },
 
     startNewNight: function() {
@@ -3431,19 +4801,32 @@
 
       // Generate new seed based on night count
       this.seed = (SaveManager.nightCount + 1) * CONFIG.NEW_NIGHT_SEED_OFFSET + Date.now();
+      this.nightMood = CONFIG.NIGHT_MOODS[SaveManager.nightCount % CONFIG.NIGHT_MOODS.length];
+      this.moodBannerTimer = 4.5;
 
       // Reset all temporary state
       DiscoveryManager.resetForNewNight();
       EndingManager.reset();
       NightArtwork.reset();
+      if (Resonance.reset) Resonance.reset();
+      if (Audio && Audio.stopDawnPad) Audio.stopDawnPad();
       GameState.phase = 'PLAYING';
+      GameState.galleryOpen = false;
+      GameState.gallerySelected = null;
+      GameState.archiveOpen = false;
 
       // Reset objects
-      MetalCan.init(); InteractiveWindow.init(); Bell.init(); HiddenSymbol.init(); WaterChannel.init();
-      Moths.init(); NightBlooms.init(); WallPlants.init(); EnvironmentalMemory.init(); PassageGlyphs.init();
+      MetalCan.reset(); InteractiveWindow.reset(); Bell.reset(); HiddenSymbol.reset(); WaterChannel.reset();
+      Moths.reset(); NightBlooms.reset(); WallPlants.reset(); EnvironmentalMemory.reset(); PassageGlyphs.reset();
+      DustMotes.reset(); Sparks.reset();
+      if (typeof WallMurals !== 'undefined') WallMurals.reset();
+      if (typeof BalconyLanterns !== 'undefined') BalconyLanterns.reset();
+      if (typeof PassageGate !== 'undefined') PassageGate.reset();
+      if (typeof DawnAltar !== 'undefined') DawnAltar.reset();
 
       // Apply variation to world
       this.applyWorldVariation();
+      if (typeof BalconyLanterns !== 'undefined') BalconyLanterns.syncFromWorld();
 
       // Reset camera and worm
       Camera.eye = Vec3.create(0, 2.5, 8);
@@ -3452,7 +4835,7 @@
 
       Worm.init();
 
-      console.log('[NewNightManager] New night started, seed:', this.seed);
+      console.log('[NewNightManager] New night started, seed:', this.seed, 'mood:', this.nightMood);
     },
 
     applyWorldVariation: function() {
@@ -3497,12 +4880,159 @@
   Objects.register('shareManager', ShareManager);
   Objects.register('newNightManager', NewNightManager);
 
+  // --- META PROGRESSION (Multi-Night Unlocks & Constellation Secrets) ---
+  var MetaProgress = {
+    key: 'dhaw_meta_save',
+    unlockedPalettes: ['gold'],
+    activePalette: 'gold',
+    muted: false,
+    bestCombo: 0,
+    endingsSeen: { awakening: false, unraveling: false, celebration: false },
+    secrets: {
+      wonders4: false,
+      murals3: false,
+      lanterns4: false,
+      blooms8: false,
+      glyphs7: false,
+      tripleEcho: false,
+      allEndings: false
+    },
+    init: function() {
+      this.load();
+    },
+    load: function() {
+      try {
+        var raw = localStorage.getItem(this.key);
+        if (!raw) return;
+        var p = JSON.parse(raw);
+        if (Array.isArray(p.unlockedPalettes) && p.unlockedPalettes.length) this.unlockedPalettes = p.unlockedPalettes;
+        if (p.activePalette && CONFIG.PALETTES[p.activePalette]) this.activePalette = p.activePalette;
+        this.muted = !!p.muted;
+        this.bestCombo = p.bestCombo || 0;
+        if (p.endingsSeen) {
+          this.endingsSeen.awakening = !!p.endingsSeen.awakening;
+          this.endingsSeen.unraveling = !!p.endingsSeen.unraveling;
+          this.endingsSeen.celebration = !!p.endingsSeen.celebration;
+        }
+        if (p.secrets) {
+          for (var k in this.secrets) {
+            if (Object.prototype.hasOwnProperty.call(p.secrets, k)) this.secrets[k] = !!p.secrets[k];
+          }
+        }
+      } catch (_) {}
+    },
+    save: function() {
+      try {
+        localStorage.setItem(this.key, JSON.stringify({
+          unlockedPalettes: this.unlockedPalettes,
+          activePalette: this.activePalette,
+          muted: this.muted,
+          bestCombo: this.bestCombo,
+          endingsSeen: this.endingsSeen,
+          secrets: this.secrets
+        }));
+      } catch (_) {}
+    },
+    getPalette: function() {
+      return CONFIG.PALETTES[this.activePalette] || CONFIG.PALETTES.gold;
+    },
+    setPalette: function(id) {
+      if (this.unlockedPalettes.indexOf(id) !== -1 && CONFIG.PALETTES[id]) {
+        this.activePalette = id;
+        this.save();
+        if (Worm && Worm.applyPalette) Worm.applyPalette();
+      }
+    },
+    unlockPalette: function(id) {
+      if (CONFIG.PALETTES[id] && this.unlockedPalettes.indexOf(id) === -1) {
+        this.unlockedPalettes.push(id);
+        this.save();
+      }
+    },
+    recordCombo: function(combo) {
+      if (combo > this.bestCombo) {
+        this.bestCombo = combo;
+        if (combo >= 3) this.secrets.tripleEcho = true;
+        this.save();
+      }
+    },
+    unlockedSecretsCount: function() {
+      var c = 0;
+      for (var k in this.secrets) if (this.secrets[k]) c++;
+      return c;
+    },
+    bonusSegments: function() {
+      var nights = (typeof SaveManager !== 'undefined' && SaveManager.nightCount) ? SaveManager.nightCount : 0;
+      return Math.min(28, nights * 4 + this.unlockedSecretsCount() * 2);
+    },
+    bonusPulseScale: function() {
+      var nights = (typeof SaveManager !== 'undefined' && SaveManager.nightCount) ? SaveManager.nightCount : 0;
+      return 1 + Math.min(0.28, nights * 0.03 + this.unlockedSecretsCount() * 0.02);
+    },
+    recordEndingCompleted: function(endingType) {
+      if (endingType && Object.prototype.hasOwnProperty.call(this.endingsSeen, endingType)) {
+        this.endingsSeen[endingType] = true;
+      }
+      if (this.endingsSeen.awakening && this.endingsSeen.unraveling && this.endingsSeen.celebration) {
+        this.secrets.allEndings = true;
+      }
+      var nights = (typeof SaveManager !== 'undefined' && SaveManager.nightCount) ? SaveManager.nightCount : 0;
+      if (nights >= 1 || endingType === 'unraveling') this.unlockPalette('jade');
+      if (nights >= 2 || endingType === 'celebration') this.unlockPalette('ember');
+      if (nights >= 3 || this.unlockedSecretsCount() >= 4) this.unlockPalette('violet');
+      this.save();
+    },
+    checkLiveMilestones: function() {
+      var changed = false;
+      if (MetalCan && MetalCan.state === 'AWAKENED' && InteractiveWindow && InteractiveWindow.state === 'LIT' &&
+          Bell && Bell.awakened && HiddenSymbol && HiddenSymbol.state === 'REVEALED' && !this.secrets.wonders4) {
+        this.secrets.wonders4 = true; changed = true;
+      }
+      if (typeof WallMurals !== 'undefined' && WallMurals.litCount && WallMurals.litCount() >= 3 && !this.secrets.murals3) {
+        this.secrets.murals3 = true; changed = true;
+      }
+      if (typeof BalconyLanterns !== 'undefined' && BalconyLanterns.litCount && BalconyLanterns.litCount() >= 4 && !this.secrets.lanterns4) {
+        this.secrets.lanterns4 = true; changed = true;
+      }
+      if (NightBlooms && NightBlooms.list) {
+        var openCount = 0;
+        for (var i = 0; i < NightBlooms.list.length; i++) if (NightBlooms.list[i].hasBloomed) openCount++;
+        if (openCount >= NightBlooms.list.length && NightBlooms.list.length >= 8 && !this.secrets.blooms8) {
+          this.secrets.blooms8 = true; changed = true;
+        }
+      }
+      if (PassageGlyphs && PassageGlyphs.list) {
+        var activeGlyphs = 0;
+        for (var j = 0; j < PassageGlyphs.list.length; j++) if (!PassageGlyphs.list[j].dormant) activeGlyphs++;
+        if (activeGlyphs >= PassageGlyphs.list.length && PassageGlyphs.list.length >= 7 && !this.secrets.glyphs7) {
+          this.secrets.glyphs7 = true; changed = true;
+        }
+      }
+      if (this.unlockedSecretsCount() >= 4) this.unlockPalette('violet');
+      if (changed) this.save();
+    }
+  };
+
   /* ============================================================
      AUDIO (Enhanced)
      ============================================================ */
   var Audio = {
-    ctx: null, master: null, initialized: false, voices: 0, maxVoices: 12,
-    init: function() { recordInit('audioInit'); if (this.initialized) return; try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.master = this.ctx.createGain(); this.master.gain.value = CONFIG.MASTER_GAIN; this.master.connect(this.ctx.destination); this.initialized = true; } catch(e) { console.warn('Audio init failed'); } },
+    ctx: null, master: null, initialized: false, muted: false, voices: 0, maxVoices: 12,
+    init: function() { recordInit('audioInit'); if (this.initialized) return; try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.master = this.ctx.createGain(); this.muted = typeof MetaProgress !== 'undefined' ? MetaProgress.muted : false; this.master.gain.value = this.muted ? 0 : CONFIG.MASTER_GAIN; this.master.connect(this.ctx.destination); this.initialized = true; } catch(e) { console.warn('Audio init failed'); } },
+    setMuted: function(m) {
+      this.muted = !!m;
+      if (typeof MetaProgress !== 'undefined') { MetaProgress.muted = this.muted; MetaProgress.save(); }
+      if (this.master && this.ctx) {
+        try { this.master.gain.setValueAtTime(this.muted ? 0 : CONFIG.MASTER_GAIN, this.ctx.currentTime); } catch(_) {}
+      }
+    },
+    playHarmonicChord: function(combo) {
+      if (!this.initialized || this.muted) return;
+      var scale = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 880.00];
+      var baseIdx = clamp((combo || 2) - 2, 0, scale.length - 3);
+      this.playTone(scale[baseIdx], 0.55, 'sine', 0.08, 0);
+      this.playTone(scale[baseIdx + 2], 0.65, 'triangle', 0.06, 0.06);
+    },
     resume: function() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
     playTone: function(freq, dur, type, gain, when) {
       if (!this.initialized || this.voices >= this.maxVoices) return;
@@ -3586,6 +5116,44 @@
         console.warn('[Audio] Ending music failed:', e);
       }
     },
+
+    dawnPadOscs: null,
+    dawnPadGain: null,
+    startDawnPad: function() {
+      if (!this.initialized || !this.ctx || this.dawnPadOscs) return;
+      try {
+        var now = this.ctx.currentTime;
+        var g = this.ctx.createGain();
+        g.gain.setValueAtTime(0, now);
+        g.gain.linearRampToValueAtTime(0.06, now + 3.5);
+        g.connect(this.master);
+        var o1 = this.ctx.createOscillator();
+        var o2 = this.ctx.createOscillator();
+        o1.type = 'sine'; o1.frequency.value = 87.31; // F2 warm drone
+        o2.type = 'triangle'; o2.frequency.value = 174.61; // F3 soft harmonic
+        o1.connect(g); o2.connect(g);
+        o1.start(now); o2.start(now);
+        this.dawnPadOscs = [o1, o2];
+        this.dawnPadGain = g;
+      } catch (_) {
+        this.dawnPadOscs = null;
+        this.dawnPadGain = null;
+      }
+    },
+    stopDawnPad: function() {
+      if (!this.dawnPadOscs) return;
+      try {
+        if (this.dawnPadGain && this.ctx) {
+          this.dawnPadGain.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.5);
+        }
+        var oscs = this.dawnPadOscs;
+        setTimeout(function() {
+          for (var i = 0; i < oscs.length; i++) { try { oscs[i].stop(); } catch (_) {} }
+        }, 550);
+      } catch (_) {}
+      this.dawnPadOscs = null;
+      this.dawnPadGain = null;
+    },
   };
 
   /* ============================================================
@@ -3593,20 +5161,28 @@
      ============================================================ */
   var GameState = {
     phase: 'PLAYING', worm: null, camera: null, renderer: null, input: null, time: 0,
+    archiveOpen: false,
+    hudButtons: null,
+    archiveButtons: null,
     init: function() {
       recordInit('gameStateInit');
+      SaveManager.init();
+      MetaProgress.init();
       this.worm = Worm; recordInit('wormInit'); Worm.init();
-      this.camera = Camera; recordInit('cameraInit'); Camera.init(0,0);
+      var initW = window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 390;
+      var initH = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 844;
+      this.camera = Camera; recordInit('cameraInit'); Camera.init(initW, initH);
       this.renderer = Renderer; recordInit('rendererInit'); Renderer.init(document.getElementById('game'));
       this.input = Input; recordInit('inputInit'); Input.init();
       recordInit('worldInit'); World.init();
       recordInit('audioInit'); Audio.init();
       recordInit('engineInit'); Engine.init();
-      SaveManager.init();
       // Initialize objects
       MetalCan.init(); InteractiveWindow.init(); Bell.init(); HiddenSymbol.init(); WaterChannel.init();
       // Initialize Stage 3 systems
       Moths.init(); NightBlooms.init(); WallPlants.init(); EnvironmentalMemory.init(); PassageGlyphs.init();
+      // Initialize Enhanced Exploration systems
+      WallMurals.init(); BalconyLanterns.init(); BalconyLanterns.syncFromWorld(); PassageGate.init(); DawnAltar.init();
       // Initialize Stage 4 systems.
       // Each optional subsystem is wrapped so one failure can never
       // prevent the core game from starting.
@@ -3615,59 +5191,65 @@
       try { NightArtwork.init(); } catch (e) { recordError(e, 'NightArtwork.init'); }
       try { ShareManager.init(); } catch (e) { recordError(e, 'ShareManager.init'); }
       try { NewNightManager.init(); } catch (e) { recordError(e, 'NewNightManager.init'); }
-      // Register Resonance connections (moved here to ensure they run after Capacitor bridge is ready)
-      Resonance.register('worm', ['metalCan', 'waterChannel']);
-      Resonance.register('metalCan', ['bell'], function(data) { return data.strength > 0.4; });
-      Resonance.register('bell', ['interactiveWindow'], function(data) { return data.strength > 0.3; });
-      Resonance.register('interactiveWindow', ['hiddenSymbol'], function(data) { return data.strength > 0.2; });
-      Resonance.register('waterChannel', ['metalCan', 'bell'], function(data) { return data.strength > 0.5; });
-      // Stage 3 connections
-      Resonance.register('worm', ['moths', 'nightBlooms', 'wallPlants', 'environmentalMemory']);
+      // Register Resonance connections (propagate chain when objects awaken/activate)
+      Resonance.register('worm', ['metalCan', 'interactiveWindow', 'bell', 'hiddenSymbol', 'waterChannel', 'wallMurals', 'balconyLanterns', 'passageGate', 'dawnAltar']);
+      Resonance.register('metalCan', ['bell'], function(data) { return data.strength > 0.4 && MetalCan.state === 'AWAKENED'; });
+      Resonance.register('bell', ['interactiveWindow'], function(data) { return data.strength > 0.3 && (Bell.awakened || Bell.state === 'RINGING'); });
+      Resonance.register('interactiveWindow', ['hiddenSymbol'], function(data) { return data.strength > 0.2 && InteractiveWindow.state === 'LIT'; });
+      Resonance.register('waterChannel', ['metalCan', 'bell'], function(data) { return data.strength > 0.5 && Math.abs(data.pos.x) < CONFIG.WATER_WIDTH/2 + 2; });
+      // Stage 3 & Exploration connections
+      Resonance.register('worm', ['moths', 'nightBlooms', 'wallPlants', 'environmentalMemory', 'passageGlyphs', 'dustMotes']);
       Resonance.register('metalCan', ['moths', 'nightBlooms'], function(data) { return data.strength > 0.5; });
       Resonance.register('bell', ['nightBlooms', 'wallPlants'], function(data) { return data.strength > 0.4; });
       Resonance.register('interactiveWindow', ['wallPlants', 'nightBlooms'], function(data) { return data.strength > 0.3; });
       Resonance.register('hiddenSymbol', ['passageGlyphs', 'environmentalMemory'], function(data) { return data.strength > 0.3; });
-      Resonance.register('waterChannel', ['wallPlants', 'moths'], function(data) { return data.strength > 0.4; });
+      Resonance.register('waterChannel', ['wallPlants', 'moths'], function(data) { return data.strength > 0.4 && Math.abs(data.pos.x) < CONFIG.WATER_WIDTH/2 + 2; });
       Resonance.register('nightBlooms', ['moths', 'environmentalMemory'], function(data) { return data.strength > 0.3; });
       Resonance.register('passageGlyphs', ['environmentalMemory'], function(data) { return data.strength > 0.2; });
-      // --- Stage 4: Discovery Triggers ---
-      Resonance.register('worm', ['discoveryManager'], function(data) { return true; });
-      Resonance.register('metalCan', ['discoveryManager'], function(data) { DiscoveryManager.recordAwakening('can_awakened', 'metalCan', { position: { x: MetalCan.pos.x, z: MetalCan.pos.z } }); return true; });
-      Resonance.register('interactiveWindow', ['discoveryManager'], function(data) { DiscoveryManager.recordAwakening('window_lit', 'interactiveWindow', { position: { x: InteractiveWindow.pos.x, z: InteractiveWindow.pos.z } }); return true; });
-      Resonance.register('bell', ['discoveryManager'], function(data) { DiscoveryManager.recordCelebration('bell_rung', 'bell', { position: { x: Bell.pos.x, z: Bell.pos.z } }); return true; });
-      Resonance.register('hiddenSymbol', ['discoveryManager'], function(data) { DiscoveryManager.recordUnraveling('symbol_revealed', 'hiddenSymbol', { position: { x: HiddenSymbol.pos.x, z: HiddenSymbol.pos.z } }); return true; });
-      Resonance.register('waterChannel', ['discoveryManager'], function(data) { DiscoveryManager.recordAwakening('water_activated', 'waterChannel', { position: { x: 0, z: data.pos.z } }); return true; });
-      Resonance.register('nightBlooms', ['discoveryManager'], function(data) { DiscoveryManager.recordCelebration('bloom_opened', 'nightBlooms', { position: { x: data.pos.x, z: data.pos.z } }); return true; });
-      Resonance.register('wallPlants', ['discoveryManager'], function(data) { DiscoveryManager.recordAwakening('plant_grown', 'wallPlants', { position: { x: data.pos.x, z: data.pos.z } }); return true; });
-      Resonance.register('passageGlyphs', ['discoveryManager'], function(data) { DiscoveryManager.recordUnraveling('glyph_activated', 'passageGlyphs', { position: { x: data.pos.x, z: data.pos.z } }); return true; });
-      Resonance.register('moths', ['discoveryManager'], function(data) { DiscoveryManager.recordCelebration('moth_approached', 'moths', { position: { x: data.pos.x, z: data.pos.z } }); return true; });
+      Resonance.register('wallMurals', ['environmentalMemory', 'nightBlooms'], function(data) { return data.strength > 0.2; });
+      Resonance.register('balconyLanterns', ['moths', 'environmentalMemory'], function(data) { return data.strength > 0.2; });
     },
-    update: function(dt) { this.time += dt; Engine.step(this.frame.bind(this)); },
+    galleryOpen: false,
+    gallerySelected: null,
+    galleryCards: [],
+    galleryThumbs: {},
+    update: function(dt) { this.time += dt; Engine.step(this.frame.bind(this), dt); },
     frame: function(dt, time) {
+      if (this.renderer && window.innerWidth > 0 && window.innerHeight > 0 &&
+          (Math.abs(window.innerWidth - this.renderer.width) > 1 || Math.abs(window.innerHeight - this.renderer.height) > 1)) {
+        this.renderer.resize();
+      }
       if (this.phase === 'ENDING') {
         EndingManager.update(dt);
+        Moths.update(dt);
+        NightBlooms.update(dt);
+        WallPlants.update(dt);
+        WaterChannel.update(dt);
+        DustMotes.update(dt);
+        EnvironmentalMemory.update(dt);
+        Sparks.update(dt);
         if (EndingManager.isComplete()) {
           this.phase = 'SUMMARY';
-          // Generate artwork
+          this.galleryOpen = false;
+          this.gallerySelected = null;
+          if (Audio && Audio.stopDawnPad) Audio.stopDawnPad();
           NightArtwork.generate(this);
-          // Save the night
           SaveManager.saveNight(
             DiscoveryManager.profile,
             EndingManager.currentEnding,
             NightArtwork
           );
+          if (typeof MetaProgress !== 'undefined') {
+            MetaProgress.recordEndingCompleted(EndingManager.currentEnding);
+          }
         }
-      } else {
+      } else if (this.phase === 'PLAYING' && !this.archiveOpen) {
         this.worm.update(dt, this.input);
         this.camera.follow(this.worm.segments[0].pos, Vec3.create(0,0,0), dt);
+        Objects.updateAll(dt);
+        Resonance.process();
       }
-      Objects.updateAll(dt);
-      Resonance.process();
-      WaterChannel.update(dt);
-      EnvironmentalMemory.update(dt);
-      PassageGlyphs.update(dt);
-      DiscoveryManager.update(dt);
-      EndingManager.update(dt);
+      if (debugOverlayVisible) updateDebugOverlay();
       this.renderer.render(dt, this);
     },
     renderEntities: function(ctx, dt) {
@@ -3677,7 +5259,7 @@
         if (artworkCanvas) {
           ctx.drawImage(artworkCanvas, 0, 0, this.renderer.width, this.renderer.height);
         }
-        // Draw share/play again buttons
+        // Draw share/play again/gallery UI
         this.renderSummaryUI(ctx, dt);
       } else {
         this.worm.render(ctx, this.renderer);
@@ -3687,40 +5269,383 @@
     },
 
     renderSummaryUI: function(ctx, dt) {
-      var ctx2d = ctx;
       var w = this.renderer.width;
       var h = this.renderer.height;
 
+      if (this.galleryOpen) {
+        this.renderGalleryUI(ctx, w, h);
+        return;
+      }
+
       // Semi-transparent overlay
-      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.fillRect(0, 0, w, h);
 
-      // Share button
-      var btnW = w * 0.35;
-      var btnH = h * 0.08;
+      // Poetic ending header
+      var endingTitles = {
+        awakening: 'The City Awakens',
+        unraveling: 'Threads Unraveled',
+        celebration: 'A Night Celebrated'
+      };
+      var endingTitle = endingTitles[EndingManager.currentEnding] || 'Night Complete';
+      ctx.font = 'bold 20px Georgia, serif';
+      ctx.fillStyle = '#fff3d6';
+      ctx.textAlign = 'center';
+      ctx.fillText(endingTitle, w / 2, Math.max(44, h * 0.08));
+
+      var nights = SaveManager.getExistingNights ? SaveManager.getExistingNights() : [];
+      var hasGallery = nights.length > 0;
+
+      var btnW = clamp(w * 0.48, 180, 280);
+      var btnH = clamp(h * 0.072, 44, 56);
       var centerX = w / 2;
-      var btnY = h * 0.75;
+      var btnY = hasGallery ? h * 0.65 : h * 0.72;
 
       // Share button
-      ctx.fillStyle = 'rgba(212,168,72,0.9)';
+      ctx.fillStyle = 'rgba(212,168,72,0.92)';
       ctx.fillRect(centerX - btnW/2, btnY, btnW, btnH);
-      ctx.font = 'bold 18px sans-serif';
+      ctx.font = 'bold 17px sans-serif';
       ctx.fillStyle = '#060814';
       ctx.textAlign = 'center';
-      ctx.fillText('Share Artwork', centerX, btnY + btnH * 0.65);
+      ctx.fillText('Share Artwork', centerX, btnY + btnH * 0.62);
 
       // Play Again button
-      var btnY2 = btnY + btnH + 20;
-      ctx.fillStyle = 'rgba(255,243,214,0.9)';
+      var btnY2 = btnY + btnH + 10;
+      ctx.fillStyle = 'rgba(255,243,214,0.92)';
       ctx.fillRect(centerX - btnW/2, btnY2, btnW, btnH);
       ctx.fillStyle = '#060814';
-      ctx.fillText('Play Again', centerX, btnY2 + btnH * 0.65);
+      ctx.fillText('Play Again', centerX, btnY2 + btnH * 0.62);
+
+      var galleryBounds = null;
+      if (hasGallery) {
+        var btnY3 = btnY2 + btnH + 10;
+        var gH = Math.max(44, btnH * 0.88);
+        ctx.fillStyle = 'rgba(30, 38, 68, 0.9)';
+        ctx.fillRect(centerX - btnW/2, btnY3, btnW, gH);
+        ctx.strokeStyle = 'rgba(212,168,72,0.7)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(centerX - btnW/2, btnY3, btnW, gH);
+        ctx.font = '15px sans-serif';
+        ctx.fillStyle = '#fff3d6';
+        ctx.fillText('Past Nights (' + nights.length + ')', centerX, btnY3 + gH * 0.60);
+        galleryBounds = { x: centerX - btnW/2, y: btnY3, w: btnW, h: gH };
+      }
 
       // Store button bounds for touch handling
       this.summaryButtons = {
         share: { x: centerX - btnW/2, y: btnY, w: btnW, h: btnH },
-        replay: { x: centerX - btnW/2, y: btnY2, w: btnW, h: btnH }
+        replay: { x: centerX - btnW/2, y: btnY2, w: btnW, h: btnH },
+        gallery: galleryBounds
       };
+    },
+    renderPlayingHUD: function(ctx) {
+      if (!CONFIG.ENABLE_HUD || this.phase !== 'PLAYING') {
+        this.hudButtons = null;
+        return;
+      }
+      var w = this.renderer.width;
+      var h = this.renderer.height;
+      var awake = 0;
+      if (MetalCan && MetalCan.state === 'AWAKENED') awake++;
+      if (InteractiveWindow && InteractiveWindow.state === 'LIT') awake++;
+      if (Bell && Bell.awakened) awake++;
+      if (HiddenSymbol && HiddenSymbol.state === 'REVEALED') awake++;
+      var murals = (typeof WallMurals !== 'undefined' && WallMurals.litCount) ? WallMurals.litCount() : 0;
+      var lanterns = (typeof BalconyLanterns !== 'undefined' && BalconyLanterns.litCount) ? BalconyLanterns.litCount() : 0;
+
+      ctx.save();
+      // Quiet unboxed progress metadata at top-left (uses middle dot separators, zero pill badges)
+      var stats = 'Wonders ' + awake + '/4  \u00B7  Murals ' + murals + '/3  \u00B7  Lanterns ' + lanterns + '/4';
+      if (Worm && (Worm.comboCount >= 2 || Worm.comboFlash > 0.05)) {
+        stats += '  \u00B7  Echo x' + Math.max(2, Worm.comboCount);
+      }
+      ctx.font = '12px sans-serif';
+      ctx.fillStyle = 'rgba(255, 243, 214, 0.78)';
+      ctx.textAlign = 'left';
+      ctx.fillText(stats, 16, 26);
+
+      // Subtle reserve energy line beneath metadata
+      var res = Worm ? clamp(Worm.lightReserve, 0, 1) : 1;
+      var pal = (typeof MetaProgress !== 'undefined') ? MetaProgress.getPalette() : CONFIG.PALETTES.gold;
+      ctx.fillStyle = 'rgba(255, 243, 214, 0.14)';
+      ctx.fillRect(16, 33, 96, 2.5);
+      ctx.fillStyle = pal.core;
+      ctx.fillRect(16, 33, Math.round(96 * res), 2.5);
+
+      // Fading Night + Mood opening banner
+      if (NewNightManager && NewNightManager.moodBannerTimer > 0 && !this.archiveOpen) {
+        var mt = NewNightManager.moodBannerTimer;
+        var mAlpha = mt > 3.9 ? (4.5 - mt) / 0.6 : (mt < 1.0 ? mt : 1);
+        var nightNum = ((typeof SaveManager !== 'undefined' && SaveManager.nightCount) ? SaveManager.nightCount : 0) + 1;
+        ctx.globalAlpha = clamp(mAlpha, 0, 1) * 0.85;
+        ctx.font = '15px Georgia, serif';
+        ctx.fillStyle = '#fff3d6';
+        ctx.textAlign = 'center';
+        ctx.fillText('Night ' + nightNum + '  \u00B7  ' + (NewNightManager.nightMood || 'Moonlit Clear'), w * 0.5, 82);
+        ctx.globalAlpha = 1;
+      }
+
+      // Top-right Archive trigger button (>= 44px touch target)
+      var archW = 92, archH = 44;
+      var archX = w - archW - 14, archY = 12;
+      ctx.fillStyle = 'rgba(11, 17, 46, 0.72)';
+      ctx.fillRect(archX, archY, archW, archH);
+      ctx.strokeStyle = 'rgba(212, 168, 72, 0.48)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(archX, archY, archW, archH);
+      ctx.font = '13px sans-serif';
+      ctx.fillStyle = '#fff3d6';
+      ctx.textAlign = 'center';
+      ctx.fillText('Archive', archX + archW / 2, archY + 27);
+
+      // Voluntary Greet Dawn button when courtyard altar awakens
+      var dawnBtn = null;
+      if (typeof DawnAltar !== 'undefined' && DawnAltar.unlocked && !this.archiveOpen) {
+        var dw = 156, dh = 44;
+        var dx = (w - dw) / 2, dy = h - 60;
+        ctx.fillStyle = 'rgba(212, 168, 72, 0.22)';
+        ctx.fillRect(dx, dy, dw, dh);
+        ctx.strokeStyle = 'rgba(212, 168, 72, 0.85)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(dx, dy, dw, dh);
+        ctx.font = 'bold 14px Georgia, serif';
+        ctx.fillStyle = '#fff3d6';
+        ctx.fillText('Greet Dawn', dx + dw / 2, dy + 27);
+        dawnBtn = { x: dx, y: dy, w: dw, h: dh };
+      }
+
+      this.hudButtons = {
+        archive: { x: archX, y: archY, w: archW, h: archH },
+        greetDawn: dawnBtn
+      };
+      ctx.restore();
+    },
+    renderArchiveOverlay: function(ctx, w, h) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(6, 8, 20, 0.84)';
+      ctx.fillRect(0, 0, w, h);
+
+      var panelW = Math.min(w - 28, 416);
+      var panelH = Math.min(h - 36, 496);
+      var px = (w - panelW) / 2;
+      var py = (h - panelH) / 2;
+
+      ctx.fillStyle = '#0e1430';
+      ctx.fillRect(px, py, panelW, panelH);
+      ctx.strokeStyle = 'rgba(212, 168, 72, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(px, py, panelW, panelH);
+
+      var nightNum = ((typeof SaveManager !== 'undefined' && SaveManager.nightCount) ? SaveManager.nightCount : 0) + 1;
+      var mood = (NewNightManager && NewNightManager.nightMood) ? NewNightManager.nightMood : 'Moonlit Clear';
+      var secCount = (typeof MetaProgress !== 'undefined') ? MetaProgress.unlockedSecretsCount() : 0;
+
+      ctx.font = 'bold 18px Georgia, serif';
+      ctx.fillStyle = '#fff3d6';
+      ctx.textAlign = 'center';
+      ctx.fillText('Night Archive', w / 2, py + 32);
+
+      ctx.font = '12px sans-serif';
+      ctx.fillStyle = 'rgba(255, 243, 214, 0.68)';
+      ctx.fillText('Night ' + nightNum + '  \u00B7  ' + mood + '  \u00B7  Stars ' + secCount + '/7', w / 2, py + 52);
+
+      // Light Forms (Palettes) section
+      ctx.font = '11px sans-serif';
+      ctx.fillStyle = 'rgba(212, 168, 72, 0.85)';
+      ctx.textAlign = 'left';
+      ctx.fillText('LIGHT FORMS', px + 18, py + 82);
+
+      var paletteOrder = [
+        { id: 'gold', hint: 'Default' },
+        { id: 'jade', hint: '1 Night' },
+        { id: 'ember', hint: '2 Nights' },
+        { id: 'violet', hint: '3 Nights / 4 Stars' }
+      ];
+      var palBtns = [];
+      var colW = (panelW - 48) / 2;
+      for (var i = 0; i < paletteOrder.length; i++) {
+        var po = paletteOrder[i];
+        var pCfg = CONFIG.PALETTES[po.id];
+        var unlocked = MetaProgress.unlockedPalettes.indexOf(po.id) !== -1;
+        var active = MetaProgress.activePalette === po.id;
+        var bx = px + 18 + (i % 2) * (colW + 12);
+        var by = py + 92 + Math.floor(i / 2) * 52;
+        var bh = 44;
+
+        ctx.fillStyle = active ? 'rgba(212, 168, 72, 0.18)' : 'rgba(255, 243, 214, 0.04)';
+        ctx.fillRect(bx, by, colW, bh);
+        ctx.strokeStyle = active ? '#d4a848' : (unlocked ? 'rgba(255, 243, 214, 0.22)' : 'rgba(255, 243, 214, 0.09)');
+        ctx.lineWidth = active ? 1.5 : 1;
+        ctx.strokeRect(bx, by, colW, bh);
+
+        // Color swatch
+        ctx.fillStyle = unlocked ? pCfg.core : 'rgba(255, 243, 214, 0.18)';
+        ctx.fillRect(bx + 10, by + 13, 18, 18);
+
+        ctx.font = 'bold 12px sans-serif';
+        ctx.fillStyle = unlocked ? '#fff3d6' : 'rgba(255, 243, 214, 0.4)';
+        ctx.textAlign = 'left';
+        ctx.fillText(pCfg.name, bx + 36, by + 21);
+
+        ctx.font = '10px sans-serif';
+        ctx.fillStyle = active ? '#d4a848' : 'rgba(255, 243, 214, 0.5)';
+        ctx.fillText(active ? 'Active' : (unlocked ? 'Select' : po.hint), bx + 36, by + 35);
+
+        if (unlocked) palBtns.push({ id: po.id, x: bx, y: by, w: colW, h: bh });
+      }
+
+      // Constellations checklist
+      ctx.font = '11px sans-serif';
+      ctx.fillStyle = 'rgba(212, 168, 72, 0.85)';
+      ctx.textAlign = 'left';
+      ctx.fillText('CONSTELLATIONS (' + secCount + '/7)', px + 18, py + 216);
+
+      var constList = [
+        { k: 'wonders4', label: '4/4 City Wonders' },
+        { k: 'murals3', label: '3/3 Wall Murals' },
+        { k: 'lanterns4', label: '4/4 Balcony Lanterns' },
+        { k: 'blooms8', label: '8/8 Night Blooms' },
+        { k: 'glyphs7', label: '7/7 Chamber Glyphs' },
+        { k: 'tripleEcho', label: 'Triple Echo (x3+)' },
+        { k: 'allEndings', label: 'All 3 Endings' }
+      ];
+      for (var c = 0; c < constList.length; c++) {
+        var item = constList[c];
+        var done = !!(MetaProgress && MetaProgress.secrets[item.k]);
+        var cx = px + 18 + (c % 2) * (colW + 12);
+        var cy = py + 236 + Math.floor(c / 2) * 32;
+        ctx.fillStyle = done ? '#d4a848' : 'rgba(255, 243, 214, 0.25)';
+        ctx.fillRect(cx, cy, 10, 10);
+        ctx.font = '12px sans-serif';
+        ctx.fillStyle = done ? '#fff3d6' : 'rgba(255, 243, 214, 0.48)';
+        ctx.fillText(item.label, cx + 18, cy + 9);
+      }
+
+      // Bottom action bar (all >= 44px high)
+      var btnY = py + panelH - 60;
+      var gap = 10;
+      var actW = (panelW - 36 - gap * 2) / 3;
+      var actH = 44;
+
+      var soundBtn = { x: px + 18, y: btnY, w: actW, h: actH };
+      var newBtn = { x: px + 18 + actW + gap, y: btnY, w: actW, h: actH };
+      var closeBtn = { x: px + 18 + (actW + gap) * 2, y: btnY, w: actW, h: actH };
+
+      var drawAct = function(b, label, fill, stroke, textCol) {
+        ctx.fillStyle = fill;
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.strokeRect(b.x, b.y, b.w, b.h); }
+        ctx.font = 'bold 12px sans-serif';
+        ctx.fillStyle = textCol;
+        ctx.textAlign = 'center';
+        ctx.fillText(label, b.x + b.w / 2, b.y + 27);
+      };
+      drawAct(soundBtn, Audio.muted ? 'Sound: Off' : 'Sound: On', 'rgba(255,243,214,0.06)', 'rgba(255,243,214,0.28)', '#fff3d6');
+      drawAct(newBtn, 'New Night', 'rgba(212,168,72,0.16)', 'rgba(212,168,72,0.7)', '#fff3d6');
+      drawAct(closeBtn, 'Close', 'rgba(255,243,214,0.9)', null, '#060814');
+
+      this.archiveButtons = {
+        panel: { x: px, y: py, w: panelW, h: panelH },
+        palettes: palBtns,
+        sound: soundBtn,
+        newNight: newBtn,
+        close: closeBtn
+      };
+      ctx.restore();
+    },
+    renderGalleryUI: function(ctx, w, h) {
+      ctx.fillStyle = 'rgba(6, 8, 20, 0.94)';
+      ctx.fillRect(0, 0, w, h);
+
+      var nights = SaveManager.getExistingNights ? SaveManager.getExistingNights() : [];
+      ctx.font = 'bold 20px Georgia, serif';
+      ctx.fillStyle = '#fff3d6';
+      ctx.textAlign = 'center';
+      ctx.fillText('Past Nights', w / 2, 42);
+
+      this.galleryCards = [];
+      if (this.gallerySelected !== null && nights[this.gallerySelected]) {
+        var sel = nights[this.gallerySelected];
+        var boxW = Math.min(w * 0.8, 360);
+        var boxH = Math.min(h * 0.62, boxW * 1.33);
+        var bx = (w - boxW) / 2;
+        var by = Math.max(70, (h - boxH) / 2 - 20);
+        ctx.fillStyle = '#121830';
+        ctx.fillRect(bx, by, boxW, boxH);
+        ctx.strokeStyle = '#d4a848';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx, by, boxW, boxH);
+        if (sel.artworkPreview && typeof Image !== 'undefined') {
+          var img = this.galleryThumbs[sel.artworkPreview];
+          if (!img) {
+            img = new Image();
+            img.src = sel.artworkPreview;
+            this.galleryThumbs[sel.artworkPreview] = img;
+          }
+          if (img.complete && img.naturalWidth > 0) {
+            ctx.drawImage(img, bx + 4, by + 4, boxW - 8, boxH - 8);
+          }
+        }
+        ctx.font = '15px sans-serif';
+        ctx.fillStyle = '#fff3d6';
+        ctx.fillText('Night ' + (this.gallerySelected + 1) + ' · ' + (sel.ending || 'awakening'), w / 2, by + boxH + 28);
+        ctx.font = '13px sans-serif';
+        ctx.fillStyle = 'rgba(255,243,214,0.65)';
+        ctx.fillText('Tap anywhere to close', w / 2, by + boxH + 52);
+        this.summaryButtons = { galleryBack: { x: 0, y: 0, w: 0, h: 0 } };
+        return;
+      }
+
+      var cols = w > 640 ? 4 : 2;
+      var pad = 14;
+      var gridW = Math.min(w - 32, cols * 150);
+      var cardW = (gridW - pad * (cols - 1)) / cols;
+      var cardH = cardW * 1.25;
+      var startX = (w - gridW) / 2;
+      var startY = 72;
+
+      for (var i = 0; i < nights.length; i++) {
+        var col = i % cols;
+        var row = Math.floor(i / cols);
+        var cx = startX + col * (cardW + pad);
+        var cy = startY + row * (cardH + pad);
+        if (cy + cardH > h - 84) break;
+        var n = nights[i];
+        ctx.fillStyle = '#141c34';
+        ctx.fillRect(cx, cy, cardW, cardH);
+        ctx.strokeStyle = 'rgba(212,168,72,0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(cx, cy, cardW, cardH);
+
+        if (n.artworkPreview && typeof Image !== 'undefined') {
+          var thumb = this.galleryThumbs[n.artworkPreview];
+          if (!thumb) {
+            thumb = new Image();
+            thumb.src = n.artworkPreview;
+            this.galleryThumbs[n.artworkPreview] = thumb;
+          }
+          if (thumb.complete && thumb.naturalWidth > 0) {
+            ctx.drawImage(thumb, cx + 4, cy + 4, cardW - 8, cardH - 36);
+          }
+        }
+        ctx.font = 'bold 12px sans-serif';
+        ctx.fillStyle = '#fff3d6';
+        ctx.textAlign = 'center';
+        ctx.fillText('Night ' + (i + 1), cx + cardW / 2, cy + cardH - 20);
+        ctx.font = '11px sans-serif';
+        ctx.fillStyle = '#d4a848';
+        ctx.fillText(n.ending || 'awakening', cx + cardW / 2, cy + cardH - 6);
+        this.galleryCards.push({ x: cx, y: cy, w: cardW, h: cardH, index: i });
+      }
+
+      var backW = 160, backH = 44;
+      var backX = (w - backW) / 2, backY = h - 64;
+      ctx.fillStyle = 'rgba(255,243,214,0.92)';
+      ctx.fillRect(backX, backY, backW, backH);
+      ctx.font = 'bold 16px sans-serif';
+      ctx.fillStyle = '#060814';
+      ctx.fillText('Back', w / 2, backY + 28);
+      this.summaryButtons = { galleryBack: { x: backX, y: backY, w: backW, h: backH } };
     },
   };
 
@@ -3793,14 +5718,39 @@
   }
   window.addEventListener('error', function(e) { recordError(e.error || e, 'window.onerror'); });
   window.addEventListener('unhandledrejection', function(e) { recordError(e.reason, 'unhandledrejection'); });
-  function toggleDebugOverlay() { debugOverlayVisible = !debugOverlayVisible; document.getElementById('debugOverlay').style.display = debugOverlayVisible ? 'block' : 'none'; }
+  function updateDebugOverlay() {
+    var el = document.getElementById('debugOverlay');
+    if (!el || !debugOverlayVisible) return;
+    var head = Worm && Worm.segments && Worm.segments[0] ? Worm.segments[0].pos : { x: 0, z: 0 };
+    var fps = Engine.avgDt > 0 ? (1000 / Engine.avgDt).toFixed(0) : '60';
+    var lines = [
+      'Dhaw ' + CONFIG.VERSION + ' | phase=' + GameState.phase + ' | fps=' + fps + ' | tier=' + Engine.qualityTier,
+      'Worm: (' + head.x.toFixed(1) + ', ' + head.z.toFixed(1) + ') state=' + Worm.state + ' energy=' + Worm.energy.toFixed(2),
+      'Objects: can=' + MetalCan.state + ' win=' + InteractiveWindow.state + ' bell=' + (Bell.awakened ? 'AWAKENED' : Bell.state) + ' sym=' + HiddenSymbol.state,
+      'Profile: aw=' + DiscoveryManager.profile.awakening + ' un=' + DiscoveryManager.profile.unraveling + ' ce=' + DiscoveryManager.profile.celebration,
+      'Nights: ' + SaveManager.nightCount + ' | Errors: ' + errorLog.length
+    ];
+    for (var i = Math.max(0, errorLog.length - 5); i < errorLog.length; i++) {
+      lines.push('  err: [' + errorLog[i].ctx + '] ' + errorLog[i].msg);
+    }
+    el.textContent = lines.join('\n');
+    el.style.whiteSpace = 'pre';
+  }
+  function toggleDebugOverlay() {
+    debugOverlayVisible = !debugOverlayVisible;
+    var el = document.getElementById('debugOverlay');
+    if (el) {
+      el.style.display = debugOverlayVisible ? 'block' : 'none';
+      if (debugOverlayVisible) updateDebugOverlay();
+    }
+  }
 
   /* ============================================================
      BOOT
      ============================================================ */
   console.log('[Dhaw Engine] Booting... Stage 3');
-  document.body.style.background = '#1a0a2a';
-  document.title = 'Dhaw Engine Running';
+  document.body.style.background = CONFIG.NIGHT_SKY_TOP;
+  document.title = 'Dhaw — The Sleeping City';
   // Debug div - only created in debug mode
   if (window.location.search.includes('debug=1')) {
     var testDiv = document.createElement('div');
@@ -3835,12 +5785,22 @@
     console.log('[Engine] Full reset triggered');
     // Reset all game state
     GameState.phase = 'PLAYING';
+    GameState.galleryOpen = false;
+    GameState.gallerySelected = null;
+    GameState.archiveOpen = false;
     GameState.time = 0;
     Engine.running = true;
     Engine.lastTime = performance.now();
+    if (Audio && Audio.stopDawnPad) Audio.stopDawnPad();
     // Reset all objects
-    MetalCan.init(); InteractiveWindow.init(); Bell.init(); HiddenSymbol.init(); WaterChannel.init();
-    Moths.init(); NightBlooms.init(); WallPlants.init(); EnvironmentalMemory.init(); PassageGlyphs.init();
+    MetalCan.reset(); InteractiveWindow.reset(); Bell.reset(); HiddenSymbol.reset(); WaterChannel.reset();
+    Moths.reset(); NightBlooms.reset(); WallPlants.reset(); EnvironmentalMemory.reset(); PassageGlyphs.reset();
+    DustMotes.reset(); Sparks.reset();
+    if (typeof WallMurals !== 'undefined') WallMurals.reset();
+    if (typeof BalconyLanterns !== 'undefined') { BalconyLanterns.reset(); BalconyLanterns.syncFromWorld(); }
+    if (typeof PassageGate !== 'undefined') PassageGate.reset();
+    if (typeof DawnAltar !== 'undefined') DawnAltar.reset();
+    if (Resonance.reset) Resonance.reset();
     DiscoveryManager.init(); EndingManager.init(); NightArtwork.init(); ShareManager.init(); NewNightManager.init();
     // Reset camera and worm
     Camera.eye = Vec3.create(0, 2.5, 8);
@@ -3865,19 +5825,20 @@
     window.onResonanceEvent = onResonanceEvent;
 
     GameState.init();
+    var lastLoopTime = performance.now();
     function loop(now) {
       recordInit('loopScheduled');
       requestAnimationFrame(loop);
       if (Engine.paused) return;
-      var dt = Math.min((now - (Engine.lastTime || now)) / 1000, CONFIG.MAX_DT);
-      Engine.lastTime = now;
+      var dt = Math.min(Math.max(0.001, (now - lastLoopTime) / 1000), CONFIG.MAX_DT);
+      lastLoopTime = now;
       GameState.update(dt);
     }
     requestAnimationFrame(loop);
     recordInit('resizeListener');
     window.addEventListener('resize', function() { GameState.renderer.resize(); Camera.resize(window.innerWidth, window.innerHeight); });
     recordInit('visibilityListener');
-    window.addEventListener('orientationchange', function() { setTimeout(function() { boot.resize(); }, 120); });
+    window.addEventListener('orientationchange', function() { setTimeout(function() { GameState.renderer.resize(); Camera.resize(window.innerWidth, window.innerHeight); }, 120); });
     document.addEventListener('visibilitychange', function() { Engine.paused = document.hidden; if (!document.hidden) Audio.resume(); });
   }
   boot();

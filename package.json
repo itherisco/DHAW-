@@ -6,7 +6,7 @@
     "dev": "node server.js",
     "start": "node server.js",
     "build": "node -e \"const fs = require('fs'); fs.mkdirSync('www', { recursive: true }); fs.copyFileSync('index.html', 'www/index.html');\"",
-    "lint": "eslint server.js",
+    "lint": "eslint server.js test-harness.js test-runner.js",
     "sync": "cp index.html www/ && npx cap sync android",
     "deploy": "npm run sync && cd android && JAVA_HOME=$(mise where java@21) ./gradlew assembleDebug && adb install -r app/build/outputs/apk/debug/app-debug.apk && adb shell am start -n com.dhaw.game/com.dhaw.game.MainActivity"
   },
