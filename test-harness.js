@@ -486,7 +486,7 @@
 
   // Expose for manual execution
   window.DhawTestHarness = TestHarness;
-  window.runDhawTests = runAllTests;
+  global.runDhawTests = runAllTests; window.runDhawTests = runAllTests;
 
   // Auto-run if in test mode
   if (window.location.search.indexOf('test=1') !== -1) {

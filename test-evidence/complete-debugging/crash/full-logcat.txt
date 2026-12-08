@@ -1,0 +1,168 @@
+--------- beginning of main
+12-06 19:17:55.521  1397  1397 I boot-pipe: done populating /dev/random
+--------- beginning of system
+12-06 19:17:59.866  1626  2583 I ActivityManager: Force stopping com.dhaw.game appid=10067 user=0: from pid 2772
+12-06 19:17:59.866  1626  2583 I ActivityManager: Killing 2746:com.dhaw.game/u0a67 (adj 900): stop com.dhaw.game
+12-06 19:17:59.896  1389  1416 D hwcomposer: hw_composer sent 35 syncs in 115s
+12-06 19:17:59.900  1626  1638 W ActivityManager: Ignoring remove of inactive process: ProcessRecord{98c0afc 0:com.dhaw.game/u0a67}
+12-06 19:17:59.929  1834  1834 D CarrierSvcBindHelper: No carrier app for: 0
+12-06 19:17:59.960  1626  2651 D EGL_emulation: eglMakeCurrent: 0x75c24a12c620: ver 3 1 (tinfo 0x75c24a071420)
+12-06 19:18:00.093  1626  1767 I ActivityManager: START u0 {flg=0x10000000 cmp=com.dhaw.game/.MainActivity} from uid 2000
+12-06 19:18:00.168  1751  1756 I zygote64: Do partial code cache collection, code=125KB, data=85KB
+12-06 19:18:00.168  1751  1756 I zygote64: After code cache collection, code=125KB, data=85KB
+12-06 19:18:00.168  1751  1756 I zygote64: Increasing code cache capacity to 512KB
+12-06 19:18:00.186  2778  2778 I zygote64: Late-enabling -Xcheck:jni
+12-06 19:18:00.200  1626  1638 I ActivityManager: Start proc 2778:com.dhaw.game/u0a67 for activity com.dhaw.game/.MainActivity
+12-06 19:18:00.209  2778  2778 W zygote64: Unexpected CPU variant for X86 using defaults: x86_64
+12-06 19:18:00.285  1626  1642 W Looper  : Dispatch took 381ms on android.ui, h=Handler (android.os.Handler) {70a72ad} cb=android.app.-$Lambda$c44uHH2WE4sJvw5tZZB6gRzEaHI$1@d31b9e2 msg=0
+12-06 19:18:00.320  1626  1644 E BatteryStatsService: modem info is invalid: ModemActivityInfo{ mTimestamp=0 mSleepTimeMs=0 mIdleTimeMs=0 mTxTimeMs[]=[0, 0, 0, 0, 0] mRxTimeMs=0 mEnergyUsed=0}
+12-06 19:18:00.541  1626  1898 W zygote64: Long monitor contention with owner android.anim (1677) at int com.android.server.wm.WindowManagerService.relayoutWindow(com.android.server.wm.Session, android.view.IWindow, int, android.view.WindowManager$LayoutParams, int, int, int, int, android.graphics.Rect, android.graphics.Rect, android.graphics.Rect, android.graphics.Rect, android.graphics.Rect, android.graphics.Rect, android.graphics.Rect, android.util.MergedConfiguration, android.view.Surface)(WindowManagerService.java:1902) waiters=0 in boolean com.android.server.wm.WindowManagerService.inputMethodClientHasFocus(com.android.internal.view.IInputMethodClient) for 247ms
+12-06 19:18:00.541  1626  1638 W zygote64: Long monitor contention with owner android.anim (1677) at int com.android.server.wm.WindowManagerService.relayoutWindow(com.android.server.wm.Session, android.view.IWindow, int, android.view.WindowManager$LayoutParams, int, int, int, int, android.graphics.Rect, android.graphics.Rect, android.graphics.Rect, android.graphics.Rect, android.graphics.Rect, android.graphics.Rect, android.graphics.Rect, android.util.MergedConfiguration, android.view.Surface)(WindowManagerService.java:1902) waiters=2 in void com.android.server.wm.WindowManagerService.statusBarVisibilityChanged(int) for 165ms
+12-06 19:18:00.639  1388  1388 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 8298496
+12-06 19:18:00.643  1626  1767 W ActivityManager: Slow operation: 348ms so far, now at attachApplicationLocked: after mServices.attachApplicationLocked
+12-06 19:18:00.648  1626  1642 W zygote64: Long monitor contention with owner Binder:1626_4 (1767) at void com.android.server.am.ActivityManagerService.attachApplication(android.app.IApplicationThread)(ActivityManagerService.java:7022) waiters=0 in void com.android.server.am.ActivityManagerService.dispatchUidsChanged() for 349ms
+12-06 19:18:00.654  1626  1646 W zygote64: Long monitor contention with owner Binder:1626_4 (1767) at void com.android.server.am.ActivityManagerService.attachApplication(android.app.IApplicationThread)(ActivityManagerService.java:7022) waiters=1 in int com.android.server.am.ActivityManagerService.broadcastIntent(android.app.IApplicationThread, android.content.Intent, java.lang.String, android.content.IIntentReceiver, int, java.lang.String, android.os.Bundle, java.lang.String[], int, android.os.Bundle, boolean, boolean, int) for 337ms
+12-06 19:18:00.667  1626  1642 W Looper  : Dispatch took 373ms on android.ui, h=Handler (com.android.server.am.ActivityManagerService$UiHandler) {526cfe3} cb=null msg=53
+12-06 19:18:00.863  2778  2778 D AppCompatDelegate: Checking for metadata for AppLocalesMetadataHolderService : Service not found
+12-06 19:18:00.903  1626  1677 W AppOps  : Finishing op nesting under-run: uid 1000 pkg android code 24 time=0 duration=0 nesting=0
+12-06 19:18:00.917  2187  2246 D EGL_emulation: eglMakeCurrent: 0x75c25dbb72e0: ver 3 1 (tinfo 0x75c269effb60)
+12-06 19:18:00.939  2778  2778 E ResourceType: Style contains key with bad entry: 0x0101056c
+12-06 19:18:00.941  2778  2778 E ResourceType: Style contains key with bad entry: 0x01010586
+12-06 19:18:00.942  2778  2778 E ResourceType: Style contains key with bad entry: 0x0101056c
+12-06 19:18:00.942  2778  2778 E ResourceType: Style contains key with bad entry: 0x01010586
+12-06 19:18:00.950  2778  2778 E ResourceType: Style contains key with bad entry: 0x0101056c
+12-06 19:18:00.961  2778  2778 E ResourceType: Style contains key with bad entry: 0x01010586
+12-06 19:18:02.036  1626  1898 W WebViewUpdater: creating relro file timed out
+12-06 19:18:02.044  2778  2778 E WebViewFactory: Chromium WebView package does not exist
+12-06 19:18:02.044  2778  2778 E WebViewFactory: android.webkit.WebViewFactory$MissingWebViewPackageException: Failed to load WebView provider: No WebView installed
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.webkit.WebViewFactory.getWebViewContextAndSetProvider(WebViewFactory.java:334)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.webkit.WebViewFactory.getProviderClass(WebViewFactory.java:398)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.webkit.WebViewFactory.getProvider(WebViewFactory.java:211)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.webkit.WebView.getFactory(WebView.java:2467)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.webkit.WebView.ensureProviderCreated(WebView.java:2462)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.webkit.WebView.setOverScrollMode(WebView.java:2527)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.view.View.<init>(View.java:4536)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.view.View.<init>(View.java:4668)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.view.ViewGroup.<init>(ViewGroup.java:597)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.widget.AbsoluteLayout.<init>(AbsoluteLayout.java:55)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.webkit.WebView.<init>(WebView.java:636)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.webkit.WebView.<init>(WebView.java:581)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.webkit.WebView.<init>(WebView.java:564)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.webkit.WebView.<init>(WebView.java:551)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at com.getcapacitor.CapacitorWebView.<init>(CapacitorWebView.java:22)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at java.lang.reflect.Constructor.newInstance0(Native Method)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at java.lang.reflect.Constructor.newInstance(Constructor.java:334)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.view.LayoutInflater.createView(LayoutInflater.java:647)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.view.LayoutInflater.createViewFromTag(LayoutInflater.java:790)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.view.LayoutInflater.createViewFromTag(LayoutInflater.java:730)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.view.LayoutInflater.rInflate(LayoutInflater.java:863)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.view.LayoutInflater.rInflateChildren(LayoutInflater.java:824)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.view.LayoutInflater.inflate(LayoutInflater.java:515)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.view.LayoutInflater.inflate(LayoutInflater.java:423)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.view.LayoutInflater.inflate(LayoutInflater.java:374)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at androidx.appcompat.app.AppCompatDelegateImpl.setContentView(AppCompatDelegateImpl.java:701)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at androidx.appcompat.app.AppCompatActivity.setContentView(AppCompatActivity.java:190)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at com.getcapacitor.BridgeActivity.onCreate(BridgeActivity.java:28)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at com.dhaw.game.MainActivity.onCreate(MainActivity.java:21)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.app.Activity.performCreate(Activity.java:6975)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.app.Instrumentation.callActivityOnCreate(Instrumentation.java:1213)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.app.ActivityThread.performLaunchActivity(ActivityThread.java:2770)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.app.ActivityThread.handleLaunchActivity(ActivityThread.java:2892)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.app.ActivityThread.-wrap11(Unknown Source:0)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:1593)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.os.Handler.dispatchMessage(Handler.java:105)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.os.Looper.loop(Looper.java:164)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at android.app.ActivityThread.main(ActivityThread.java:6541)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at java.lang.reflect.Method.invoke(Native Method)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at com.android.internal.os.Zygote$MethodAndArgsCaller.run(Zygote.java:240)
+12-06 19:18:02.044  2778  2778 E WebViewFactory: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:767)
+12-06 19:18:03.064  1626  1898 W WebViewUpdater: creating relro file timed out
+12-06 19:18:03.069  2778  2778 E WebViewFactory: Chromium WebView package does not exist
+12-06 19:18:03.069  2778  2778 E WebViewFactory: android.webkit.WebViewFactory$MissingWebViewPackageException: Failed to load WebView provider: No WebView installed
+12-06 19:18:03.069  2778  2778 E WebViewFactory: 	at android.webkit.WebViewFactory.getWebViewContextAndSetProvider(WebViewFactory.java:334)
+12-06 19:18:03.069  2778  2778 E WebViewFactory: 	at android.webkit.WebViewFactory.getProviderClass(WebViewFactory.java:398)
+12-06 19:18:03.069  2778  2778 E WebViewFactory: 	at android.webkit.WebViewFactory.getProvider(WebViewFactory.java:211)
+12-06 19:18:03.069  2778  2778 E WebViewFactory: 	at android.webkit.WebView.getFactory(WebView.java:2467)
+12-06 19:18:03.069  2778  2778 E WebViewFactory: 	at android.webkit.WebView.setWebContentsDebuggingEnabled(WebView.java:1978)
+12-06 19:18:03.069  2778  2778 E WebViewFactory: 	at com.dhaw.game.MainActivity.onCreate(MainActivity.java:25)
+12-06 19:18:03.069  2778  2778 E WebViewFactory: 	at android.app.Activity.performCreate(Activity.java:6975)
+12-06 19:18:03.069  2778  2778 E WebViewFactory: 	at android.app.Instrumentation.callActivityOnCreate(Instrumentation.java:1213)
+12-06 19:18:03.069  2778  2778 E WebViewFactory: 	at android.app.ActivityThread.performLaunchActivity(ActivityThread.java:2770)
+12-06 19:18:03.069  2778  2778 E WebViewFactory: 	at android.app.ActivityThread.handleLaunchActivity(ActivityThread.java:2892)
+12-06 19:18:03.069  2778  2778 E WebViewFactory: 	at android.app.ActivityThread.-wrap11(Unknown Source:0)
+12-06 19:18:03.069  2778  2778 E WebViewFactory: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:1593)
+12-06 19:18:03.069  2778  2778 E WebViewFactory: 	at android.os.Handler.dispatchMessage(Handler.java:105)
+12-06 19:18:03.069  2778  2778 E WebViewFactory: 	at android.os.Looper.loop(Looper.java:164)
+12-06 19:18:03.069  2778  2778 E WebViewFactory: 	at android.app.ActivityThread.main(ActivityThread.java:6541)
+12-06 19:18:03.069  2778  2778 E WebViewFactory: 	at java.lang.reflect.Method.invoke(Native Method)
+12-06 19:18:03.069  2778  2778 E WebViewFactory: 	at com.android.internal.os.Zygote$MethodAndArgsCaller.run(Zygote.java:240)
+12-06 19:18:03.069  2778  2778 E WebViewFactory: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:767)
+12-06 19:18:03.069  2778  2778 D AndroidRuntime: Shutting down VM
+--------- beginning of crash
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: FATAL EXCEPTION: main
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: Process: com.dhaw.game, PID: 2778
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: java.lang.RuntimeException: Unable to start activity ComponentInfo{com.dhaw.game/com.dhaw.game.MainActivity}: android.util.AndroidRuntimeException: android.webkit.WebViewFactory$MissingWebViewPackageException: Failed to load WebView provider: No WebView installed
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at android.app.ActivityThread.performLaunchActivity(ActivityThread.java:2817)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at android.app.ActivityThread.handleLaunchActivity(ActivityThread.java:2892)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at android.app.ActivityThread.-wrap11(Unknown Source:0)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:1593)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:105)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:164)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:6541)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at com.android.internal.os.Zygote$MethodAndArgsCaller.run(Zygote.java:240)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:767)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: Caused by: android.util.AndroidRuntimeException: android.webkit.WebViewFactory$MissingWebViewPackageException: Failed to load WebView provider: No WebView installed
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at android.webkit.WebViewFactory.getProviderClass(WebViewFactory.java:438)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at android.webkit.WebViewFactory.getProvider(WebViewFactory.java:211)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at android.webkit.WebView.getFactory(WebView.java:2467)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at android.webkit.WebView.setWebContentsDebuggingEnabled(WebView.java:1978)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at com.dhaw.game.MainActivity.onCreate(MainActivity.java:25)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at android.app.Activity.performCreate(Activity.java:6975)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at android.app.Instrumentation.callActivityOnCreate(Instrumentation.java:1213)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at android.app.ActivityThread.performLaunchActivity(ActivityThread.java:2770)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	... 9 more
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: Caused by: android.webkit.WebViewFactory$MissingWebViewPackageException: Failed to load WebView provider: No WebView installed
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at android.webkit.WebViewFactory.getWebViewContextAndSetProvider(WebViewFactory.java:334)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	at android.webkit.WebViewFactory.getProviderClass(WebViewFactory.java:398)
+12-06 19:18:03.071  2778  2778 E AndroidRuntime: 	... 16 more
+12-06 19:18:03.075  1626  1898 W ActivityManager:   Force finishing activity com.dhaw.game/.MainActivity
+12-06 19:18:03.081  1626  1642 I ActivityManager: Showing crash dialog for package com.dhaw.game u0
+12-06 19:18:03.234  1388  1388 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 2654208
+12-06 19:18:03.238  1388  1388 I chatty  : uid=1000(system) allocator@2.0-s identical 1 line
+12-06 19:18:03.244  1388  1388 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 2654208
+12-06 19:18:03.308  1626  2651 I OpenGLRenderer: Initialized EGL, version 1.4
+12-06 19:18:03.308  1626  2651 D OpenGLRenderer: Swap behavior 1
+12-06 19:18:03.313  1626  2651 W OpenGLRenderer: Failed to choose config with EGL_SWAP_BEHAVIOR_PRESERVED, retrying without...
+12-06 19:18:03.313  1626  2651 D OpenGLRenderer: Swap behavior 0
+12-06 19:18:03.317  1626  1642 W Looper  : Dispatch took 209ms on android.ui, h=Handler (android.view.Choreographer$FrameHandler) {434ae06} cb=android.view.Choreographer$FrameDisplayEventReceiver@6181cc7 msg=0
+12-06 19:18:03.392  1626  2651 D EGL_emulation: eglCreateContext: 0x75c24a12a8c0: maj 3 min 1 rcv 4
+12-06 19:18:03.412  1626  2651 D EGL_emulation: eglMakeCurrent: 0x75c24a12a8c0: ver 3 1 (tinfo 0x75c24a071420)
+12-06 19:18:03.579  1626  1641 W ActivityManager: Activity pause timeout for ActivityRecord{feee183 u0 com.dhaw.game/.MainActivity t7 f}
+12-06 19:18:03.601  1626  1641 I WindowManager: Failed to capture screenshot of Token{fbe1f00 ActivityRecord{feee183 u0 com.dhaw.game/.MainActivity t7 f}} appWin=Window{5c77ed7 u0 Splash Screen com.dhaw.game EXITING} drawState=4
+12-06 19:18:03.623  1626  2651 E eglCodecCommon: glUtilsParamSize: unknow param 0x000082da
+12-06 19:18:03.628  1626  2651 E eglCodecCommon: glUtilsParamSize: unknow param 0x000082da
+12-06 19:18:03.635  1388  1388 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 8298496
+12-06 19:18:03.639  1388  1388 I chatty  : uid=1000(system) allocator@2.0-s identical 1 line
+12-06 19:18:03.704  1388  1388 D gralloc_ranchu: gralloc_alloc: Creating ashmem region of size 8298496
+12-06 19:18:03.735  1626  1728 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-06 19:18:03.736  2187  2246 D EGL_emulation: eglMakeCurrent: 0x75c25dbb72e0: ver 3 1 (tinfo 0x75c269effb60)
+12-06 19:18:04.012  1626  2651 D EGL_emulation: eglMakeCurrent: 0x75c24a12a8c0: ver 3 1 (tinfo 0x75c24a071420)
+12-06 19:18:04.333  2187  2246 W OpenGLRenderer: Incorrectly called buildLayer on View: ShortcutAndWidgetContainer, destroying layer...
+12-06 19:18:04.795  1626  1642 W Looper  : Dispatch took 1477ms on android.ui, h=Handler (android.view.Choreographer$FrameHandler) {434ae06} cb=android.view.Choreographer$FrameDisplayEventReceiver@6181cc7 msg=0
+12-06 19:18:04.813  1626  1642 I Choreographer: Skipped 53 frames!  The application may be doing too much work on its main thread.
+12-06 19:18:04.921  1751  1985 D EGL_emulation: eglMakeCurrent: 0x75c26004ad20: ver 3 1 (tinfo 0x75c26000d800)
+12-06 19:18:05.497  1751  1985 I chatty  : uid=10023(u0_a23) RenderThread identical 7 lines
+12-06 19:18:05.692  1751  1985 D EGL_emulation: eglMakeCurrent: 0x75c26004ad20: ver 3 1 (tinfo 0x75c26000d800)
+12-06 19:18:11.967  2074  2588 I Dialer  : OmtpVvmCarrierCfgHlpr - OmtpEvent:CONFIG_STATUS_SMS_TIME_OUT
+12-06 19:18:11.967  2074  2074 I Dialer  : RetryPolicy - discarding deferred status: configuration_state=4
+12-06 19:18:11.968  2074  2074 I Dialer  : VvmTaskExecutor - no more tasks, stopping service if no task are added in 5000 millis
+12-06 19:18:11.969  1626  1640 E memtrack: Couldn't load memtrack module
+12-06 19:18:11.969  1626  1640 W android.os.Debug: failed to get memory consumption info: -1
+12-06 19:18:11.970  2074  2074 I Dialer  : VvmTaskReceiver - task received
+12-06 19:18:11.970  2074  2074 I Dialer  : VvmTaskReceiver - TaskExecutor already running
+12-06 19:18:11.970  2074  2074 I Dialer  : Task.createTask - create task:com.android.voicemail.impl.ActivationTask
+12-06 19:18:11.971  2074  2074 I Dialer  : RetryPolicy - retry #4 for com.android.voicemail.impl.ActivationTask@52a8e10 queued, executing in 5000
+12-06 19:18:11.971  2074  2074 I Dialer  : VvmTaskExecutor - com.android.voicemail.impl.ActivationTask@52a8e10 added
+12-06 19:18:11.971  2074  2074 I Dialer  : VvmTaskExecutor - minimal wait time:5000
+12-06 19:18:11.972  2074  2074 I Dialer  : VvmTaskExecutor - sleep for 5000 millis
