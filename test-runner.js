@@ -27,6 +27,7 @@
       font: '10px sans-serif',
       textAlign: 'start',
       globalCompositeOperation: 'source-over',
+      globalAlpha: 1,
       clearRect: function() {},
       fillRect: function() {},
       strokeRect: function() {},
@@ -39,6 +40,7 @@
       quadraticCurveTo: function() {},
       fill: function() {},
       stroke: function() {},
+      clip: function() {},
       save: function() {},
       restore: function() {},
       translate: function() {},
@@ -47,8 +49,14 @@
       setTransform: function() {},
       drawImage: function() {},
       fillText: function() {},
+      measureText: function() { return { width: 10 }; },
       createLinearGradient: function() { return grad; },
-      createRadialGradient: function() { return grad; }
+      createRadialGradient: function() { return grad; },
+      createPattern: function() { return { _pattern: true }; },
+      createImageData: function(w,h) { return { data: new Uint8ClampedArray(w*h*4), width:w, height:h }; },
+      getImageData: function(x,y,w,h) { return { data: new Uint8ClampedArray(w*h*4), width:w, height:h }; },
+      putImageData: function() {},
+      roundRect: function() {}
     };
   }
 

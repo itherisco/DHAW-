@@ -397,8 +397,6 @@
 
       // Capture initial positions
       var initialMoths = Moths.list.map(function(m) { return { x: m.pos.x, z: m.pos.z }; });
-      var initialBlooms = NightBlooms.list.map(function(b) { return { x: b.pos.x, z: b.pos.z }; });
-      var initialPlants = WallPlants.list.map(function(p) { return { growth: p.growth }; });
 
       nm.startNewNight();
 
