@@ -118,4 +118,4 @@ Change `index.html`, run `npm run deploy`, test.
 - Android SDK: platform-36, build-tools-36.0.0
 - Capacitor 9.0.0
 - Gradle 9.8.2 (wrapper)
-- minSdk 26, targetSdk 36, compileSdk 36
+- minSdk 26, targetSdk 36, compileSdk 36# DHAW-
