@@ -1095,30 +1095,71 @@
         var rProj = this.projectPolygon(rQuad.points, rQuad.color, 0);
         if (rProj) polys.push({ avgDepth: rProj.avgDepth, draw: rProj.draw, color: rQuad.color });
       }
-      // Recessed windows along street-facing wall (depth biased slightly closer than wall so never occluded by parent wall)
+      // Recessed windows and traditional Tunisian architectural details along street-facing wall
       if (showStreetWall) {
         var win = b.windows;
         var winH = (h / (win.rows + 1)) * 0.45;
         var slotZ = (d * 0.76) / Math.max(1, win.cols);
         var winZLen = slotZ * 0.55;
         var winXOffset = wallX + (b.side === -1 ? 0.02 : -0.02);
+
+        // Calculate worm proximity warmth for interactive architectural lighting
+        var worm = GameState.worm;
+        var headPos = worm && worm.segments.length > 0 ? worm.segments[0].pos : null;
+
         for (var row = 0; row < win.rows; row++) {
           var wy = CONFIG.GROUND_Y + h * ((row + 0.8) / (win.rows + 1));
           for (var col = 0; col < win.cols; col++) {
             var wz = z + d * 0.12 + col * slotZ;
+            var winColor = b.windowColor;
+            if (headPos) {
+              var dWin = Math.hypot(winXOffset - headPos.x, wz + winZLen * 0.5 - headPos.z);
+              if (dWin < 4.0) {
+                winColor = lerpColor(b.windowColor, '#ffd880', 1 - dWin / 4.0);
+              }
+            }
             var wQuad = this.makeQuad(
               Vec3.create(winXOffset, wy, wz),
               Vec3.create(winXOffset, wy + winH, wz),
               Vec3.create(winXOffset, wy + winH, wz + winZLen),
               Vec3.create(winXOffset, wy, wz + winZLen),
-              b.windowColor
+              winColor
             );
             var wProj = this.projectPolygon(wQuad.points, wQuad.color, 0);
             if (wProj) {
               var winDepth = wallAvgDepth > 0 ? wallAvgDepth - 0.01 : wProj.avgDepth - 0.01;
-              polys.push({ avgDepth: winDepth, draw: wProj.draw, color: wQuad.color });
+              polys.push({ avgDepth: winDepth, draw: wProj.draw, color: winColor });
             }
           }
+        }
+
+        // Add traditional Tunisian horseshoe-arched doorway at ground level (center of building depth)
+        var doorZ = z + d * 0.42;
+        var doorH = h * 0.32;
+        var doorW = winZLen * 1.3;
+        var doorColor = '#163244'; // traditional studded blue wood
+        var doorQuad = this.makeQuad(
+          Vec3.create(winXOffset, CONFIG.GROUND_Y, doorZ),
+          Vec3.create(winXOffset, CONFIG.GROUND_Y, doorZ + doorW),
+          Vec3.create(winXOffset, CONFIG.GROUND_Y + doorH, doorZ + doorW),
+          Vec3.create(winXOffset, CONFIG.GROUND_Y + doorH, doorZ)
+        );
+        var doorProj = this.projectPolygon(doorQuad.points, doorColor, 0);
+        if (doorProj) {
+          polys.push({ avgDepth: doorProj.avgDepth - 0.015, draw: doorProj.draw, color: doorColor });
+        }
+
+        // Add ceramic tile accent band (turquoise frieze) above ground level
+        var friezeY = CONFIG.GROUND_Y + h * 0.38;
+        var friezeQuad = this.makeQuad(
+          Vec3.create(winXOffset, friezeY, z + d * 0.05),
+          Vec3.create(winXOffset, friezeY, z + d * 0.95),
+          Vec3.create(winXOffset, friezeY + 0.12, z + d * 0.95),
+          Vec3.create(winXOffset, friezeY + 0.12, z + d * 0.05)
+        );
+        var friezeProj = this.projectPolygon(friezeQuad.points, '#2fb8b0', 0);
+        if (friezeProj) {
+          polys.push({ avgDepth: friezeProj.avgDepth - 0.02, draw: friezeProj.draw, color: '#2fb8b0' });
         }
       }
       return polys;
@@ -2833,6 +2874,7 @@
           bloomPhase: rng() * TAU,
           chainTimer: 0,
           hasBloomed: false,
+          particles: []
         });
       }
       console.log('[NightBlooms] Initialized', this.list.length, 'blooms');
@@ -2900,6 +2942,55 @@
           if (DiscoveryManager) DiscoveryManager.recordCelebration('bloom_opened', 'nightBlooms', { position: { x: b.pos.x, z: b.pos.z } });
         }
         if (b.openProgress < 0.2) b.hasBloomed = false;
+
+        // Particle System Emission & Simulation from opening blooms
+        if (b.openProgress > 0.25) {
+          var spawnChance = dt * b.openProgress * 6;
+          if (Math.random() < spawnChance && b.particles.length < 12) {
+            var ang = Math.random() * TAU;
+            var spd = 0.15 + Math.random() * 0.25;
+            b.particles.push({
+              pos: Vec3.create(b.pos.x + Math.cos(ang) * 0.2, b.pos.y + b.openProgress * 0.5, b.pos.z + Math.sin(ang) * 0.2),
+              vel: Vec3.create(Math.cos(ang) * spd, 0.3 + Math.random() * 0.3, Math.sin(ang) * spd),
+              life: 1.5 + Math.random() * 1.5,
+              maxLife: 3.0,
+              size: 0.04 + Math.random() * 0.05
+            });
+          }
+        }
+
+        // Update bloom particles & link to player energy
+        var headPos = wormLightPos;
+        for (var p = b.particles.length - 1; p >= 0; p--) {
+          var pt = b.particles[p];
+          pt.life -= dt;
+          if (pt.life <= 0) {
+            b.particles.splice(p, 1);
+            continue;
+          }
+          pt.pos.x += pt.vel.x * dt;
+          pt.pos.y += pt.vel.y * dt;
+          pt.pos.z += pt.vel.z * dt;
+          pt.vel.x *= 0.98; pt.vel.z *= 0.98;
+
+          // Gravitate towards player worm head if close
+          if (headPos) {
+            var dxh = headPos.x - pt.pos.x;
+            var dzh = headPos.z - pt.pos.z;
+            var dh = Math.sqrt(dxh*dxh + dzh*dzh);
+            if (dh < 2.5) {
+              pt.vel.x += (dxh / (dh || 1)) * 4 * dt;
+              pt.vel.z += (dzh / (dh || 1)) * 4 * dt;
+              if (dh < 0.45 && worm) {
+                // Link particle to player energy replenishment
+                worm.energy = Math.min(1, worm.energy + 0.08);
+                worm.lightReserve = Math.min(1, worm.lightReserve + 0.05);
+                b.particles.splice(p, 1);
+                continue;
+              }
+            }
+          }
+        }
       }
     },
     onResonance: function(event) {
@@ -2930,41 +3021,57 @@
             ctx.arc(screen.x, screen.y, budR, 0, TAU);
             ctx.fill();
           }
-          continue;
+        } else {
+          var size = Camera.projectSize(b.openProgress * 0.7, screen.w);
+          if (size >= 1) {
+            ctx.save();
+            ctx.translate(screen.x, screen.y);
+
+            // Petals (golden angle arrangement)
+            var petals = 5;
+            for (var p = 0; p < petals; p++) {
+              var angle = p * CONFIG.BLOOM_GOLDEN_ANGLE + b.bloomPhase;
+              var petalSize = size * (0.5 + b.openProgress * 0.5);
+              ctx.save();
+              ctx.rotate(angle);
+              var grad = ctx.createRadialGradient(0, 0, 0, 0, 0, petalSize);
+              grad.addColorStop(0, CONFIG.BLOOM_CENTER);
+              grad.addColorStop(1, 'rgba(255,216,160,0)');
+              ctx.fillStyle = grad;
+              ctx.beginPath();
+              ctx.ellipse(petalSize * 0.7, 0, petalSize, petalSize * 0.4, 0, 0, TAU);
+              ctx.fill();
+              ctx.restore();
+            }
+
+            // Center
+            ctx.fillStyle = CONFIG.BLOOM_CENTER;
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.beginPath();
+            ctx.arc(0, 0, size * 0.25, 0, TAU);
+            ctx.fill();
+            ctx.globalCompositeOperation = 'source-over';
+
+            ctx.restore();
+          }
         }
 
-        var size = Camera.projectSize(b.openProgress * 0.7, screen.w);
-        if (size < 1) continue;
-
-        ctx.save();
-        ctx.translate(screen.x, screen.y);
-
-        // Petals (golden angle arrangement)
-        var petals = 5;
-        for (var p = 0; p < petals; p++) {
-          var angle = p * CONFIG.BLOOM_GOLDEN_ANGLE + b.bloomPhase;
-          var petalSize = size * (0.5 + b.openProgress * 0.5);
+        // Render luminous bloom particles / spores
+        for (var k = 0; k < b.particles.length; k++) {
+          var pt = b.particles[k];
+          var ptScreen = Vec3.create();
+          if (!Camera.worldToScreen(pt.pos, ptScreen)) continue;
+          var ptR = Camera.projectSize(pt.size, ptScreen.w);
+          if (!isFinite(ptR) || ptR < 0.5) continue;
+          var alpha = clamp(pt.life / pt.maxLife, 0, 1);
           ctx.save();
-          ctx.rotate(angle);
-          var grad = ctx.createRadialGradient(0, 0, 0, 0, 0, petalSize);
-          grad.addColorStop(0, CONFIG.BLOOM_CENTER);
-          grad.addColorStop(1, 'rgba(255,216,160,0)');
-          ctx.fillStyle = grad;
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = 'rgba(255, 235, 170, ' + (alpha * 0.8).toFixed(2) + ')';
           ctx.beginPath();
-          ctx.ellipse(petalSize * 0.7, 0, petalSize, petalSize * 0.4, 0, 0, TAU);
+          ctx.arc(ptScreen.x, ptScreen.y, Math.max(1, ptR), 0, TAU);
           ctx.fill();
           ctx.restore();
         }
-
-        // Center
-        ctx.fillStyle = CONFIG.BLOOM_CENTER;
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.beginPath();
-        ctx.arc(0, 0, size * 0.25, 0, TAU);
-        ctx.fill();
-        ctx.globalCompositeOperation = 'source-over';
-
-        ctx.restore();
       }
     },
   };
