@@ -92,10 +92,10 @@
     CAMERA_FOV: 60,
     CAMERA_NEAR: 0.1,
     CAMERA_FAR: 200,
-    CAMERA_HEIGHT: 2.5,
-    CAMERA_DISTANCE: 8,
-    CAMERA_SMOOTH: 8,
-    CAMERA_LOOK_AHEAD: 3,
+    CAMERA_HEIGHT: 3.75,
+    CAMERA_DISTANCE: 6.9,
+    CAMERA_SMOOTH: 7.5,
+    CAMERA_LOOK_AHEAD: 3.1,
 
     WORLD_SCALE: 1,
     GROUND_Y: 0,
@@ -158,7 +158,7 @@
     MOTH_REACTION_DURATION: 3.0,
 
     // --- Stage 3: Night Blooms ---
-    BLOOM_COUNT: 8,
+    BLOOM_COUNT: 12,
     BLOOM_OPEN_SPEED: 0.5,
     BLOOM_CLOSE_SPEED: 0.1,
     BLOOM_LIGHT_THRESHOLD: 0.3,
@@ -201,38 +201,48 @@
     QUALITY_SAMPLE_TIME: 2,
     QUALITY_THRESHOLD_MS: 24,
 
-    // Palette
-    NIGHT_SKY_TOP: "#0b112e",
-    NIGHT_SKY_BOTTOM: "#18224a",
-    DEEP_INDIGO: "#0e1530",
-    CHARCOAL: "#1e2538",
-    MUTED_BLUE: "#2d3b5c",
-    WARM_AMBER: "#d4a848",
-    PALE_GOLD: "#f0e0a0",
-    TURQUOISE_ACCENT: "#2fb8b0",
-    BRICK_DARK: "#3d2018",
-    BRICK_MID: "#5d3020",
-    BRICK_LIGHT: "#8a4a30",
-    PLASTER_DARK: "#2a2520",
-    PLASTER_LIGHT: "#4a4038",
-    WINDOW_DARK: "#0a0806",
-    WINDOW_LIT: "#ffd880",
-    WATER_DARK: "#0a1520",
-    WATER_REFLECT: "#1a3550",
-    CAN_METAL: "#5a5a6a",
-    CAN_METAL_LIGHT: "#7a7a8a",
-    BELL_BRONZE: "#8a6a3a",
-    BELL_BRONZE_LIGHT: "#aa885a",
+    // Palette — Authentic Nocturnal Medina of Tunis
+    NIGHT_SKY_TOP: "#050814",
+    NIGHT_SKY_BOTTOM: "#0d142c",
+    DEEP_INDIGO: "#080c1d",
+    CHARCOAL: "#141824",
+    MUTED_BLUE: "#1e273d",
+    WARM_AMBER: "#e29c36",
+    PALE_GOLD: "#f2dfb4",
+    TURQUOISE_ACCENT: "#269e98",
+    BRICK_DARK: "#272c3b",
+    BRICK_MID: "#3d4557",
+    BRICK_LIGHT: "#576077",
+    PLASTER_DARK: "#232938",
+    PLASTER_LIGHT: "#5a6275",
+    WINDOW_DARK: "#07080d",
+    WINDOW_LIT: "#f5a83a",
+    WATER_DARK: "#080e18",
+    WATER_REFLECT: "#14243b",
+    CAN_METAL: "#4d5263",
+    CAN_METAL_LIGHT: "#6c7287",
+    BELL_BRONZE: "#7a6034",
+    BELL_BRONZE_LIGHT: "#9e7e44",
     SYMBOL_GLOW: "#fff3d6",
     BLOOM_PETAL: "#ffd8a0",
     BLOOM_CENTER: "#ffd880",
     MOTH_WING: "#e8e0d0",
     MOTH_BODY: "#c8c0b0",
-    PLANT_LEAF: "#2d4a2d",
-    PLANT_STEM: "#1a3a1a",
-    PLANT_VINE: "#3a5a3a",
+    PLANT_LEAF: "#203624",
+    PLANT_STEM: "#142416",
+    PLANT_VINE: "#2a3f2a",
     MEMORY_TRACE: "#fff3d6",
     PASSAGE_GLYPH: "#d4a848",
+    // Authentic Material Palettes
+    LIMESTONE_DARK: "#252b3a",
+    LIMESTONE_MID: "#3c4456",
+    LIMESTONE_LIGHT: "#565f74",
+    TUNIS_BLUE: "#163a5e",
+    TUNIS_BLUE_LIGHT: "#2b5c8c",
+    TUNIS_OCHRE: "#6b5028",
+    ZELLIJ_COBALT: "#183868",
+    ZELLIJ_TURQUOISE: "#208b88",
+    ZELLIJ_AMBER: "#bf8c30",
 
     // --- Stage 4: Discovery & Endings ---
     DISCOVERY_MAX_EVENTS: 100,
@@ -476,8 +486,8 @@
      CAMERA SYSTEM
      ============================================================ */
   var Camera = {
-    eye: Vec3.create(0, 2.5, 8),
-    target: Vec3.create(0, 0.5, 0),
+    eye: Vec3.create(1.05, 3.75, 6.9),
+    target: Vec3.create(0, 0.45, -3.1),
     up: Vec3.create(0, 1, 0),
     view: Mat4.create(),
     proj: Mat4.create(),
@@ -490,9 +500,15 @@
     camHeight: CONFIG.CAMERA_HEIGHT,
     distance: CONFIG.CAMERA_DISTANCE,
     lookAhead: CONFIG.CAMERA_LOOK_AHEAD,
+    shakeAmp: 0,
+    shakePhase: 0,
+    lateralOffset: 1.05,
     width: 0, height: 0, aspect: 1,
 
     init: function(w, h) { recordInit('cameraInit'); this.resize(w, h); this.updateMatrices(); },
+    addShake: function(amount) {
+      this.shakeAmp = Math.min(0.32, this.shakeAmp + amount);
+    },
     resize: function(w, h) {
       this.width = Math.max(1, finite(w, 390));
       this.height = Math.max(1, finite(h, 844));
@@ -505,14 +521,33 @@
       Mat4.invert(this.invViewProj, this.viewProj);
     },
     follow: function(playerPos, playerVel, dt) {
+      var worm = (typeof GameState !== 'undefined') ? GameState.worm : null;
+      var gatherEnergy = (worm && worm.state === 'GATHER') ? clamp(worm.energy, 0, 1) : 0;
+      var moveSpeed = playerVel ? Math.hypot(playerVel.x || 0, playerVel.z || 0) : 0;
+
+      // Oblique 3/4 architectural angle: shifts gracefully opposite the wall you hug so facades stay framed
+      var targetLateral = clamp(1.05 - playerPos.x * 0.42, -1.25, 1.35);
+      this.lateralOffset += (targetLateral - this.lateralOffset) * (1 - Math.exp(-dt * 2.5));
+
+      var dynamicHeight = this.camHeight - gatherEnergy * 0.55 + Math.min(0.45, moveSpeed * 0.04);
+      var dynamicDist = this.distance - gatherEnergy * 0.85 + Math.min(0.55, moveSpeed * 0.05);
+
       var desiredEye = Vec3.create();
       Vec3.copy(desiredEye, playerPos);
-      desiredEye.y += this.camHeight;
-      desiredEye.z += this.distance;
+      desiredEye.x = clamp(playerPos.x * 0.65 + this.lateralOffset, -2.35, 2.35);
+      // Allow wider camera framing inside the open courtyard
+      if (playerPos.z >= CONFIG.COURTYARD_Z_START - 2 && playerPos.z <= CONFIG.COURTYARD_Z_END + 2) {
+        desiredEye.x = clamp(playerPos.x * 0.72 + this.lateralOffset, -6.5, 6.5);
+      }
+      desiredEye.y += dynamicHeight;
+      desiredEye.z += dynamicDist;
+
       var desiredTarget = Vec3.create();
       Vec3.copy(desiredTarget, playerPos);
-      desiredTarget.y += 0.5;
-      desiredTarget.z -= this.lookAhead;
+      desiredTarget.x += clamp((playerVel ? playerVel.x : 0) * 0.16, -0.75, 0.75);
+      desiredTarget.y += 0.42;
+      desiredTarget.z -= this.lookAhead + Math.min(0.8, moveSpeed * 0.08);
+
       var k = 1 - Math.exp(-dt * this.smooth);
       this.eye.x += (desiredEye.x - this.eye.x) * k;
       this.eye.y += (desiredEye.y - this.eye.y) * k;
@@ -520,6 +555,21 @@
       this.target.x += (desiredTarget.x - this.target.x) * k;
       this.target.y += (desiredTarget.y - this.target.y) * k;
       this.target.z += (desiredTarget.z - this.target.z) * k;
+
+      // Subtle stone tremor / pulse shockwave shake
+      if (this.shakeAmp > 0.002) {
+        this.shakePhase += dt * 52;
+        var sx = Math.sin(this.shakePhase) * this.shakeAmp;
+        var sy = Math.cos(this.shakePhase * 1.27) * this.shakeAmp * 0.65;
+        this.eye.x += sx;
+        this.eye.y += sy;
+        this.target.x += sx * 0.4;
+        this.target.y += sy * 0.4;
+        this.shakeAmp = Math.max(0, this.shakeAmp - dt * 0.48);
+      } else {
+        this.shakeAmp = 0;
+      }
+
       this.updateMatrices();
     },
     worldToScreen: function(worldPos, out) {
@@ -552,8 +602,8 @@
     screenToGround: function(screenX, screenY, out) {
       var origin = Vec3.create(), dir = Vec3.create();
       this.screenToRay(screenX, screenY, origin, dir);
-      var dy = dir.y < -0.05 ? dir.y : -0.05;
-      var t = Math.min(45, Math.max(0.5, -origin.y / dy));
+      var dy = dir.y < -0.08 ? dir.y : -0.08;
+      var t = Math.min(26, Math.max(0.5, -(origin.y - 0.2) / dy));
       out.x = origin.x + dir.x * t; out.y = 0; out.z = origin.z + dir.z * t;
       return true;
     },
@@ -612,11 +662,36 @@
         points: [ Vec3.create(-CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_START), Vec3.create(CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_START), Vec3.create(CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_END), Vec3.create(-CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_END) ],
         color: CONFIG.WATER_DARK, reflectColor: CONFIG.WATER_REFLECT,
       });
+      // Traditional Vaulted Sabats (covered passageways bridging across the street)
+      this.decorations.push({
+        type: 'sabat',
+        z: -12.0,
+        span: CONFIG.STREET_WIDTH,
+        width: 3.5,
+        height: 5.2,
+        archY: 3.8,
+        swayAngle: 0,
+        swayVel: 0,
+        lightGlow: 0.35
+      });
+      this.decorations.push({
+        type: 'sabat',
+        z: 8.5,
+        span: CONFIG.STREET_WIDTH,
+        width: 3.2,
+        height: 5.0,
+        archY: 3.8,
+        swayAngle: 0,
+        swayVel: 0,
+        lightGlow: 0.35
+      });
       this.lights = [
-        { pos: Vec3.create(-3, 2.5, -15), color: CONFIG.WARM_AMBER, radius: 3 },
-        { pos: Vec3.create(3, 2.5, -5), color: CONFIG.WARM_AMBER, radius: 3 },
-        { pos: Vec3.create(-2, 2.5, 15), color: CONFIG.WARM_AMBER, radius: 3 },
-        { pos: Vec3.create(2, 2.5, 18), color: CONFIG.PALE_GOLD, radius: 3 },
+        { pos: Vec3.create(-3, 2.5, -15), color: CONFIG.WARM_AMBER, radius: 3.2 },
+        { pos: Vec3.create(3, 2.5, -5), color: CONFIG.WARM_AMBER, radius: 3.2 },
+        { pos: Vec3.create(0, 3.2, -10.2), color: CONFIG.WARM_AMBER, radius: 4.5, isLanternLight: true, flickerSpeed: 2.7 },
+        { pos: Vec3.create(-2, 2.5, 15), color: CONFIG.WARM_AMBER, radius: 3.2 },
+        { pos: Vec3.create(0, 3.2, 10.1), color: CONFIG.WARM_AMBER, radius: 4.5, isLanternLight: true, flickerSpeed: 3.1 },
+        { pos: Vec3.create(2, 2.5, 18), color: CONFIG.PALE_GOLD, radius: 3.2 },
       ];
     },
     generateForgottenCourtyard: function() {
@@ -735,12 +810,35 @@
       var w = tmpl.width, d = tmpl.depth, h = tmpl.height;
       var bx = x + (side === -1 ? -d : 0);
       var bz = z;
-      var building = { x: bx, z: bz, width: w, depth: d, height: h,
-        color: lerpColor(CONFIG.BRICK_DARK, CONFIG.BRICK_MID, rng()),
+      var winCount = Math.max(1, tmpl.windows.rows * tmpl.windows.cols);
+      var winThresholds = [];
+      for (var wt = 0; wt < winCount; wt++) {
+        winThresholds.push(0.15 + rng() * 0.7);
+      }
+      var chimeNotes = [293.66, 329.63, 392.00, 440.00, 523.25, 587.33];
+      var building = {
+        x: bx, z: bz, width: w, depth: d, height: h,
+        color: lerpColor(CONFIG.LIMESTONE_DARK, CONFIG.LIMESTONE_MID, rng()),
         plasterColor: lerpColor(CONFIG.PLASTER_DARK, CONFIG.PLASTER_LIGHT, rng()),
-        windowColor: CONFIG.WINDOW_DARK, windows: tmpl.windows, stories: tmpl.stories, side: side };
+        windowColor: CONFIG.WINDOW_DARK,
+        windows: tmpl.windows,
+        windowThresholds: winThresholds,
+        stories: tmpl.stories,
+        side: side,
+        doorColor: (rng() < 0.7) ? CONFIG.TUNIS_BLUE : CONFIG.TUNIS_OCHRE,
+        doorZRel: 0.35 + rng() * 0.25,
+        cracks: [
+          { relZ: 0.2 + rng() * 0.6, y0: 0.6 + rng() * 1.2, y1: 2.2 + rng() * 1.8, slant: (rng() - 0.5) * 0.35 }
+        ],
+        stoneHue: (rng() < 0.55) ? 'kadhel' : 'chaux',
+        awakening: 0,
+        lightHeat: 0,
+        shimmer: 0,
+        chimePlayed: false,
+        chimeFreq: chimeNotes[Math.floor(rng() * chimeNotes.length)]
+      };
       this.buildings.push(building);
-      if (rng() < 0.35) {
+      if (rng() < 0.38) {
         var wallEdgeX = bx + (side === -1 ? d : 0);
         this.decorations.push({
           type: 'balcony',
@@ -751,6 +849,176 @@
           depth: 0.55,
           side: side
         });
+      }
+    },
+    resetAwakening: function() {
+      for (var i = 0; i < this.buildings.length; i++) {
+        var b = this.buildings[i];
+        b.awakening = 0;
+        b.lightHeat = 0;
+        b.shimmer = 0;
+        b.chimePlayed = false;
+      }
+      for (var j = 0; j < this.decorations.length; j++) {
+        var dec = this.decorations[j];
+        if (dec.type === 'sabat') {
+          dec.swayAngle = 0;
+          dec.swayVel = 0;
+          dec.lightGlow = 0.35;
+        }
+      }
+    },
+    getAwakeningProgress: function() {
+      if (!this.buildings || this.buildings.length === 0) return 0;
+      var sum = 0;
+      for (var i = 0; i < this.buildings.length; i++) {
+        sum += clamp(this.buildings[i].awakening || 0, 0, 1);
+      }
+      return Math.round((sum / this.buildings.length) * 100);
+    },
+    update: function(dt) {
+      var worm = (typeof GameState !== 'undefined') ? GameState.worm : null;
+      var segs = (worm && worm.segments) ? worm.segments : [];
+      var head = segs.length > 0 ? segs[0].pos : null;
+      var wormVelX = worm ? (worm.velX || 0) : 0;
+
+      for (var i = 0; i < this.buildings.length; i++) {
+        var b = this.buildings[i];
+        var wallX = b.x + (b.side === -1 ? b.depth : 0);
+        var centerZ = b.z + b.depth * 0.5;
+        var targetHeat = 0;
+
+        // Check proximity to worm head & body segments so the whole tail warms facades
+        for (var s = 0; s < segs.length; s += 3) {
+          var sp = segs[s].pos;
+          var dx = Math.abs(wallX - sp.x);
+          var dz = clamp(Math.abs(sp.z - centerZ) - b.depth * 0.45, 0, 99);
+          var dist = Math.hypot(dx, dz);
+          if (dist < 6.5) {
+            var segWeight = s === 0 ? 1.0 : 0.65;
+            targetHeat = Math.max(targetHeat, (1 - dist / 6.5) * segWeight);
+          }
+        }
+
+        // Check environmental memory light trails along the facade
+        if (typeof EnvironmentalMemory !== 'undefined' && EnvironmentalMemory.getLightAt) {
+          var memL = EnvironmentalMemory.getLightAt(wallX + (b.side === -1 ? 0.5 : -0.5), centerZ);
+          if (memL > 0) targetHeat = Math.max(targetHeat, memL * 0.85);
+        }
+
+        // Check nearby lit balcony lanterns
+        if (typeof BalconyLanterns !== 'undefined' && BalconyLanterns.list) {
+          for (var li = 0; li < BalconyLanterns.list.length; li++) {
+            var lt = BalconyLanterns.list[li];
+            if (!lt.lit) continue;
+            var ld = Math.hypot(wallX - lt.pos.x, centerZ - lt.pos.z);
+            if (ld < 8.5) targetHeat = Math.max(targetHeat, (1 - ld / 8.5) * 0.72);
+          }
+        }
+
+        // Check nearby lit Kanoun braziers
+        if (typeof MedinaBraziers !== 'undefined' && MedinaBraziers.list) {
+          for (var bi = 0; bi < MedinaBraziers.list.length; bi++) {
+            var br = MedinaBraziers.list[bi];
+            if (!br.lit) continue;
+            var bd = Math.hypot(wallX - br.pos.x, centerZ - br.pos.z);
+            if (bd < 7.5) targetHeat = Math.max(targetHeat, (1 - bd / 7.5) * 0.78);
+          }
+        }
+
+        // Check nearby knocked doorway light spills
+        if (typeof DoorKnockers !== 'undefined' && DoorKnockers.list) {
+          for (var di = 0; di < DoorKnockers.list.length; di++) {
+            var dk = DoorKnockers.list[di];
+            if (dk.spillGlow <= 0.2) continue;
+            var dd = Math.hypot(wallX - dk.pos.x, centerZ - dk.pos.z);
+            if (dd < 6.0) targetHeat = Math.max(targetHeat, (1 - dd / 6.0) * dk.spillGlow * 0.65);
+          }
+        }
+
+        if (worm && worm.state === 'GATHER' && head) {
+          var gDist = Math.hypot(wallX - head.x, clamp(Math.abs(head.z - centerZ) - b.depth * 0.45, 0, 99));
+          if (gDist < 6.5) {
+            targetHeat = Math.min(1, targetHeat + (1 - gDist / 6.5) * worm.energy * 0.55);
+          }
+        }
+
+        var prevHeat = b.lightHeat || 0;
+        if (targetHeat > prevHeat) {
+          b.lightHeat = prevHeat + (targetHeat - prevHeat) * Math.min(1, dt * 4.5);
+        } else {
+          b.lightHeat = Math.max(0, prevHeat - dt * 0.42);
+        }
+        if (b.shimmer > 0) b.shimmer = Math.max(0, b.shimmer - dt * 1.4);
+
+        if (b.lightHeat > 0.12) {
+          b.awakening = Math.min(1, (b.awakening || 0) + b.lightHeat * dt * 0.48);
+        }
+        if (!b.chimePlayed && b.awakening >= 0.55) {
+          b.chimePlayed = true;
+          if (typeof Audio !== 'undefined' && Audio.playCityChime) {
+            Audio.playCityChime(b.chimeFreq, 0.05);
+          }
+          if (typeof Sparks !== 'undefined' && Sparks.spawn) {
+            Sparks.spawn(wallX + (b.side === -1 ? 0.45 : -0.45), centerZ, 3, 1.4);
+          }
+          if (typeof DiscoveryManager !== 'undefined' && DiscoveryManager.recordAwakening) {
+            var pct = this.getAwakeningProgress();
+            var tier = pct >= 80 ? 80 : (pct >= 50 ? 50 : (pct >= 25 ? 25 : 0));
+            if (tier > 0) {
+              DiscoveryManager.recordAwakening('city_awakened_' + tier, 'cityWorld_' + tier, { position: { x: wallX, z: centerZ } });
+            }
+          }
+        }
+      }
+
+      // Sabat lantern pendulum physics & glow reaction when worm passes underneath
+      for (var d = 0; d < this.decorations.length; d++) {
+        var dec = this.decorations[d];
+        if (dec.type !== 'sabat') continue;
+        var midZ = dec.z + dec.width * 0.5;
+        var targetGlow = 0.35;
+        if (head) {
+          var dSab = Math.hypot(head.x, head.z - midZ);
+          if (dSab < 5.5) {
+            targetGlow = Math.max(targetGlow, 0.35 + (1 - dSab / 5.5) * 0.65);
+            if (Math.abs(wormVelX) > 0.4 && dSab < 3.5) {
+              dec.swayVel += clamp(wormVelX, -6, 6) * dt * 0.45;
+            }
+          }
+        }
+        dec.lightGlow += (targetGlow - (dec.lightGlow || 0.35)) * Math.min(1, dt * 4.0);
+        // Subtle breeze + damped pendulum
+        var breeze = Math.sin((Engine.time || 0) * 1.1 + d * 2.1) * 0.14;
+        dec.swayVel = (dec.swayVel || 0) + (-12 * ((dec.swayAngle || 0) - breeze * 0.08) - 2.4 * (dec.swayVel || 0)) * dt;
+        dec.swayAngle = clamp((dec.swayAngle || 0) + dec.swayVel * dt, -0.45, 0.45);
+      }
+    },
+    onResonance: function(event) {
+      if (!event || event.type !== 'PULSE' || !event.data || !event.data.pos) return;
+      var p = event.data.pos;
+      var str = finite(event.data.strength, 0.7);
+      for (var i = 0; i < this.buildings.length; i++) {
+        var b = this.buildings[i];
+        var wallX = b.x + (b.side === -1 ? b.depth : 0);
+        var centerZ = b.z + b.depth * 0.5;
+        var dist = Math.hypot(wallX - p.x, clamp(Math.abs(p.z - centerZ) - b.depth * 0.45, 0, 99));
+        if (dist < 10.5) {
+          var falloff = (1 - dist / 10.5) * str;
+          b.shimmer = Math.min(1, (b.shimmer || 0) + falloff * 1.1);
+          b.lightHeat = Math.min(1, (b.lightHeat || 0) + falloff * 0.85);
+          b.awakening = Math.min(1, (b.awakening || 0) + falloff * 0.42);
+        }
+      }
+      for (var d = 0; d < this.decorations.length; d++) {
+        var dec = this.decorations[d];
+        if (dec.type !== 'sabat') continue;
+        var distS = Math.hypot(p.x, (dec.z + dec.width * 0.5) - p.z);
+        if (distS < 8.5) {
+          var pushDir = (p.x >= 0 ? -1 : 1);
+          dec.swayVel += pushDir * (1.2 + str * 1.4) * (1 - distS / 8.5);
+          dec.lightGlow = 1.0;
+        }
       }
     },
     resolveCollision: function(pos, pad) {
@@ -820,7 +1088,154 @@
   var Renderer = {
     canvas: null, ctx: null, width: 0, height: 0, dpr: 1,
     bgCanvas: null, bgCtx: null, lightCanvas: null, lightCtx: null,
-    init: function(canvas) { recordInit('rendererInit'); this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.resize(); },
+    textures: null,
+    init: function(canvas) {
+      recordInit('rendererInit');
+      this.canvas = canvas;
+      this.ctx = canvas.getContext('2d');
+      this.initTextures();
+      this.resize();
+    },
+    initTextures: function() {
+      this.textures = {};
+      var rng = createRNG(0x7E8701);
+      try {
+        // 1. Limestone Plaster Texture (128x128)
+        var cPlaster = document.createElement('canvas');
+        cPlaster.width = 128; cPlaster.height = 128;
+        var ctxP = cPlaster.getContext('2d');
+        if (ctxP) {
+          ctxP.fillStyle = '#3c4355';
+          ctxP.fillRect(0, 0, 128, 128);
+          // Mineral noise & stippling
+          var pImg = ctxP.createImageData(128, 128);
+          var pData = pImg.data;
+          for (var i = 0; i < pData.length; i += 4) {
+            var noise = (rng() - 0.5) * 32;
+            var warm = (rng() - 0.5) * 10;
+            pData[i]     = clamp(60 + noise + warm, 0, 255);
+            pData[i + 1] = clamp(66 + noise + warm * 0.5, 0, 255);
+            pData[i + 2] = clamp(82 + noise - warm * 0.5, 0, 255);
+            pData[i + 3] = 255;
+          }
+          ctxP.putImageData(pImg, 0, 0);
+          // Subtle horizontal masonry courses (limestone seams)
+          ctxP.strokeStyle = 'rgba(12, 16, 26, 0.4)';
+          ctxP.lineWidth = 1;
+          for (var y = 32; y < 128; y += 32) {
+            ctxP.beginPath();
+            ctxP.moveTo(0, y);
+            for (var x = 0; x <= 128; x += 16) {
+              ctxP.lineTo(x, y + (rng() - 0.5) * 1.5);
+            }
+            ctxP.stroke();
+          }
+          // Delicate hairline cracks
+          ctxP.strokeStyle = 'rgba(8, 12, 20, 0.5)';
+          ctxP.lineWidth = 0.8;
+          ctxP.beginPath();
+          ctxP.moveTo(18, 8); ctxP.lineTo(26, 32); ctxP.lineTo(32, 54); ctxP.lineTo(30, 78);
+          ctxP.moveTo(82, 42); ctxP.lineTo(92, 70); ctxP.lineTo(102, 92);
+          ctxP.stroke();
+          this.textures.plaster = this.ctx.createPattern ? this.ctx.createPattern(cPlaster, 'repeat') : null;
+          this.textures.cPlaster = cPlaster;
+        }
+
+        // 2. Medina Pavement Flagstone Texture (128x128)
+        var cStreet = document.createElement('canvas');
+        cStreet.width = 128; cStreet.height = 128;
+        var ctxS = cStreet.getContext('2d');
+        if (ctxS) {
+          ctxS.fillStyle = '#141824';
+          ctxS.fillRect(0, 0, 128, 128);
+          // Flagstone grid: staggered stone blocks
+          for (var row = 0; row < 128; row += 24) {
+            var xOffset = (row % 48 === 0) ? 0 : 32;
+            for (var col = -32 + xOffset; col < 160; col += 40) {
+              var stoneW = 38 + (rng() - 0.5) * 4;
+              var stoneH = 22;
+              var shade = (rng() - 0.5) * 16;
+              ctxS.fillStyle = 'rgb(' + clamp(24 + shade, 10, 50) + ',' + clamp(28 + shade, 12, 55) + ',' + clamp(38 + shade, 16, 70) + ')';
+              ctxS.fillRect(col + 1, row + 1, stoneW - 2, stoneH - 2);
+              // Top-left highlight edge
+              ctxS.strokeStyle = 'rgba(100, 120, 165, 0.16)';
+              ctxS.lineWidth = 1;
+              ctxS.beginPath();
+              ctxS.moveTo(col + 1, row + stoneH - 1);
+              ctxS.lineTo(col + 1, row + 1);
+              ctxS.lineTo(col + stoneW - 1, row + 1);
+              ctxS.stroke();
+              // Bottom-right mortar shadow
+              ctxS.strokeStyle = 'rgba(6, 8, 14, 0.75)';
+              ctxS.beginPath();
+              ctxS.moveTo(col + stoneW - 1, row + 1);
+              ctxS.lineTo(col + stoneW - 1, row + stoneH - 1);
+              ctxS.lineTo(col + 1, row + stoneH - 1);
+              ctxS.stroke();
+            }
+          }
+          this.textures.street = this.ctx.createPattern ? this.ctx.createPattern(cStreet, 'repeat') : null;
+          this.textures.cStreet = cStreet;
+        }
+
+        // 3. Studded Cedar Wood Texture (64x64)
+        var cWood = document.createElement('canvas');
+        cWood.width = 64; cWood.height = 64;
+        var ctxW = cWood.getContext('2d');
+        if (ctxW) {
+          ctxW.fillStyle = '#14314c'; // Tunis blue wood
+          ctxW.fillRect(0, 0, 64, 64);
+          ctxW.strokeStyle = 'rgba(8, 20, 34, 0.4)';
+          ctxW.lineWidth = 1;
+          for (var x = 0; x < 64; x += 3) {
+            ctxW.beginPath();
+            ctxW.moveTo(x + (rng() - 0.5) * 1.5, 0);
+            ctxW.lineTo(x + (rng() - 0.5) * 1.5, 64);
+            ctxW.stroke();
+          }
+          ctxW.strokeStyle = 'rgba(4, 10, 20, 0.85)';
+          ctxW.lineWidth = 2;
+          ctxW.beginPath();
+          ctxW.moveTo(32, 0); ctxW.lineTo(32, 64);
+          ctxW.stroke();
+          this.textures.wood = this.ctx.createPattern ? this.ctx.createPattern(cWood, 'repeat') : null;
+          this.textures.cWood = cWood;
+        }
+
+        // 4. Qallaline Ceramic Tile Texture (64x64)
+        var cTile = document.createElement('canvas');
+        cTile.width = 64; cTile.height = 64;
+        var ctxT = cTile.getContext('2d');
+        if (ctxT) {
+          ctxT.fillStyle = '#0f1420';
+          ctxT.fillRect(0, 0, 64, 64);
+          var cx = 32, cy = 32;
+          ctxT.fillStyle = '#183a68'; // Cobalt
+          ctxT.beginPath();
+          for (var a = 0; a < 8; a++) {
+            var ang = a * Math.PI / 4;
+            var rOut = 28, rIn = 14;
+            var x1 = cx + Math.cos(ang) * rOut, y1 = cy + Math.sin(ang) * rOut;
+            var x2 = cx + Math.cos(ang + Math.PI / 8) * rIn, y2 = cy + Math.sin(ang + Math.PI / 8) * rIn;
+            if (a === 0) ctxT.moveTo(x1, y1);
+            else ctxT.lineTo(x1, y1);
+            ctxT.lineTo(x2, y2);
+          }
+          ctxT.closePath();
+          ctxT.fill();
+          ctxT.fillStyle = '#208b88'; // Turquoise
+          ctxT.beginPath(); ctxT.arc(cx, cy, 10, 0, TAU); ctxT.fill();
+          ctxT.fillStyle = '#bf8c30'; // Amber
+          ctxT.beginPath(); ctxT.arc(cx, cy, 4, 0, TAU); ctxT.fill();
+          ctxT.fillStyle = 'rgba(255, 255, 255, 0.2)';
+          ctxT.beginPath(); ctxT.ellipse(cx - 5, cy - 7, 10, 4, -0.4, 0, TAU); ctxT.fill();
+          this.textures.zellij = this.ctx.createPattern ? this.ctx.createPattern(cTile, 'repeat') : null;
+          this.textures.cTile = cTile;
+        }
+      } catch (e) {
+        console.warn('[Renderer] Texture generation fallback:', e);
+      }
+    },
     resize: function() {
       var cw = window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || (this.canvas && this.canvas.clientWidth) || 390;
       var ch = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || (this.canvas && this.canvas.clientHeight) || 844;
@@ -843,30 +1258,65 @@
     },
     buildStaticGeometry: function() { this.renderBackground(this.bgCtx); },
     renderBackground: function(ctx) {
-      var g = ctx.createLinearGradient(0, 0, 0, this.height);
+      var w = this.width, h = this.height;
+      var g = ctx.createLinearGradient(0, 0, 0, h);
       g.addColorStop(0, CONFIG.NIGHT_SKY_TOP);
-      g.addColorStop(0.55, CONFIG.NIGHT_SKY_BOTTOM);
-      g.addColorStop(1, '#121830');
+      g.addColorStop(0.5, CONFIG.NIGHT_SKY_BOTTOM);
+      g.addColorStop(1, '#0e1424');
       ctx.fillStyle = g;
-      ctx.fillRect(0, 0, this.width, this.height);
+      ctx.fillRect(0, 0, w, h);
 
-      // Subtle moonlit horizon glow behind the alley
-      var horizonY = this.height * 0.36;
-      var glow = ctx.createRadialGradient(this.width * 0.5, horizonY, 0, this.width * 0.5, horizonY, Math.max(this.width, this.height) * 0.45);
-      glow.addColorStop(0, 'rgba(65, 86, 145, 0.28)');
-      glow.addColorStop(0.6, 'rgba(32, 46, 92, 0.12)');
-      glow.addColorStop(1, 'rgba(11, 17, 46, 0)');
+      // Distant Medina skyline silhouettes (terrace rooftops, domes, minaret)
+      var skyY = h * 0.23;
+      ctx.fillStyle = '#070b16';
+      ctx.beginPath();
+      ctx.moveTo(0, skyY);
+      var skySteps = [
+        { x: 0.00, y: 0 }, { x: 0.12, y: -18 }, { x: 0.22, y: -18 }, { x: 0.22, y: -8 },
+        { x: 0.35, y: -26 }, { x: 0.38, y: -48 }, { x: 0.40, y: -26 }, // minaret spire
+        { x: 0.48, y: -14 }, { x: 0.52, y: -30 }, { x: 0.58, y: -14 }, // koubba dome
+        { x: 0.68, y: -22 }, { x: 0.78, y: -12 }, { x: 0.88, y: -28 }, { x: 1.00, y: -10 }
+      ];
+      for (var s = 0; s < skySteps.length; s++) {
+        var pt = skySteps[s];
+        if (s === 6) {
+          // Dome curve
+          ctx.arc(w * 0.55, skyY - 14, w * 0.038, Math.PI, 0, false);
+        } else {
+          ctx.lineTo(w * pt.x, skyY + pt.y);
+        }
+      }
+      ctx.lineTo(w, h); ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle moonlit silver rim on rooftop silhouettes
+      ctx.strokeStyle = 'rgba(85, 115, 165, 0.22)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (var s = 0; s < skySteps.length; s++) {
+        var pt = skySteps[s];
+        if (s === 0) ctx.moveTo(w * pt.x, skyY + pt.y);
+        else ctx.lineTo(w * pt.x, skyY + pt.y);
+      }
+      ctx.stroke();
+
+      // Soft moonlit horizon glow behind the alley
+      var glow = ctx.createRadialGradient(w * 0.5, skyY, 0, w * 0.5, skyY, Math.max(w, h) * 0.5);
+      glow.addColorStop(0, 'rgba(50, 72, 125, 0.24)');
+      glow.addColorStop(0.6, 'rgba(22, 34, 70, 0.08)');
+      glow.addColorStop(1, 'rgba(5, 8, 20, 0)');
       ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, this.width, this.height);
+      ctx.fillRect(0, 0, w, h);
 
-      // Subtle starfield in upper sky
+      // Subtle starry sky
       var starRng = createRNG(0x57A9501);
-      for (var i = 0; i < 45; i++) {
-        var sx = starRng() * this.width;
-        var sy = starRng() * this.height * 0.42;
-        var sr = 0.6 + starRng() * 1.1;
-        var sa = 0.25 + starRng() * 0.55;
-        ctx.fillStyle = 'rgba(255, 243, 214, ' + sa.toFixed(2) + ')';
+      for (var i = 0; i < 48; i++) {
+        var sx = starRng() * w;
+        var sy = starRng() * h * 0.38;
+        var sr = 0.5 + starRng() * 1.0;
+        var sa = 0.2 + starRng() * 0.5;
+        ctx.fillStyle = 'rgba(245, 238, 215, ' + sa.toFixed(2) + ')';
         ctx.beginPath();
         ctx.arc(sx, sy, sr, 0, TAU);
         ctx.fill();
@@ -912,9 +1362,18 @@
     },
     renderWorld: function(ctx, gameState) {
       var groundQueue = [];
+      var self = this;
       for (var i = 0; i < World.groundPolys.length; i++) {
         var gp = World.groundPolys[i];
-        var poly = this.projectPolygon(gp.points, gp.color, 0);
+        var customDraw = null;
+        if (gp.type === 'street') {
+          customDraw = function(ctxP, pts) { self.drawMedinaStreet(ctxP, pts); };
+        } else if (gp.type === 'courtyard_main') {
+          customDraw = function(ctxP, pts) { self.drawMedinaCourtyard(ctxP, pts); };
+        } else if (gp.type === 'basin') {
+          customDraw = function(ctxP, pts) { self.drawMedinaBasin(ctxP, pts); };
+        }
+        var poly = this.projectPolygon(gp.points, gp.color, 0, customDraw);
         if (poly) {
           var layerOrder = gp.type === 'alley_base' ? 0 : (gp.type === 'basin' ? 2 : 1);
           groundQueue.push({ layer: layerOrder, depth: poly.avgDepth, draw: poly.draw });
@@ -928,7 +1387,9 @@
 
       for (var i = 0; i < World.waterChannels.length; i++) {
         var wc = World.waterChannels[i];
-        var wpoly = this.projectPolygon(wc.points, wc.color, 0.02);
+        var wpoly = this.projectPolygon(wc.points, wc.color, 0.02, function(ctxW, pts) {
+          self.drawWaterCanal(ctxW, pts);
+        });
         if (wpoly) wpoly.draw(ctx);
       }
 
@@ -940,34 +1401,284 @@
           buildingPolys.push(polys3d[j]);
         }
       }
-      // Architectural balconies from World.decorations
+      // Architectural decorations (Sabats, Balconies) from World.decorations
       for (var i = 0; i < World.decorations.length; i++) {
         var dec = World.decorations[i];
-        if (dec.type !== 'balcony') continue;
-        var dir = dec.side === -1 ? 1 : -1;
-        var xInner = dec.x;
-        var xOuter = dec.x + dir * (dec.depth || 0.55);
-        var z0 = dec.z;
-        var z1 = dec.z + (dec.width || 1.6);
-        var y0 = dec.y;
-        var yRail = dec.y + 0.32;
-        var slab = this.projectPolygon([
-          Vec3.create(xInner, y0, z0),
-          Vec3.create(xOuter, y0, z0),
-          Vec3.create(xOuter, y0, z1),
-          Vec3.create(xInner, y0, z1)
-        ], '#382c26', 0);
-        if (slab) buildingPolys.push({ avgDepth: slab.avgDepth - 0.02, draw: slab.draw, color: slab.color });
-        var rail = this.projectPolygon([
-          Vec3.create(xOuter, y0, z0),
-          Vec3.create(xOuter, yRail, z0),
-          Vec3.create(xOuter, yRail, z1),
-          Vec3.create(xOuter, y0, z1)
-        ], '#4d3a30', 0);
-        if (rail) buildingPolys.push({ avgDepth: rail.avgDepth - 0.03, draw: rail.draw, color: rail.color });
+        if (dec.type === 'balcony') {
+          var dir = dec.side === -1 ? 1 : -1;
+          var xInner = dec.x;
+          var xOuter = dec.x + dir * (dec.depth || 0.55);
+          var z0 = dec.z;
+          var z1 = dec.z + (dec.width || 1.6);
+          var y0 = dec.y;
+          var yRail = dec.y + 0.32;
+          var slab = this.projectPolygon([
+            Vec3.create(xInner, y0, z0), Vec3.create(xOuter, y0, z0),
+            Vec3.create(xOuter, y0, z1), Vec3.create(xInner, y0, z1)
+          ], '#282f3f', 0);
+          if (slab) buildingPolys.push({ avgDepth: slab.avgDepth - 0.02, draw: slab.draw, color: slab.color });
+          var rail = this.projectPolygon([
+            Vec3.create(xOuter, y0, z0), Vec3.create(xOuter, yRail, z0),
+            Vec3.create(xOuter, yRail, z1), Vec3.create(xOuter, y0, z1)
+          ], '#1a202c', 0, function(ctxR, pts) {
+            // Wrought-iron scrollwork balcony railing
+            ctxR.fillStyle = '#161c28';
+            ctxR.beginPath(); ctxR.moveTo(pts[0].x, pts[0].y);
+            for (var p = 1; p < pts.length; p++) ctxR.lineTo(pts[p].x, pts[p].y);
+            ctxR.closePath(); ctxR.fill();
+            ctxR.strokeStyle = 'rgba(120, 145, 195, 0.3)';
+            ctxR.lineWidth = 1;
+            ctxR.stroke();
+          });
+          if (rail) buildingPolys.push({ avgDepth: rail.avgDepth - 0.03, draw: rail.draw, color: rail.color });
+        } else if (dec.type === 'sabat') {
+          // Vaulted archway spanning across the street
+          var sabatPolys = this.buildSabatPolys(dec);
+          for (var sp = 0; sp < sabatPolys.length; sp++) {
+            buildingPolys.push(sabatPolys[sp]);
+          }
+        }
       }
       buildingPolys.sort(function(a, b) { return b.avgDepth - a.avgDepth; });
       for (var i = 0; i < buildingPolys.length; i++) buildingPolys[i].draw(ctx);
+    },
+    drawMedinaStreet: function(ctx, pts) {
+      // Base dark limestone flagstone fill
+      ctx.fillStyle = '#141824';
+      ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+      for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Pavement pattern overlay
+      if (this.textures && this.textures.street) {
+        ctx.save();
+        ctx.clip();
+        ctx.globalAlpha = 0.45;
+        ctx.fillStyle = this.textures.street;
+        ctx.fill();
+
+        // Central runoff trough dampness
+        var midX = (pts[0].x + pts[1].x) * 0.5;
+        var troughW = Math.abs(pts[1].x - pts[0].x) * 0.28;
+        var grad = ctx.createLinearGradient(midX - troughW, 0, midX + troughW, 0);
+        grad.addColorStop(0, 'rgba(8, 12, 20, 0)');
+        grad.addColorStop(0.5, 'rgba(6, 9, 16, 0.55)');
+        grad.addColorStop(1, 'rgba(8, 12, 20, 0)');
+        ctx.globalAlpha = 1.0;
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        // Localized specular wet glint under the player's worm
+        var worm = GameState.worm;
+        if (worm && worm.segments.length > 0) {
+          var headPos = worm.segments[0].pos;
+          var hScr = Vec3.create();
+          if (Camera.worldToScreen(headPos, hScr)) {
+            var sRadius = Math.max(18, Camera.projectSize(1.8, hScr.w));
+            var sGrad = ctx.createRadialGradient(hScr.x, hScr.y, 0, hScr.x, hScr.y, sRadius);
+            sGrad.addColorStop(0, 'rgba(212, 168, 72, 0.15)');
+            sGrad.addColorStop(0.5, 'rgba(47, 184, 176, 0.05)');
+            sGrad.addColorStop(1, 'rgba(47, 184, 176, 0)');
+            ctx.fillStyle = sGrad;
+            ctx.beginPath();
+            ctx.arc(hScr.x, hScr.y, sRadius, 0, TAU);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+    },
+    drawMedinaCourtyard: function(ctx, pts) {
+      ctx.fillStyle = '#1e2434';
+      ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+      for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+      ctx.fill();
+      if (this.textures && this.textures.plaster) {
+        ctx.save();
+        ctx.clip();
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = this.textures.plaster;
+        ctx.fill();
+        ctx.restore();
+      }
+    },
+    drawMedinaBasin: function(ctx, pts) {
+      // Marble basin water & carved rim
+      ctx.fillStyle = '#0a1422';
+      ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+      for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Stone rim bevel
+      ctx.strokeStyle = 'rgba(120, 145, 195, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Gentle nocturnal water ripple
+      if (pts.length >= 4) {
+        var t = Engine.time || 0;
+        var cx = (pts[0].x + pts[2].x) * 0.5, cy = (pts[0].y + pts[2].y) * 0.5;
+        var rx = Math.abs(pts[1].x - pts[0].x) * 0.35;
+        var ry = Math.abs(pts[2].y - pts[0].y) * 0.35;
+        ctx.strokeStyle = 'rgba(47, 184, 176, 0.25)';
+        ctx.lineWidth = 1;
+        for (var r = 1; r <= 3; r++) {
+          var waveT = (t * 0.8 + r * 0.33) % 1;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rx * waveT, ry * waveT, 0, 0, TAU);
+          ctx.stroke();
+        }
+      }
+    },
+    drawWaterCanal: function(ctx, pts) {
+      if (!pts || pts.length < 3) return;
+      ctx.fillStyle = CONFIG.WATER_DARK;
+      ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+      for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+      ctx.fill();
+      if (pts.length >= 4) {
+        ctx.strokeStyle = 'rgba(100, 130, 180, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[3].x, pts[3].y);
+        ctx.moveTo(pts[1].x, pts[1].y); ctx.lineTo(pts[2].x, pts[2].y);
+        ctx.stroke();
+      }
+    },
+    buildSabatPolys: function(dec) {
+      var polys = [];
+      var z0 = dec.z, z1 = dec.z + dec.width;
+      var halfW = dec.span * 0.5;
+      var archBaseY = dec.archY || 3.8;
+      var topY = dec.height || 5.2;
+      var self = this;
+
+      var drawFace = function(faceZ) {
+        var quad = self.makeQuad(
+          Vec3.create(-halfW, archBaseY, faceZ),
+          Vec3.create(halfW, archBaseY, faceZ),
+          Vec3.create(halfW, topY, faceZ),
+          Vec3.create(-halfW, topY, faceZ),
+          '#2a3144'
+        );
+        var proj = self.projectPolygon(quad.points, '#2a3144', 0, function(ctxS, pts) {
+          // Base plaster
+          ctxS.fillStyle = '#242b3c';
+          ctxS.beginPath(); ctxS.moveTo(pts[0].x, pts[0].y);
+          for (var p = 1; p < pts.length; p++) ctxS.lineTo(pts[p].x, pts[p].y);
+          ctxS.closePath(); ctxS.fill();
+
+          // Plaster texture overlay
+          if (self.textures && self.textures.plaster) {
+            ctxS.save();
+            ctxS.clip();
+            ctxS.globalAlpha = 0.45;
+            ctxS.fillStyle = self.textures.plaster;
+            ctxS.fill();
+            ctxS.restore();
+          }
+
+          // Horseshoe arch trim along lower edge
+          ctxS.strokeStyle = 'rgba(140, 165, 215, 0.4)';
+          ctxS.lineWidth = 2.2;
+          ctxS.beginPath();
+          ctxS.moveTo(pts[0].x, pts[0].y);
+          ctxS.lineTo(pts[1].x, pts[1].y);
+          ctxS.stroke();
+
+          // Decorative Sabat details in perspective
+          if (pts.length >= 4) {
+            // Wooden corbel brackets on springlines
+            ctxS.fillStyle = '#181f2c';
+            var spanPx = Math.abs(pts[1].x - pts[0].x);
+            var corbelW = Math.max(3, spanPx * 0.08);
+            ctxS.beginPath();
+            ctxS.moveTo(pts[0].x, pts[0].y);
+            ctxS.lineTo(pts[0].x + corbelW, pts[0].y);
+            ctxS.lineTo(pts[0].x, pts[0].y + corbelW * 1.5);
+            ctxS.closePath(); ctxS.fill();
+
+            ctxS.beginPath();
+            ctxS.moveTo(pts[1].x, pts[1].y);
+            ctxS.lineTo(pts[1].x - corbelW, pts[1].y);
+            ctxS.lineTo(pts[1].x, pts[1].y + corbelW * 1.5);
+            ctxS.closePath(); ctxS.fill();
+
+            // Mashrabiya lattice window on the Sabat upper floor
+            var midX = (pts[0].x + pts[1].x + pts[2].x + pts[3].x) * 0.25;
+            var midY = (pts[0].y + pts[1].y + pts[2].y + pts[3].y) * 0.25;
+            var winW = spanPx * 0.22;
+            var winH = Math.abs(pts[2].y - pts[1].y) * 0.38;
+            if (winW > 6 && winH > 6) {
+              ctxS.fillStyle = '#090d18';
+              ctxS.fillRect(midX - winW/2, midY - winH/2, winW, winH);
+              ctxS.strokeStyle = 'rgba(235, 175, 75, 0.5)';
+              ctxS.lineWidth = 1;
+              ctxS.strokeRect(midX - winW/2, midY - winH/2, winW, winH);
+            }
+
+            // Hanging pierced brass lantern from center of the arch with dynamic sway & glow
+            var lAnchorX = (pts[0].x + pts[1].x) * 0.5;
+            var lAnchorY = (pts[0].y + pts[1].y) * 0.5;
+            var chainLen = Math.max(7, Math.min(26, winH * 0.85));
+            var sway = dec.swayAngle || 0;
+            var lBobX = lAnchorX + Math.sin(sway) * chainLen;
+            var lBobY = lAnchorY + Math.cos(sway) * chainLen;
+            var sabGlow = clamp(dec.lightGlow || 0.35, 0.25, 1);
+
+            ctxS.strokeStyle = 'rgba(130, 110, 72, ' + (0.55 + sabGlow * 0.35).toFixed(2) + ')';
+            ctxS.lineWidth = 1.1;
+            ctxS.beginPath(); ctxS.moveTo(lAnchorX, lAnchorY); ctxS.lineTo(lBobX, lBobY); ctxS.stroke();
+
+            // Warm lantern halo
+            var haloR = 8 + sabGlow * 18;
+            var sabGrad = ctxS.createRadialGradient(lBobX, lBobY + 3, 0, lBobX, lBobY + 3, haloR);
+            sabGrad.addColorStop(0, 'rgba(255, 224, 145, ' + (0.28 + sabGlow * 0.45).toFixed(2) + ')');
+            sabGrad.addColorStop(1, 'rgba(255, 190, 90, 0)');
+            ctxS.fillStyle = sabGrad;
+            ctxS.beginPath(); ctxS.arc(lBobX, lBobY + 3, haloR, 0, TAU); ctxS.fill();
+
+            // Lantern body & flame core
+            ctxS.fillStyle = lerpColor('#9a7228', '#e5b858', sabGlow);
+            ctxS.beginPath();
+            ctxS.arc(lBobX, lBobY + 3, 3.2 + sabGlow * 0.9, 0, TAU);
+            ctxS.fill();
+            ctxS.fillStyle = '#fff8dc';
+            ctxS.beginPath();
+            ctxS.arc(lBobX, lBobY + 3, 1.4 + sabGlow * 0.6, 0, TAU);
+            ctxS.fill();
+          }
+        });
+        if (proj) polys.push({ avgDepth: proj.avgDepth, draw: proj.draw, color: '#2a3144' });
+      };
+
+      if (Camera.eye.z > z1) {
+        drawFace(z1);
+      } else if (Camera.eye.z < z0) {
+        drawFace(z0);
+      }
+
+      // Vault underside ceiling (creates atmospheric deep shadow beneath arch)
+      var vaultQuad = this.makeQuad(
+        Vec3.create(-halfW, archBaseY, z0),
+        Vec3.create(halfW, archBaseY, z0),
+        Vec3.create(halfW, archBaseY, z1),
+        Vec3.create(-halfW, archBaseY, z1),
+        '#0c101c'
+      );
+      var vaultProj = this.projectPolygon(vaultQuad.points, '#0c101c', 0, function(ctxV, pts) {
+        ctxV.fillStyle = '#090d18';
+        ctxV.beginPath(); ctxV.moveTo(pts[0].x, pts[0].y);
+        for (var p = 1; p < pts.length; p++) ctxV.lineTo(pts[p].x, pts[p].y);
+        ctxV.closePath(); ctxV.fill();
+      });
+      if (vaultProj) polys.push({ avgDepth: vaultProj.avgDepth, draw: vaultProj.draw, color: '#0c101c' });
+
+      return polys;
     },
     clipPolyPlane: function(poly, evalDist) {
       if (poly.length === 0) return poly;
@@ -1002,12 +1713,11 @@
       }
       return out;
     },
-    projectPolygon: function(points3d, color, yOffset) {
+    projectPolygon: function(points3d, color, yOffset, customDraw) {
       var clipPts = [];
       for (var i = 0; i < points3d.length; i++) {
         clipPts.push(Vec3.transformMat4Clip(points3d[i], Camera.viewProj));
       }
-      // Clip against near plane (z + w >= 0) and far plane (w - z >= 0)
       clipPts = this.clipPolyPlane(clipPts, function(p) { return p.z + p.w; });
       if (clipPts.length < 3) return null;
       clipPts = this.clipPolyPlane(clipPts, function(p) { return p.w - p.z; });
@@ -1029,21 +1739,39 @@
         depthSum += w;
       }
       var avgDepth = depthSum / screenPts.length;
-      return { avgDepth: avgDepth, color: color, draw: function(ctx) {
-        ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(screenPts[0].x, screenPts[0].y);
-        for (var i = 1; i < screenPts.length; i++) ctx.lineTo(screenPts[i].x, screenPts[i].y);
-        ctx.closePath(); ctx.fill(); } };
+      return {
+        avgDepth: avgDepth,
+        color: color,
+        points: screenPts,
+        draw: function(ctx) {
+          if (typeof customDraw === 'function') {
+            customDraw(ctx, screenPts, avgDepth);
+          } else {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(screenPts[0].x, screenPts[0].y);
+            for (var i = 1; i < screenPts.length; i++) ctx.lineTo(screenPts[i].x, screenPts[i].y);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      };
     },
     buildBuildingPolys: function(b) {
       var polys = [];
+      var self = this;
       var x = b.x, z = b.z, d = b.depth, h = b.height;
       var wallX = x + (b.side === -1 ? d : 0);
-      var wallColor = b.side === -1 ? b.color : b.plasterColor;
-      var endColor = lerpColor(wallColor, '#000000', 0.35);
+      var bAwaken = clamp(b.awakening || 0, 0, 1);
+      var bHeat = clamp(b.lightHeat || 0, 0, 1);
+      var bShimmer = clamp(b.shimmer || 0, 0, 1);
+      var wallBase = b.side === -1 ? b.color : b.plasterColor;
+      var wallColor = lerpColor(wallBase, '#3d4558', clamp(bAwaken * 0.32 + bHeat * 0.25, 0, 0.55));
+      var endColor = lerpColor(wallColor, '#000000', 0.42);
       var showStreetWall = (b.side === -1) ? (Camera.eye.x >= wallX - 0.1) : (Camera.eye.x <= wallX + 0.1);
       var wallAvgDepth = 0;
 
-      // Street-facing wall
+      // Street-facing wall with rich aged plaster, foundation plinth, weathering & dynamic worm light wash
       if (showStreetWall) {
         var swQuad = this.makeQuad(
           Vec3.create(wallX, CONFIG.GROUND_Y, z),
@@ -1052,12 +1780,92 @@
           Vec3.create(wallX, CONFIG.GROUND_Y + h, z),
           wallColor
         );
-        var swProj = this.projectPolygon(swQuad.points, swQuad.color, 0);
+        var swProj = this.projectPolygon(swQuad.points, swQuad.color, 0, function(ctxW, pts) {
+          if (!pts || pts.length < 3) return;
+          // 1. Base aged lime-wash plaster fill
+          ctxW.fillStyle = wallColor;
+          ctxW.beginPath(); ctxW.moveTo(pts[0].x, pts[0].y);
+          for (var p = 1; p < pts.length; p++) ctxW.lineTo(pts[p].x, pts[p].y);
+          ctxW.closePath(); ctxW.fill();
+
+          // 2. Micro-surface plaster mineral grain + localized worm light wash
+          if (self.textures && self.textures.plaster && typeof ctxW.clip === 'function') {
+            ctxW.save();
+            ctxW.clip();
+            ctxW.globalAlpha = 0.42;
+            ctxW.fillStyle = self.textures.plaster;
+            ctxW.fill();
+
+            // 3. Vertical weathering gradient: dark damp rising foundation, moonlit top
+            var minY = pts[0].y, maxY = pts[0].y;
+            for (var py = 1; py < pts.length; py++) {
+              if (pts[py].y < minY) minY = pts[py].y;
+              if (pts[py].y > maxY) maxY = pts[py].y;
+            }
+            var vGrad = ctxW.createLinearGradient(0, maxY, 0, minY);
+            vGrad.addColorStop(0, 'rgba(6, 9, 16, 0.65)');   // ground moisture & dirt
+            vGrad.addColorStop(0.25, 'rgba(8, 12, 22, 0.28)');
+            vGrad.addColorStop(0.7, 'rgba(28, 38, 60, 0.04)');
+            vGrad.addColorStop(1, 'rgba(85, 110, 155, 0.14)'); // soft moonlit crest
+            ctxW.globalAlpha = 1.0;
+            ctxW.fillStyle = vGrad;
+            ctxW.fill();
+
+            // 3b. Localized worm light bounce projected onto facade plaster
+            var wHead = (typeof GameState !== 'undefined' && GameState.worm && GameState.worm.segments.length) ? GameState.worm.segments[0].pos : null;
+            if (wHead && (bHeat > 0.04 || bShimmer > 0.04 || bAwaken > 0.08)) {
+              var wallSample = Vec3.create(wallX, 0.85, clamp(wHead.z, z + 0.3, z + d - 0.3));
+              var wallScr = Vec3.create();
+              if (Camera.worldToScreen(wallSample, wallScr)) {
+                var washR = Math.max(24, Camera.projectSize(3.4 + bHeat * 1.8 + bShimmer * 2.2, wallScr.w));
+                var washGrad = ctxW.createRadialGradient(wallScr.x, wallScr.y, 0, wallScr.x, wallScr.y, washR);
+                var warmA = clamp(bHeat * 0.28 + bShimmer * 0.24 + bAwaken * 0.08, 0, 0.45);
+                washGrad.addColorStop(0, 'rgba(235, 185, 92, ' + warmA.toFixed(2) + ')');
+                washGrad.addColorStop(0.55, 'rgba(47, 184, 176, ' + (warmA * 0.35).toFixed(2) + ')');
+                washGrad.addColorStop(1, 'rgba(235, 185, 92, 0)');
+                ctxW.fillStyle = washGrad;
+                ctxW.fillRect(0, minY - 4, Camera.width, (maxY - minY) + 8);
+              }
+            }
+
+            if (pts.length >= 4) {
+              // 4. Horizontal masonry seams across facade in perspective
+              ctxW.strokeStyle = bAwaken > 0.4 ? 'rgba(212, 168, 72, 0.18)' : 'rgba(8, 12, 20, 0.35)';
+              ctxW.lineWidth = 1;
+              for (var row = 1; row <= 3; row++) {
+                var tY = row / 4;
+                ctxW.beginPath();
+                ctxW.moveTo(pts[0].x + (pts[3].x - pts[0].x) * tY, pts[0].y + (pts[3].y - pts[0].y) * tY);
+                ctxW.lineTo(pts[1].x + (pts[2].x - pts[1].x) * tY, pts[1].y + (pts[2].y - pts[1].y) * tY);
+                ctxW.stroke();
+              }
+
+              // 5. Delicate plaster crack (faintly catches gold resonance when shimmering)
+              if (b.cracks && b.cracks.length > 0) {
+                var ck = b.cracks[0];
+                var cY0 = pts[0].y + (pts[3].y - pts[0].y) * (ck.y0 / h);
+                var cY1 = pts[0].y + (pts[3].y - pts[0].y) * (ck.y1 / h);
+                var cX0 = pts[0].x + (pts[1].x - pts[0].x) * ck.relZ;
+                var cX1 = cX0 + (pts[1].x - pts[0].x) * ck.slant;
+                ctxW.strokeStyle = bShimmer > 0.15 ? 'rgba(225, 185, 95, ' + (0.25 + bShimmer * 0.4).toFixed(2) + ')' : 'rgba(6, 9, 14, 0.6)';
+                ctxW.lineWidth = 1;
+                ctxW.beginPath();
+                ctxW.moveTo(cX0, cY0);
+                ctxW.lineTo(cX0 + 3, (cY0 + cY1) * 0.5);
+                ctxW.lineTo(cX1, cY1);
+                ctxW.stroke();
+              }
+            }
+
+            ctxW.restore();
+          }
+        });
         if (swProj) {
           wallAvgDepth = swProj.avgDepth;
           polys.push({ avgDepth: swProj.avgDepth, draw: swProj.draw, color: swQuad.color });
         }
       }
+
       // Camera-facing near end wall (z + d)
       if (Camera.eye.z > z + d) {
         var neQuad = this.makeQuad(
@@ -1067,9 +1875,15 @@
           Vec3.create(x, CONFIG.GROUND_Y + h, z + d),
           endColor
         );
-        var neProj = this.projectPolygon(neQuad.points, neQuad.color, 0);
+        var neProj = this.projectPolygon(neQuad.points, neQuad.color, 0, function(ctxE, pts) {
+          ctxE.fillStyle = endColor;
+          ctxE.beginPath(); ctxE.moveTo(pts[0].x, pts[0].y);
+          for (var p = 1; p < pts.length; p++) ctxE.lineTo(pts[p].x, pts[p].y);
+          ctxE.closePath(); ctxE.fill();
+        });
         if (neProj) polys.push({ avgDepth: neProj.avgDepth, draw: neProj.draw, color: neQuad.color });
       }
+
       // Far end wall (z) only when camera is behind it
       if (Camera.eye.z < z) {
         var feQuad = this.makeQuad(
@@ -1082,9 +1896,10 @@
         var feProj = this.projectPolygon(feQuad.points, feQuad.color, 0);
         if (feProj) polys.push({ avgDepth: feProj.avgDepth, draw: feProj.draw, color: feQuad.color });
       }
+
       // Roof only when camera is above building height
       if (Camera.eye.y > CONFIG.GROUND_Y + h) {
-        var roofColor = lerpColor(b.color, '#000000', 0.5);
+        var roofColor = lerpColor(b.color, '#000000', 0.55);
         var rQuad = this.makeQuad(
           Vec3.create(x, CONFIG.GROUND_Y + h, z),
           Vec3.create(x + d, CONFIG.GROUND_Y + h, z),
@@ -1095,7 +1910,8 @@
         var rProj = this.projectPolygon(rQuad.points, rQuad.color, 0);
         if (rProj) polys.push({ avgDepth: rProj.avgDepth, draw: rProj.draw, color: rQuad.color });
       }
-      // Recessed windows and traditional Tunisian architectural details along street-facing wall
+
+      // Authentic Tunisian Windows & Horseshoe Arched Doors along street wall
       if (showStreetWall) {
         var win = b.windows;
         var winH = (h / (win.rows + 1)) * 0.45;
@@ -1103,126 +1919,346 @@
         var winZLen = slotZ * 0.55;
         var winXOffset = wallX + (b.side === -1 ? 0.02 : -0.02);
 
-        // Calculate worm proximity warmth for interactive architectural lighting
         var worm = GameState.worm;
         var headPos = worm && worm.segments.length > 0 ? worm.segments[0].pos : null;
 
+        // 1. Traditional Windows with Wrought-Iron Curved Grilles (Rejas) & Mashrabiya
+        var winIdx = 0;
         for (var row = 0; row < win.rows; row++) {
           var wy = CONFIG.GROUND_Y + h * ((row + 0.8) / (win.rows + 1));
           for (var col = 0; col < win.cols; col++) {
             var wz = z + d * 0.12 + col * slotZ;
-            var winColor = b.windowColor;
-            if (headPos) {
-              var dWin = Math.hypot(winXOffset - headPos.x, wz + winZLen * 0.5 - headPos.z);
-              if (dWin < 4.0) {
-                winColor = lerpColor(b.windowColor, '#ffd880', 1 - dWin / 4.0);
-              }
-            }
+            var dWin = headPos ? Math.hypot(winXOffset - headPos.x, wz + winZLen * 0.5 - headPos.z) : 99;
+            var directGlow = dWin < 5.0 ? clamp(1 - dWin / 5.0, 0, 1) : 0;
+            var winThresh = (b.windowThresholds && b.windowThresholds[winIdx] !== undefined) ? b.windowThresholds[winIdx] : 0.35;
+            var wokenGlow = clamp((bAwaken * 1.1 + bHeat * 0.85 - winThresh * 0.55), 0, 1);
+            var winGlow = clamp(Math.max(directGlow, wokenGlow) + bShimmer * 0.35, 0, 1);
+            winIdx++;
+            var wColor = lerpColor(b.windowColor, CONFIG.WINDOW_LIT, winGlow);
+
             var wQuad = this.makeQuad(
               Vec3.create(winXOffset, wy, wz),
               Vec3.create(winXOffset, wy + winH, wz),
               Vec3.create(winXOffset, wy + winH, wz + winZLen),
               Vec3.create(winXOffset, wy, wz + winZLen),
-              winColor
+              wColor
             );
-            var wProj = this.projectPolygon(wQuad.points, wQuad.color, 0);
-            if (wProj) {
-              var winDepth = wallAvgDepth > 0 ? wallAvgDepth - 0.01 : wProj.avgDepth - 0.01;
-              polys.push({ avgDepth: winDepth, draw: wProj.draw, color: winColor });
-            }
+            (function(winColorNow, glowAmt, shimmerAmt) {
+              var wProj = self.projectPolygon(wQuad.points, winColorNow, 0, function(ctxWn, pts) {
+                if (!pts || pts.length < 3) return;
+                // Stone sill & recess
+                ctxWn.fillStyle = '#06080e';
+                ctxWn.beginPath(); ctxWn.moveTo(pts[0].x, pts[0].y);
+                for (var p = 1; p < pts.length; p++) ctxWn.lineTo(pts[p].x, pts[p].y);
+                ctxWn.closePath(); ctxWn.fill();
+
+                // Warm interior candlelight through mashrabiya louvers
+                if (glowAmt > 0.04) {
+                  var flicker = 0.88 + 0.12 * Math.sin((Engine.time || 0) * 3.2 + pts[0].x * 0.1);
+                  ctxWn.fillStyle = 'rgba(245, 175, 68, ' + (glowAmt * 0.78 * flicker).toFixed(2) + ')';
+                  ctxWn.fill();
+                }
+
+                // Curved wrought-iron grille (reja) perimeter frame
+                ctxWn.strokeStyle = glowAmt > 0.25 ? 'rgba(212, 168, 72, ' + (0.35 + glowAmt * 0.45).toFixed(2) + ')' : 'rgba(110, 135, 180, 0.45)';
+                ctxWn.lineWidth = 1.2 + shimmerAmt * 0.8;
+                ctxWn.stroke();
+
+                if (pts.length >= 4) {
+                  // Horizontal wooden shutter slats
+                  ctxWn.strokeStyle = 'rgba(8, 12, 18, 0.75)';
+                  ctxWn.lineWidth = 1;
+                  for (var s = 1; s <= 3; s++) {
+                    var tS = s / 4;
+                    ctxWn.beginPath();
+                    ctxWn.moveTo(pts[0].x + (pts[1].x - pts[0].x) * tS, pts[0].y + (pts[1].y - pts[0].y) * tS);
+                    ctxWn.lineTo(pts[3].x + (pts[2].x - pts[3].x) * tS, pts[3].y + (pts[2].y - pts[3].y) * tS);
+                    ctxWn.stroke();
+                  }
+
+                  // Vertical security bars in perspective
+                  ctxWn.strokeStyle = 'rgba(110, 135, 180, 0.35)';
+                  ctxWn.lineWidth = 0.8;
+                  for (var vb = 1; vb <= 2; vb++) {
+                    var tV = vb / 3;
+                    ctxWn.beginPath();
+                    ctxWn.moveTo(pts[0].x + (pts[3].x - pts[0].x) * tV, pts[0].y + (pts[3].y - pts[0].y) * tV);
+                    ctxWn.lineTo(pts[1].x + (pts[2].x - pts[1].x) * tV, pts[1].y + (pts[2].y - pts[1].y) * tV);
+                    ctxWn.stroke();
+                  }
+                }
+              });
+              if (wProj) {
+                var winDepth = wallAvgDepth > 0 ? wallAvgDepth - 0.01 : wProj.avgDepth - 0.01;
+                polys.push({ avgDepth: winDepth, draw: wProj.draw, color: winColorNow });
+              }
+            })(wColor, winGlow, bShimmer);
           }
         }
 
-        // Add traditional Tunisian horseshoe-arched doorway at ground level (center of building depth)
-        var doorZ = z + d * 0.42;
-        var doorH = h * 0.32;
-        var doorW = winZLen * 1.3;
-        var doorColor = '#163244'; // traditional studded blue wood
+        // 2. Traditional Tunisian Studded Horseshoe Door
+        var doorZ = z + d * (b.doorZRel || 0.42);
+        var doorH = Math.min(3.2, h * 0.35);
+        var doorW = Math.min(2.2, winZLen * 1.35);
+        var dDoor = headPos ? Math.hypot(winXOffset - headPos.x, doorZ + doorW * 0.5 - headPos.z) : 99;
+        var doorProximity = clamp(Math.max(dDoor < 4.5 ? 1 - dDoor / 4.5 : 0, bAwaken * 0.7 + bHeat * 0.8), 0, 1);
+        var doorBaseColor = lerpColor(b.doorColor || CONFIG.TUNIS_BLUE, '#2d79a8', bAwaken * 0.35 + bHeat * 0.25);
+
         var doorQuad = this.makeQuad(
           Vec3.create(winXOffset, CONFIG.GROUND_Y, doorZ),
           Vec3.create(winXOffset, CONFIG.GROUND_Y, doorZ + doorW),
           Vec3.create(winXOffset, CONFIG.GROUND_Y + doorH, doorZ + doorW),
-          Vec3.create(winXOffset, CONFIG.GROUND_Y + doorH, doorZ)
+          Vec3.create(winXOffset, CONFIG.GROUND_Y + doorH, doorZ),
+          doorBaseColor
         );
-        var doorProj = this.projectPolygon(doorQuad.points, doorColor, 0);
-        if (doorProj) {
-          polys.push({ avgDepth: doorProj.avgDepth - 0.015, draw: doorProj.draw, color: doorColor });
-        }
+        (function(dCol, dProx, dAwaken) {
+          var doorProj = self.projectPolygon(doorQuad.points, dCol, 0, function(ctxD, pts) {
+            if (!pts || pts.length < 3) return;
+            // Door base wood
+            ctxD.fillStyle = dCol;
+            ctxD.beginPath(); ctxD.moveTo(pts[0].x, pts[0].y);
+            for (var p = 1; p < pts.length; p++) ctxD.lineTo(pts[p].x, pts[p].y);
+            ctxD.closePath(); ctxD.fill();
 
-        // Add ceramic tile accent band (turquoise frieze) above ground level
+            // Wood grain overlay
+            if (self.textures && self.textures.wood && typeof ctxD.clip === 'function') {
+              ctxD.save();
+              ctxD.clip();
+              ctxD.globalAlpha = 0.5;
+              ctxD.fillStyle = self.textures.wood;
+              ctxD.fill();
+              ctxD.restore();
+            }
+
+            if (pts.length >= 4) {
+              // Warm doorway undercut glow spilling beneath awakened doors
+              if (dAwaken > 0.2 || dProx > 0.25) {
+                var underA = clamp(dAwaken * 0.5 + dProx * 0.45, 0, 0.85);
+                ctxD.strokeStyle = 'rgba(255, 208, 110, ' + underA.toFixed(2) + ')';
+                ctxD.lineWidth = 2.4;
+                ctxD.beginPath(); ctxD.moveTo(pts[0].x, pts[0].y); ctxD.lineTo(pts[1].x, pts[1].y); ctxD.stroke();
+              }
+
+              // Arched Horseshoe Stone Frame (Voussoirs)
+              ctxD.strokeStyle = dProx > 0.25 ? 'rgba(212, 168, 72, ' + (0.35 + dProx * 0.45).toFixed(2) + ')' : 'rgba(100, 125, 175, 0.4)';
+              ctxD.lineWidth = 2.5;
+              ctxD.beginPath();
+              ctxD.moveTo(pts[0].x, pts[0].y);
+              ctxD.lineTo(pts[3].x, pts[3].y);
+              ctxD.lineTo(pts[2].x, pts[2].y);
+              ctxD.lineTo(pts[1].x, pts[1].y);
+              ctxD.stroke();
+
+              // Central vertical division between double leaves
+              var midTopX = (pts[2].x + pts[3].x) * 0.5, midTopY = (pts[2].y + pts[3].y) * 0.5;
+              var midBotX = (pts[0].x + pts[1].x) * 0.5, midBotY = (pts[0].y + pts[1].y) * 0.5;
+              ctxD.strokeStyle = 'rgba(6, 10, 18, 0.85)';
+              ctxD.lineWidth = 1.8;
+              ctxD.beginPath(); ctxD.moveTo(midBotX, midBotY); ctxD.lineTo(midTopX, midTopY); ctxD.stroke();
+
+              // Perspective bilinear interpolation helper across the door quad
+              var interpDoor = function(u, v) {
+                var botX = pts[0].x + (pts[1].x - pts[0].x) * u;
+                var botY = pts[0].y + (pts[1].y - pts[0].y) * u;
+                var topX = pts[3].x + (pts[2].x - pts[3].x) * u;
+                var topY = pts[3].y + (pts[2].y - pts[3].y) * u;
+                return { x: botX + (topX - botX) * v, y: botY + (topY - botY) * v };
+              };
+
+              var doorH_px = Math.max(10, Math.hypot(pts[3].x - pts[0].x, pts[3].y - pts[0].y));
+              var studR = Math.max(1.2, Math.min(4.5, doorH_px * 0.022));
+
+              // Traditional Iron Studs (Clavos) Pattern
+              var studAlpha = 0.65 + dProx * 0.35;
+              ctxD.fillStyle = dProx > 0.2 ? 'rgba(255, 225, 150, ' + studAlpha.toFixed(2) + ')' : 'rgba(18, 22, 32, ' + studAlpha.toFixed(2) + ')';
+
+              // Left & Right leaf rosette circles (stud nail stars)
+              var rosettes = [interpDoor(0.28, 0.58), interpDoor(0.72, 0.58)];
+              for (var rz = 0; rz < rosettes.length; rz++) {
+                var rc = rosettes[rz];
+                ctxD.beginPath(); ctxD.arc(rc.x, rc.y, studR * 1.5, 0, TAU); ctxD.fill();
+                for (var s = 0; s < 6; s++) {
+                  var sAng = s * Math.PI / 3;
+                  var sDist = studR * 3.2;
+                  ctxD.beginPath();
+                  ctxD.arc(rc.x + Math.cos(sAng) * sDist, rc.y + Math.sin(sAng) * sDist, studR, 0, TAU);
+                  ctxD.fill();
+                }
+              }
+
+              // Outer perimeter studs
+              for (var ps = 1; ps <= 5; ps++) {
+                var pV = ps / 6;
+                var pLeft = interpDoor(0.12, pV);
+                var pRight = interpDoor(0.88, pV);
+                ctxD.beginPath(); ctxD.arc(pLeft.x, pLeft.y, studR * 0.8, 0, TAU); ctxD.fill();
+                ctxD.beginPath(); ctxD.arc(pRight.x, pRight.y, studR * 0.8, 0, TAU); ctxD.fill();
+              }
+
+              // Curved wrought-iron ring knocker (khomsa) on right leaf
+              var knockerPos = interpDoor(0.72, 0.38);
+              ctxD.strokeStyle = 'rgba(210, 180, 120, ' + (0.5 + dProx * 0.5) + ')';
+              ctxD.lineWidth = 1.5;
+              ctxD.beginPath();
+              ctxD.arc(knockerPos.x, knockerPos.y, studR * 2.4, 0, TAU);
+              ctxD.stroke();
+            }
+          });
+          if (doorProj) {
+            var doorDepth = wallAvgDepth > 0 ? wallAvgDepth - 0.012 : doorProj.avgDepth - 0.015;
+            polys.push({ avgDepth: doorDepth, draw: doorProj.draw, color: dCol });
+          }
+        })(doorBaseColor, doorProximity, bAwaken);
+
+        // 3. Ceramic Tile Frieze (Qallaline) Band above ground level
         var friezeY = CONFIG.GROUND_Y + h * 0.38;
         var friezeQuad = this.makeQuad(
           Vec3.create(winXOffset, friezeY, z + d * 0.05),
           Vec3.create(winXOffset, friezeY, z + d * 0.95),
-          Vec3.create(winXOffset, friezeY + 0.12, z + d * 0.95),
-          Vec3.create(winXOffset, friezeY + 0.12, z + d * 0.05)
+          Vec3.create(winXOffset, friezeY + 0.14, z + d * 0.95),
+          Vec3.create(winXOffset, friezeY + 0.14, z + d * 0.05)
         );
-        var friezeProj = this.projectPolygon(friezeQuad.points, '#2fb8b0', 0);
-        if (friezeProj) {
-          polys.push({ avgDepth: friezeProj.avgDepth - 0.02, draw: friezeProj.draw, color: '#2fb8b0' });
-        }
+        var friezeGloss = clamp(bHeat * 0.8 + bShimmer + bAwaken * 0.45, 0, 1);
+        (function(fGloss) {
+          var friezeProj = self.projectPolygon(friezeQuad.points, '#269e98', 0, function(ctxF, pts) {
+            if (!pts || pts.length < 3) return;
+            ctxF.fillStyle = lerpColor('#208b88', '#4be2d5', fGloss * 0.45);
+            ctxF.beginPath(); ctxF.moveTo(pts[0].x, pts[0].y);
+            for (var p = 1; p < pts.length; p++) ctxF.lineTo(pts[p].x, pts[p].y);
+            ctxF.closePath(); ctxF.fill();
+
+            if (self.textures && self.textures.zellij && typeof ctxF.clip === 'function') {
+              ctxF.save();
+              ctxF.clip();
+              ctxF.globalAlpha = 0.55 + fGloss * 0.3;
+              ctxF.fillStyle = self.textures.zellij;
+              ctxF.fill();
+              ctxF.restore();
+            }
+            // Enamel gloss border highlight responds to light proximity and pulse shimmer
+            ctxF.strokeStyle = 'rgba(255, 243, 214, ' + (0.22 + fGloss * 0.55).toFixed(2) + ')';
+            ctxF.lineWidth = 1 + fGloss * 0.9;
+            ctxF.stroke();
+          });
+          if (friezeProj) {
+            var friezeDepth = wallAvgDepth > 0 ? wallAvgDepth - 0.018 : friezeProj.avgDepth - 0.02;
+            polys.push({ avgDepth: friezeDepth, draw: friezeProj.draw, color: '#269e98' });
+          }
+        })(friezeGloss);
       }
       return polys;
     },
     makeQuad: function(a, b, c, d, color) { return { points: [a, b, c, d], color: color }; },
 
     renderLighting: function(ctx, gameState) {
+      // 1. Intimate localized worm bioluminescent illumination
       if (gameState.worm && gameState.worm.segments.length > 0) {
         var head = gameState.worm.segments[0];
         var screen = Vec3.create();
         if (Camera.worldToScreen(head.pos, screen)) {
           var reserve = finite(gameState.worm.lightReserve, 1);
           var pal = MetaProgress.getPalette();
-          var radius = Math.max(24, Camera.projectSize(2.6 + reserve * 1.1, screen.w));
+          // Localized radius (~2.2 world units) to prevent washing out the scene
+          var radius = Math.max(18, Camera.projectSize(2.2 + reserve * 0.8, screen.w));
           var grad = ctx.createRadialGradient(screen.x, screen.y, 0, screen.x, screen.y, radius);
-          grad.addColorStop(0, 'rgba(' + pal.glow + ',' + (0.24 + reserve * 0.14).toFixed(2) + ')');
-          grad.addColorStop(0.5, 'rgba(' + pal.glow + ',' + (0.07 + reserve * 0.05).toFixed(2) + ')');
+          grad.addColorStop(0, 'rgba(' + pal.glow + ',' + (0.22 + reserve * 0.10).toFixed(2) + ')');
+          grad.addColorStop(0.45, 'rgba(' + pal.glow + ',' + (0.06 + reserve * 0.04).toFixed(2) + ')');
           grad.addColorStop(1, 'rgba(' + pal.glow + ',0)');
           ctx.globalCompositeOperation = 'lighter';
-          ctx.fillStyle = grad; ctx.fillRect(0, 0, this.width, this.height);
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(screen.x, screen.y, radius, 0, TAU);
+          ctx.fill();
           ctx.globalCompositeOperation = 'source-over';
         }
       }
+
+      // 2. Restrained warm amber lanterns with organic flame flicker
       for (var i = 0; i < World.lights.length; i++) {
         var l = World.lights[i];
+        if (l.dormant) continue;
         var screen = Vec3.create();
         if (Camera.worldToScreen(l.pos, screen)) {
-          var radius = Math.max(16, Camera.projectSize(l.radius * 0.9, screen.w));
+          var radius = Math.max(14, Camera.projectSize(l.radius * 0.75, screen.w));
+          var flickSpeed = l.flickerSpeed || (2.5 + (i % 3) * 0.6);
+          var flick = 0.92 + 0.08 * Math.sin(Engine.time * flickSpeed + i * 1.7) + 0.03 * Math.cos(Engine.time * 4.9);
           var grad = ctx.createRadialGradient(screen.x, screen.y, 0, screen.x, screen.y, radius);
           var r = parseInt(l.color.slice(1,3),16), g = parseInt(l.color.slice(3,5),16), b = parseInt(l.color.slice(5,7),16);
-          grad.addColorStop(0, 'rgba('+r+','+g+','+b+',0.22)');
-          grad.addColorStop(0.5, 'rgba('+r+','+g+','+b+',0.06)');
+          grad.addColorStop(0, 'rgba('+r+','+g+','+b+',' + (0.24 * flick).toFixed(2) + ')');
+          grad.addColorStop(0.4, 'rgba('+r+','+g+','+b+',' + (0.07 * flick).toFixed(2) + ')');
           grad.addColorStop(1, 'rgba('+r+','+g+','+b+',0)');
-          ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = grad; ctx.fillRect(0, 0, this.width, this.height);
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(screen.x, screen.y, radius, 0, TAU);
+          ctx.fill();
           ctx.globalCompositeOperation = 'source-over';
         }
       }
-      // Subtle atmospheric night mood pass
-      var mood = (typeof NewNightManager !== 'undefined' && NewNightManager.nightMood) ? NewNightManager.nightMood : 'Moonlit Clear';
-      if (mood === 'Misty Alley') {
-        var tMist = Engine.time || 0;
-        for (var m = 0; m < 3; m++) {
-          var my = this.height * (0.48 + m * 0.16) + Math.sin(tMist * 0.35 + m * 2.1) * 14;
-          var mg = ctx.createLinearGradient(0, my - 45, 0, my + 45);
-          mg.addColorStop(0, 'rgba(130, 165, 210, 0)');
-          mg.addColorStop(0.5, 'rgba(130, 165, 210, 0.065)');
-          mg.addColorStop(1, 'rgba(130, 165, 210, 0)');
-          ctx.fillStyle = mg;
-          ctx.fillRect(0, my - 45, this.width, 90);
+
+      // 2b. Lit Kanoun braziers warm ember halos
+      if (typeof MedinaBraziers !== 'undefined' && MedinaBraziers.list) {
+        for (var bi = 0; bi < MedinaBraziers.list.length; bi++) {
+          var br = MedinaBraziers.list[bi];
+          if (!br.lit && br.flare <= 0.1) continue;
+          var bScr = Vec3.create();
+          if (Camera.worldToScreen(br.pos, bScr)) {
+            var bRad = Math.max(18, Camera.projectSize(3.6 * (0.85 + br.flare * 0.35), bScr.w));
+            var bFlick = 0.9 + 0.1 * Math.sin(Engine.time * 7.5 + bi * 2.1);
+            var bGrad = ctx.createRadialGradient(bScr.x, bScr.y, 0, bScr.x, bScr.y, bRad);
+            bGrad.addColorStop(0, 'rgba(255, 198, 102, ' + (0.28 * bFlick).toFixed(2) + ')');
+            bGrad.addColorStop(0.45, 'rgba(235, 130, 52, ' + (0.10 * bFlick).toFixed(2) + ')');
+            bGrad.addColorStop(1, 'rgba(235, 130, 52, 0)');
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.fillStyle = bGrad;
+            ctx.beginPath();
+            ctx.arc(bScr.x, bScr.y, bRad, 0, TAU);
+            ctx.fill();
+            ctx.globalCompositeOperation = 'source-over';
+          }
         }
-      } else if (mood === 'Crescent Eclipse') {
-        var vig = ctx.createRadialGradient(this.width * 0.5, this.height * 0.42, this.width * 0.16, this.width * 0.5, this.height * 0.5, Math.max(this.width, this.height) * 0.72);
-        vig.addColorStop(0, 'rgba(47, 184, 176, 0.04)');
-        vig.addColorStop(1, 'rgba(4, 6, 18, 0.34)');
-        ctx.fillStyle = vig;
-        ctx.fillRect(0, 0, this.width, this.height);
-      } else if (mood === 'Firefly Tide') {
-        var fg = ctx.createRadialGradient(this.width * 0.5, this.height * 0.52, 0, this.width * 0.5, this.height * 0.52, Math.max(this.width, this.height) * 0.55);
-        fg.addColorStop(0, 'rgba(212, 168, 72, 0.05)');
-        fg.addColorStop(1, 'rgba(212, 168, 72, 0)');
-        ctx.fillStyle = fg;
-        ctx.fillRect(0, 0, this.width, this.height);
       }
+
+      // 2c. Awakened FountainJets turquoise water shimmer halos
+      if (typeof FountainJets !== 'undefined' && FountainJets.list) {
+        for (var fi = 0; fi < FountainJets.list.length; fi++) {
+          var fj = FountainJets.list[fi];
+          if (fj.surge <= 0.35) continue;
+          var fScr = Vec3.create();
+          if (Camera.worldToScreen(fj.pos, fScr)) {
+            var fRad = Math.max(16, Camera.projectSize(2.8 * fj.surge, fScr.w));
+            var fAlpha = clamp((fj.surge - 0.35) * 0.32, 0, 0.24);
+            var fGrad = ctx.createRadialGradient(fScr.x, fScr.y, 0, fScr.x, fScr.y, fRad);
+            fGrad.addColorStop(0, 'rgba(130, 232, 224, ' + fAlpha.toFixed(2) + ')');
+            fGrad.addColorStop(0.5, 'rgba(47, 184, 176, ' + (fAlpha * 0.35).toFixed(2) + ')');
+            fGrad.addColorStop(1, 'rgba(47, 184, 176, 0)');
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.fillStyle = fGrad;
+            ctx.beginPath();
+            ctx.arc(fScr.x, fScr.y, fRad, 0, TAU);
+            ctx.fill();
+            ctx.globalCompositeOperation = 'source-over';
+          }
+        }
+      }
+
+      // 3. Subtle low-lying nocturnal alley mist & aerial perspective
+      var tMist = Engine.time || 0;
+      var mistY = this.height * 0.56 + Math.sin(tMist * 0.3) * 10;
+      var mg = ctx.createLinearGradient(0, mistY - 35, 0, mistY + 35);
+      mg.addColorStop(0, 'rgba(25, 38, 70, 0)');
+      mg.addColorStop(0.5, 'rgba(25, 38, 70, 0.08)');
+      mg.addColorStop(1, 'rgba(25, 38, 70, 0)');
+      ctx.fillStyle = mg;
+      ctx.fillRect(0, mistY - 35, this.width, 70);
+
+      // 4. Mysterious cinematic Medina perimeter vignette
+      var vig = ctx.createRadialGradient(this.width * 0.5, this.height * 0.48, this.width * 0.22, this.width * 0.5, this.height * 0.48, Math.max(this.width, this.height) * 0.72);
+      vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vig.addColorStop(0.65, 'rgba(4, 7, 16, 0.20)');
+      vig.addColorStop(1, 'rgba(3, 5, 12, 0.48)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, this.width, this.height);
     },
     renderDiagnostics: function(ctx, gameState) {
       if (!CONFIG.ENABLE_DIAGNOSTICS) return;
@@ -1275,8 +2311,9 @@
     proximityHumOsc: null, proximityHumGain: null, lastProximityTarget: null,
     // Secret spiral (5s hold)
     secretSpiralTimer: 0, secretSpiralActive: false, secretSpiralBurst: 0,
-    // Light reserve & harmonic echo combos
+    // Light reserve, momentum & harmonic echo combos
     lightReserve: 1.0, comboCount: 0, comboTimer: 0, bestCombo: 0, comboFlash: 0,
+    velX: 0, velZ: 0, glideSpeed: 0, inertiaX: 0, inertiaZ: 0, movePhase: 0, memoryTrailTimer: 0,
     GATHER_SPEED: 25 * 0.01, GATHER_DELAY: 0.45, GATHER_FILL_TIME: 1.1,
     MIN_PULSE_ENERGY: 0.35, PULSE_RADIUS: 8, PULSE_DURATION: 0.7,
     init: function() {
@@ -1305,6 +2342,8 @@
       this.stopProximityHum();
       this.secretSpiralTimer = 0; this.secretSpiralActive = false; this.secretSpiralBurst = 0;
       this.lightReserve = 1.0; this.comboCount = 0; this.comboTimer = 0; this.bestCombo = 0; this.comboFlash = 0;
+      this.velX = 0; this.velZ = 0; this.glideSpeed = 0; this.inertiaX = 0; this.inertiaZ = 0;
+      this.movePhase = 0; this.memoryTrailTimer = 0;
     },
     applyPalette: function() {
       var pal = (typeof MetaProgress !== 'undefined' && MetaProgress.getPalette) ? MetaProgress.getPalette() : CONFIG.PALETTES.gold;
@@ -1339,22 +2378,53 @@
       if (World && World.resolveCollision) World.resolveCollision(this.targetPos, 0.35);
     },
     update: function(dt, input) {
+      input = input || {};
+      var keys = input.keys || {};
+      var kx = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
+      var kz = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
+      var keyMoving = (kx !== 0 || kz !== 0);
+      if (keyMoving) {
+        var kLen = Math.hypot(kx, kz) || 1;
+        this.setTarget(this.targetPos.x + (kx / kLen) * 5.6 * dt, this.targetPos.z + (kz / kLen) * 5.6 * dt);
+        this.inertiaX = 0;
+        this.inertiaZ = 0;
+      }
+
       if (input.down && performance.now() - input.lastMoveTime > 60) {
         input.speed = 0;
       }
-      var speed = input.speed || 0; var stillSpeed = this.GATHER_SPEED;
+      var effectiveDown = !!(input.down || input.keySpaceDown);
+      var speed = input.keySpaceDown ? 0 : (keyMoving ? 1.5 : (input.speed || 0));
+      var stillSpeed = this.GATHER_SPEED;
       var prevState = this.state;
-      if (input.down) {
+
+      if (effectiveDown) {
         if (this.state === 'GATHER') { if (speed >= stillSpeed) { this.state = 'FLOW'; this.energy = 0; this.gatherTimer = 0; } }
         else { if (speed < stillSpeed) { this.gatherTimer += dt; if (this.gatherTimer >= this.GATHER_DELAY) { this.state = 'GATHER'; this.energy = 0; this.gatherTimer = 0; } } else this.gatherTimer = 0; }
       } else this.gatherTimer = 0;
       if (this.state === 'GATHER') this.energy = Math.min(1, this.energy + dt / this.GATHER_FILL_TIME);
       else this.energy = Math.max(0, this.energy - dt * 2);
-      if (!input.down && this.wasDown) {
-        if (this.state === 'GATHER' && this.energy >= this.MIN_PULSE_ENERGY) this.emitPulse();
+
+      if (!effectiveDown && this.wasDown) {
+        if (this.state === 'GATHER' && this.energy >= this.MIN_PULSE_ENERGY) {
+          this.emitPulse();
+        } else if (this.state !== 'GATHER' && this.glideSpeed > 0.65) {
+          this.inertiaX = clamp(this.velX * 0.55, -7.5, 7.5);
+          this.inertiaZ = clamp(this.velZ * 0.55, -7.5, 7.5);
+        }
         this.state = 'FLOW'; this.energy = 0; this.gatherTimer = 0;
       }
-      this.wasDown = input.down;
+      this.wasDown = effectiveDown;
+
+      if (effectiveDown) {
+        this.inertiaX *= Math.exp(-dt * 12);
+        this.inertiaZ *= Math.exp(-dt * 12);
+      } else if (!keyMoving && (Math.abs(this.inertiaX) > 0.03 || Math.abs(this.inertiaZ) > 0.03)) {
+        this.setTarget(this.targetPos.x + this.inertiaX * dt, this.targetPos.z + this.inertiaZ * dt);
+        var damp = Math.exp(-dt * 4.2);
+        this.inertiaX *= damp;
+        this.inertiaZ *= damp;
+      }
 
       // GATHER audio: chime on entering GATHER state
       if (prevState !== 'GATHER' && this.state === 'GATHER') {
@@ -1382,7 +2452,7 @@
       this.updateProximityHum(dt);
 
       // Secret spiral: 5s continuous hold (distinct from GATHER)
-      if (input.down && input.speed < this.GATHER_SPEED) {
+      if (effectiveDown && speed < this.GATHER_SPEED) {
         this.secretSpiralTimer += dt;
         if (!this.secretSpiralActive && this.secretSpiralTimer >= 5.0) {
           this.secretSpiralActive = true;
@@ -1413,26 +2483,58 @@
       }
       if (nearLightSource || this.state === 'GATHER') {
         this.lightReserve = Math.min(1, this.lightReserve + dt * 0.24);
-      } else if (speed >= this.GATHER_SPEED && input.down) {
+      } else if (speed >= this.GATHER_SPEED && effectiveDown) {
         var eclipseDrain = (typeof NewNightManager !== 'undefined' && NewNightManager.nightMood === 'Crescent Eclipse') ? 0.045 : 0.025;
         this.lightReserve = Math.max(0.32, this.lightReserve - dt * eclipseDrain);
       } else {
         this.lightReserve = Math.min(1, this.lightReserve + dt * 0.06);
       }
 
+      var prevHeadX = this.segments[0].pos.x;
+      var prevHeadZ = this.segments[0].pos.z;
       var smoothRate = CONFIG.WORM_SMOOTH * (0.65 + 0.35 * this.lightReserve);
       var k = 1 - Math.exp(-dt * smoothRate);
       this.segments[0].pos.x += (this.targetPos.x - this.segments[0].pos.x) * k;
       this.segments[0].pos.z += (this.targetPos.z - this.segments[0].pos.z) * k;
       this.segments[0].pos.y = 0.2;
       if (World && World.resolveCollision) World.resolveCollision(this.segments[0].pos, 0.35);
+
+      var safeDt = Math.max(0.001, dt);
+      this.velX = (this.segments[0].pos.x - prevHeadX) / safeDt;
+      this.velZ = (this.segments[0].pos.z - prevHeadZ) / safeDt;
+      this.glideSpeed = Math.hypot(this.velX, this.velZ);
+      this.movePhase += dt * (2.2 + Math.min(8.0, this.glideSpeed * 1.2));
+      this.segments[0].pos.y = 0.2 + Math.sin(this.movePhase * 1.3) * Math.min(0.055, 0.015 + this.glideSpeed * 0.012);
+
+      // Leave gentle ambient wake inside EnvironmentalMemory as you explore
+      if (this.glideSpeed > 0.7 && typeof EnvironmentalMemory !== 'undefined' && EnvironmentalMemory.recordPulse) {
+        this.memoryTrailTimer += dt;
+        if (this.memoryTrailTimer >= 0.42) {
+          this.memoryTrailTimer = 0;
+          EnvironmentalMemory.recordPulse(this.segments[0].pos.x, this.segments[0].pos.z, 0.36);
+        }
+      }
+
       var contractMult = (this.state === 'GATHER') ? CONFIG.WORM_GATHER_CONTRACT : 1;
       var segLen = CONFIG.WORM_SEGMENT_LENGTH * contractMult;
+      var waveAmp = this.state === 'GATHER' ? 0.006 : clamp(this.glideSpeed * 0.009, 0.008, 0.042);
       for (var i = 1; i < this.segments.length; i++) {
         var curr = this.segments[i], prev = this.segments[i-1];
         var dx = prev.pos.x - curr.pos.x, dz = prev.pos.z - curr.pos.z;
         var dist = Math.sqrt(dx*dx + dz*dz);
-        if (dist > segLen) { var pull = (dist - segLen) / dist * 0.8; curr.pos.x += dx * pull; curr.pos.z += dz * pull; }
+        if (dist > segLen) {
+          var pull = (dist - segLen) / dist * 0.8;
+          curr.pos.x += dx * pull;
+          curr.pos.z += dz * pull;
+        }
+        // Subtle organic serpentine lateral shimmer along tail
+        if (dist > 0.01 && waveAmp > 0.01) {
+          var perpX = -dz / dist;
+          var perpZ = dx / dist;
+          var wOffset = Math.sin(this.movePhase - i * 0.48) * waveAmp * dt * 12;
+          curr.pos.x += perpX * wOffset;
+          curr.pos.z += perpZ * wOffset;
+        }
         curr.pos.y += (prev.pos.y - curr.pos.y) * 0.3;
       }
       if (this.pulseCooldown > 0) this.pulseCooldown -= dt;
@@ -1440,7 +2542,7 @@
       var gatherVal = this.state === 'GATHER' ? this.energy : 0;
       for (var g = 0; g < this.segments.length; g++) {
         var falloff = Math.max(0, 1 - g / (this.segments.length * 0.5));
-        this.segments[g].glow = (gatherVal + this.comboFlash * 0.35) * falloff;
+        this.segments[g].glow = (gatherVal + this.comboFlash * 0.35 + Math.min(0.25, this.glideSpeed * 0.05)) * falloff;
       }
 
       // Sample path history for NightArtwork
@@ -1597,6 +2699,33 @@
       ctx.globalCompositeOperation = 'lighter';
 
       var gatherGlow = this.state === 'GATHER' ? this.energy : 0;
+      var pal = (typeof MetaProgress !== 'undefined' && MetaProgress.getPalette) ? MetaProgress.getPalette() : CONFIG.PALETTES.gold;
+
+      // Smooth continuous bioluminescent body spline connecting segments
+      var splinePts = [];
+      for (var si = 0; si < this.segments.length; si++) {
+        var sc = Vec3.create();
+        if (Camera.worldToScreen(this.segments[si].pos, sc)) {
+          splinePts.push(sc);
+        }
+      }
+      if (splinePts.length >= 3) {
+        var baseW = Math.max(3, Camera.projectSize(CONFIG.WORM_HEAD_RADIUS * 1.15, splinePts[0].w));
+        ctx.strokeStyle = 'rgba(' + pal.glow + ',' + (0.24 + gatherGlow * 0.22).toFixed(2) + ')';
+        ctx.lineWidth = clamp(baseW, 3, 22);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(splinePts[0].x, splinePts[0].y);
+        for (var sp = 1; sp < splinePts.length - 1; sp++) {
+          var mx = (splinePts[sp].x + splinePts[sp + 1].x) * 0.5;
+          var my = (splinePts[sp].y + splinePts[sp + 1].y) * 0.5;
+          ctx.quadraticCurveTo(splinePts[sp].x, splinePts[sp].y, mx, my);
+        }
+        var lastS = splinePts[splinePts.length - 1];
+        ctx.lineTo(lastS.x, lastS.y);
+        ctx.stroke();
+      }
 
       for (var i = this.segments.length - 1; i >= 0; i--) {
         var seg = this.segments[i]; var screen = Vec3.create();
@@ -1622,7 +2751,7 @@
         }
       }
 
-      // GATHER energy ring + Secret Spiral charge visual
+      // GATHER energy ring + swirling convergence filaments + Secret Spiral charge visual
       if (this.state === 'GATHER' && this.segments.length > 0) {
         var headScreen = Vec3.create();
         if (Camera.worldToScreen(this.segments[0].pos, headScreen)) {
@@ -1633,6 +2762,18 @@
           ctx.beginPath();
           ctx.arc(headScreen.x, headScreen.y, baseRingR, -Math.PI / 2, -Math.PI / 2 + TAU * this.energy);
           ctx.stroke();
+
+          // Orbiting gather filaments converging toward worm head
+          var tNow = Engine.time || 0;
+          for (var f = 0; f < 3; f++) {
+            var orbA = tNow * 3.4 + (f * TAU / 3);
+            var orbR = baseRingR * (1.28 - this.energy * 0.35);
+            ctx.fillStyle = ready ? 'rgba(255,243,214,0.75)' : 'rgba(47,184,176,0.65)';
+            ctx.beginPath();
+            ctx.arc(headScreen.x + Math.cos(orbA) * orbR, headScreen.y + Math.sin(orbA) * orbR, 2.2, 0, TAU);
+            ctx.fill();
+          }
+
           if (this.secretSpiralTimer > 1.5 && this.secretSpiralTimer < 5.0) {
             var sp = (this.secretSpiralTimer - 1.5) / 3.5;
             ctx.strokeStyle = 'rgba(212,168,72,' + (0.25 + sp * 0.5) + ')';
@@ -1698,6 +2839,7 @@
   var Input = {
     down: false, id: null, screenX: 0, screenY: 0, worldX: 0, worldZ: 0,
     speed: 0, lastMoveTime: 0, lastX: 0, lastY: 0, hasInteracted: false,
+    keys: {}, keySpaceDown: false,
     initialized: false,
     // Triple-tap for debug overlay (bottom-left corner)
     tapCount: 0, lastTapTime: 0, lastTapX: 0, lastTapY: 0,
@@ -1709,7 +2851,25 @@
         this.worldZ = groundPos.z;
       }
     },
-    init: function() { recordInit('inputInit'); if (this.initialized) return; this.initialized = true; var canvas = document.getElementById('game'); canvas.addEventListener('pointerdown', function(e) {
+    init: function() { recordInit('inputInit'); if (this.initialized) return; this.initialized = true;
+      window.addEventListener('keydown', function(e) {
+        if (GameState && (GameState.archiveOpen || GameState.phase !== 'PLAYING')) return;
+        if (!Audio.initialized) Audio.init();
+        Audio.resume();
+        Input.hasInteracted = true;
+        Input.keys[e.code] = true;
+        if (e.code === 'Space') {
+          Input.keySpaceDown = true;
+          e.preventDefault();
+        }
+      });
+      window.addEventListener('keyup', function(e) {
+        Input.keys[e.code] = false;
+        if (e.code === 'Space') {
+          Input.keySpaceDown = false;
+        }
+      });
+      var canvas = document.getElementById('game'); canvas.addEventListener('pointerdown', function(e) {
         if (!Audio.initialized) Audio.init();
         Audio.resume();
         Input.hasInteracted = true;
@@ -1970,8 +3130,41 @@
     lastPulseStrength: 0,
     sustainedEnergyTimer: 0,
     pulseHits: 0,
+    extras: [],
+    extraCooldwn: 0,
     initialized: false,
-    init: function() { if (this.initialized) return; this.initialized = true; console.log('[MetalCan] Initialized at', this.pos.x, this.pos.z); },
+    initExtras: function() {
+      var specs = [
+        { id: 'can_south', x: 2.1, z: -17.2, r: 0.26, h: 0.44, pitch: 440, tone: '#586073' },
+        { id: 'can_mid_e', x: 1.9, z: -3.2, r: 0.25, h: 0.42, pitch: 520, tone: '#685549' },
+        { id: 'can_sabat', x: -1.7, z: 4.8, r: 0.28, h: 0.48, pitch: 380, tone: '#4e586c' },
+        { id: 'can_north', x: 2.2, z: 14.5, r: 0.24, h: 0.40, pitch: 580, tone: '#6a5b48' },
+        { id: 'can_court_w', x: -4.4, z: 32.8, r: 0.29, h: 0.50, pitch: 360, tone: '#545c70' },
+        { id: 'can_court_e', x: 5.8, z: 41.2, r: 0.27, h: 0.46, pitch: 470, tone: '#6b5642' },
+        { id: 'can_chamber', x: -2.9, z: 54.8, r: 0.26, h: 0.45, pitch: 495, tone: '#495268' }
+      ];
+      this.extras = [];
+      for (var i = 0; i < specs.length; i++) {
+        var sp = specs[i];
+        this.extras.push({
+          id: sp.id,
+          pos: Vec3.create(sp.x, sp.h * 0.5, sp.z),
+          vx: 0, vz: 0,
+          radius: sp.r, height: sp.h,
+          pitch: sp.pitch, tone: sp.tone,
+          state: 'SLEEPING',
+          proximity: 0, pulseResponse: 0, wobble: 0,
+          rollOffset: 0, rollVelocity: 0,
+          nudgeCooldown: 0
+        });
+      }
+    },
+    awakenedExtrasCount: function() {
+      var n = 0;
+      for (var i = 0; i < this.extras.length; i++) if (this.extras[i].state === 'AWAKENED') n++;
+      return n;
+    },
+    init: function() { if (this.initialized) return; this.initialized = true; this.initExtras(); console.log('[MetalCan] Initialized at', this.pos.x, this.pos.z, 'with', this.extras.length, 'scattered cans'); },
     reset: function() {
       this.pos = Vec3.create(CONFIG.CAN_POS.x, CONFIG.CAN_HEIGHT/2, CONFIG.CAN_POS.z);
       this.state = 'SLEEPING';
@@ -1983,27 +3176,64 @@
       this.lastPulseStrength = 0;
       this.sustainedEnergyTimer = 0;
       this.pulseHits = 0;
+      this.initExtras();
+    },
+    updateSingleCan: function(c, dt, head, wormSpeed, isPrimary) {
+      var dx = head ? (head.pos.x - c.pos.x) : 99;
+      var dz = head ? (head.pos.z - c.pos.z) : 99;
+      var dist = Math.sqrt(dx * dx + dz * dz);
+      var targetProximity = (dist < this.interactionRadius) ? 1 - dist / this.interactionRadius : 0;
+      c.proximity += (targetProximity - c.proximity) * dt * CONFIG.PROXIMITY_FADE_SPEED;
+
+      if (c.nudgeCooldown > 0) c.nudgeCooldown = Math.max(0, c.nudgeCooldown - dt);
+
+      // Physical brush nudge when worm glides closely past a can
+      if (head && dist < (c.radius + 0.65) && wormSpeed > 0.45 && c.nudgeCooldown <= 0) {
+        var nx = dist > 0.01 ? -dx / dist : 0.6;
+        var nz = dist > 0.01 ? -dz / dist : 0.8;
+        c.vx = clamp((c.vx || 0) + nx * Math.min(3.5, 1.2 + wormSpeed * 0.4), -3.8, 3.8);
+        c.vz = clamp((c.vz || 0) + nz * Math.min(3.5, 1.2 + wormSpeed * 0.4), -3.8, 3.8);
+        c.rollVelocity += (nx >= 0 ? 1 : -1) * 1.3;
+        c.pulseResponse = Math.max(c.pulseResponse, 0.65);
+        c.nudgeCooldown = 0.45;
+        if (Audio && Audio.playTone) Audio.playTone(c.pitch || 420, 0.22, 'triangle', 0.09);
+        if (typeof triggerHaptic === 'function') triggerHaptic(8);
+        if (Sparks) Sparks.spawn(c.pos.x, c.pos.z, 2, 1.1);
+        if (!isPrimary && c.state !== 'AWAKENED') {
+          c.state = 'AWAKENED';
+          if (DiscoveryManager) DiscoveryManager.recordCelebration('scattered_can', c.id, { position: { x: c.pos.x, z: c.pos.z } });
+        }
+      }
+
+      if (c.pulseResponse > 0) {
+        c.pulseResponse = Math.max(0, c.pulseResponse - dt * 2);
+        c.wobble = Math.sin(Engine.time * 15) * c.pulseResponse * 0.3;
+      } else {
+        c.wobble = 0;
+      }
+
+      // 2D street rolling translation + wall collision bounce
+      if (!isPrimary && (Math.abs(c.vx || 0) > 0.02 || Math.abs(c.vz || 0) > 0.02)) {
+        c.pos.x = clamp(c.pos.x + c.vx * dt, -9.8, 9.8);
+        c.pos.z = clamp(c.pos.z + c.vz * dt, -26, 57);
+        if (World && World.resolveCollision) World.resolveCollision(c.pos, c.radius + 0.12);
+        c.vx *= Math.exp(-dt * 3.2);
+        c.vz *= Math.exp(-dt * 3.2);
+      }
+
+      c.rollVelocity *= 0.9;
+      c.rollOffset += c.rollVelocity * dt;
     },
     update: function(dt) {
       var worm = GameState.worm;
       if (!worm || worm.segments.length === 0) return;
       var head = worm.segments[0];
+      var wormSpeed = worm.glideSpeed || 0;
       var dx = head.pos.x - this.pos.x;
       var dz = head.pos.z - this.pos.z;
       var dist = Math.sqrt(dx*dx + dz*dz);
-      var targetProximity = (dist < this.interactionRadius) ? 1 - dist / this.interactionRadius : 0;
-      this.proximity += (targetProximity - this.proximity) * dt * CONFIG.PROXIMITY_FADE_SPEED;
 
-      if (this.pulseResponse > 0) {
-        this.pulseResponse = Math.max(0, this.pulseResponse - dt * 2);
-        this.wobble = Math.sin(Engine.time * 15) * this.pulseResponse * 0.3;
-      } else {
-        this.wobble = 0;
-      }
-
-      // Rolling physics
-      this.rollVelocity *= 0.9;
-      this.rollOffset += this.rollVelocity * dt;
+      this.updateSingleCan(this, dt, head, wormSpeed, true);
 
       // Personality: Deep Sleeper - track sustained energy
       if (worm && worm.energy > 0.5 && dist < this.interactionRadius * 2) {
@@ -2012,10 +3242,13 @@
         this.sustainedEnergyTimer = Math.max(0, this.sustainedEnergyTimer - dt * 0.5);
       }
 
-      // State transitions (AWAKENED persists for the night)
       if (this.state !== 'AWAKENED') {
         if (this.proximity > 0.45 && this.state === 'SLEEPING') this.state = 'NOTICING';
         else if (this.proximity <= 0.1 && this.state === 'NOTICING') this.state = 'SLEEPING';
+      }
+
+      for (var i = 0; i < this.extras.length; i++) {
+        this.updateSingleCan(this.extras[i], dt, head, wormSpeed, false);
       }
     },
     onResonance: function(event) {
@@ -2026,7 +3259,6 @@
         this.lastPulseStrength = event.data.strength;
         if (dist < this.interactionRadius * 2.2) {
           this.pulseHits++;
-          // Personality: Deep Sleeper - needs sustained energy, strong pulse, or repeated pulses
           var canAwaken = this.sustainedEnergyTimer >= 1.2 || event.data.strength >= 0.6 || this.pulseHits >= 2;
           this.pulseResponse = 1;
           var force = this.pulseForce * event.data.strength * (1 - dist / (this.interactionRadius * 2.2));
@@ -2040,51 +3272,68 @@
             if (DiscoveryManager) DiscoveryManager.recordAwakening('can_awakened', 'metalCan', { position: { x: this.pos.x, z: this.pos.z } });
           }
         }
+        // Scatter pulse push across extra cans
+        for (var i = 0; i < this.extras.length; i++) {
+          var ec = this.extras[i];
+          var edx = ec.pos.x - event.data.pos.x;
+          var edz = ec.pos.z - event.data.pos.z;
+          var edist = Math.sqrt(edx * edx + edz * edz);
+          if (edist < 5.5) {
+            var efall = (1 - edist / 5.5) * event.data.strength;
+            ec.pulseResponse = 1;
+            ec.rollVelocity = 2.0 * efall;
+            ec.vx += (edx / (edist || 1)) * 2.4 * efall;
+            ec.vz += (edz / (edist || 1)) * 2.4 * efall;
+            Audio.playTone(ec.pitch, 0.25, 'triangle', 0.11);
+            if (Worm && Worm.registerEcho) Worm.registerEcho(event.data.strength);
+            if (ec.state !== 'AWAKENED') {
+              ec.state = 'AWAKENED';
+              if (Sparks) Sparks.spawn(ec.pos.x, ec.pos.z, 3, 1.5);
+              if (DiscoveryManager) DiscoveryManager.recordCelebration('scattered_can', ec.id, { position: { x: ec.pos.x, z: ec.pos.z } });
+            }
+          }
+        }
       }
     },
-    render: function(ctx, renderer) {
-      if (!Camera) return;
+    renderSingleCan: function(ctx, c) {
+      if (Math.abs(c.pos.z - Camera.eye.z) > 42) return;
       var screen = Vec3.create();
-      if (!Camera.worldToScreen(this.pos, screen)) return;
-
-      var radius = Camera.projectSize(this.radius, screen.w);
-      var halfH = Camera.projectSize(this.height * 0.5, screen.w);
+      if (!Camera.worldToScreen(c.pos, screen)) return;
+      var radius = Camera.projectSize(c.radius, screen.w);
+      var halfH = Camera.projectSize(c.height * 0.5, screen.w);
       if (radius < 1) return;
 
-      var rollShift = Math.sin(this.rollOffset) * radius * 0.3;
+      var rollShift = Math.sin(c.rollOffset) * radius * 0.3;
       ctx.save();
-      ctx.translate(screen.x + rollShift + this.wobble * 5, screen.y);
+      ctx.translate(screen.x + rollShift + c.wobble * 5, screen.y);
 
-      // Soft ground contact shadow
       ctx.fillStyle = 'rgba(4, 6, 14, 0.45)';
       ctx.beginPath();
-      ctx.ellipse(this.wobble * 3, halfH + 1, radius * 1.15, Math.max(2, radius * 0.35), 0, 0, TAU);
+      ctx.ellipse(c.wobble * 3, halfH + 1, radius * 1.15, Math.max(2, radius * 0.35), 0, 0, TAU);
       ctx.fill();
 
-      // Can body - metallic cylinder
+      var baseMetal = c.tone || CONFIG.CAN_METAL;
       var grad = ctx.createLinearGradient(-radius, 0, radius, 0);
-      grad.addColorStop(0, CONFIG.CAN_METAL);
+      grad.addColorStop(0, baseMetal);
       grad.addColorStop(0.35, CONFIG.CAN_METAL_LIGHT);
       grad.addColorStop(0.65, CONFIG.CAN_METAL_LIGHT);
-      grad.addColorStop(1, CONFIG.CAN_METAL);
+      grad.addColorStop(1, baseMetal);
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.moveTo(-radius, -halfH);
       ctx.lineTo(radius, -halfH);
-      ctx.lineTo(radius + this.wobble * 3, halfH);
-      ctx.lineTo(-radius + this.wobble * 3, halfH);
+      ctx.lineTo(radius + c.wobble * 3, halfH);
+      ctx.lineTo(-radius + c.wobble * 3, halfH);
       ctx.closePath();
       ctx.fill();
 
-      // Bottom & top rims
-      ctx.strokeStyle = this.state === 'AWAKENED' ? CONFIG.PALE_GOLD : CONFIG.CAN_METAL_LIGHT;
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = c.state === 'AWAKENED' ? CONFIG.PALE_GOLD : CONFIG.CAN_METAL_LIGHT;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.ellipse(this.wobble * 3, -halfH, radius * 0.95, Math.max(1.5, radius * 0.25), 0, 0, TAU);
+      ctx.ellipse(c.wobble * 3, -halfH, radius * 0.95, Math.max(1.5, radius * 0.25), 0, 0, TAU);
       ctx.stroke();
 
-      // Awakened / proximity glow
-      var glowAmt = this.state === 'AWAKENED' ? Math.max(0.45, this.proximity) : this.proximity;
+      var glowAmt = c.state === 'AWAKENED' ? Math.max(0.42, c.proximity) : c.proximity;
       if (glowAmt > 0) {
         ctx.globalCompositeOperation = 'lighter';
         var glowGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 2.5);
@@ -2097,10 +3346,9 @@
         ctx.globalCompositeOperation = 'source-over';
       }
 
-      // Pulse response flash
-      if (this.pulseResponse > 0) {
+      if (c.pulseResponse > 0) {
         ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = 'rgba(255,243,214,' + (this.pulseResponse * 0.5) + ')';
+        ctx.fillStyle = 'rgba(255,243,214,' + (c.pulseResponse * 0.5) + ')';
         ctx.beginPath();
         ctx.arc(0, 0, radius * 3, 0, TAU);
         ctx.fill();
@@ -2108,6 +3356,13 @@
       }
 
       ctx.restore();
+    },
+    render: function(ctx, renderer) {
+      if (!Camera) return;
+      this.renderSingleCan(ctx, this);
+      for (var i = 0; i < this.extras.length; i++) {
+        this.renderSingleCan(ctx, this.extras[i]);
+      }
     },
   };
 
@@ -2284,7 +3539,7 @@
     },
   };
 
-  // --- BELL (Immediate) ---
+  // --- BELL (Immediate + Scattered Medina Bells) ---
   var Bell = {
     id: 'bell',
     pos: Vec3.create(CONFIG.BELL_POS.x, CONFIG.BELL_POS.y || 2, CONFIG.BELL_POS.z),
@@ -2298,42 +3553,88 @@
     ringDecay: 0.8,
     // Personality: Immediate - reacts to any pulse >= 0.3
     awakened: false,
+    extras: [],
     initialized: false,
-    init: function() { if (this.initialized) return; this.initialized = true; console.log('[Bell] Initialized at', this.pos.x, this.pos.z); },
+    initExtras: function() {
+      var specs = [
+        { id: 'bell_south_e', x: 2.72, y: 2.35, z: -14.2, wallX: 3.5, r: 0.25, freq: 523.25 },
+        { id: 'bell_mid_e',   x: 2.72, y: 2.38, z: -1.5,  wallX: 3.5, r: 0.26, freq: 587.33 },
+        { id: 'bell_sabat_n', x: -2.72, y: 2.42, z: 12.2, wallX: -3.5, r: 0.27, freq: 392.00 },
+        { id: 'bell_court_e', x: 9.55, y: 2.45, z: 29.5, wallX: 10.5, r: 0.28, freq: 659.25 },
+        { id: 'bell_court_w', x: -9.55, y: 2.40, z: 42.5, wallX: -10.5, r: 0.26, freq: 440.00 },
+        { id: 'bell_passage', x: 1.65, y: 2.25, z: 50.8, wallX: 2.5, r: 0.24, freq: 783.99 }
+      ];
+      this.extras = [];
+      for (var i = 0; i < specs.length; i++) {
+        var sp = specs[i];
+        this.extras.push({
+          id: sp.id,
+          pos: Vec3.create(sp.x, sp.y, sp.z),
+          wallX: sp.wallX,
+          radius: sp.r,
+          freq: sp.freq,
+          state: 'SILENT',
+          swing: 0, swingVelocity: 0,
+          ringIntensity: 0, awakened: false,
+          breezeCooldown: 0
+        });
+      }
+    },
+    awakenedExtrasCount: function() {
+      var n = 0;
+      for (var i = 0; i < this.extras.length; i++) if (this.extras[i].awakened) n++;
+      return n;
+    },
+    init: function() { if (this.initialized) return; this.initialized = true; this.initExtras(); console.log('[Bell] Initialized at', this.pos.x, this.pos.z, 'with', this.extras.length, 'scattered bells'); },
     reset: function() {
       this.state = 'SILENT';
       this.awakened = false;
       this.swing = 0;
       this.swingVelocity = 0;
       this.ringIntensity = 0;
+      this.initExtras();
+    },
+    updateSingleBell: function(b, dt, head, wormSpeed, idx) {
+      var dx = head ? (head.pos.x - b.pos.x) : 99;
+      var dz = head ? (head.pos.z - b.pos.z) : 99;
+      var dist = Math.sqrt(dx * dx + dz * dz);
+      if (b.breezeCooldown > 0) b.breezeCooldown = Math.max(0, b.breezeCooldown - dt);
+
+      // Gentle ambient breeze + wake sway when worm glides closely underneath
+      var breezeTarget = Math.sin((Engine.time || 0) * 1.1 + idx * 1.9) * 0.035;
+      if (head && dist < 2.2 && wormSpeed > 0.65 && b.breezeCooldown <= 0) {
+        b.swingVelocity += (dx >= 0 ? -1 : 1) * clamp(wormSpeed * 0.45, 0.4, 1.5);
+        b.breezeCooldown = 0.7;
+        if (Audio && Audio.playTone) Audio.playTone(b.freq || 493.88, 0.45, 'sine', 0.05);
+      }
+
+      b.swingVelocity -= (b.swing - breezeTarget) * dt * 10;
+      b.swingVelocity *= 0.95;
+      b.swing += b.swingVelocity * dt;
+
+      if (b.ringIntensity > 0) {
+        b.ringIntensity *= Math.pow(this.ringDecay, dt * 60);
+        if (b.ringIntensity < 0.01) { b.ringIntensity = 0; b.state = 'SILENT'; }
+      }
+
+      if (dist < this.interactionRadius && b.state === 'SILENT') b.state = 'RESONATING';
+      else if (dist >= this.interactionRadius && b.state === 'RESONATING') b.state = 'SILENT';
     },
     update: function(dt) {
       var worm = GameState.worm;
       if (!worm || worm.segments.length === 0) return;
       var head = worm.segments[0];
-      var dx = head.pos.x - this.pos.x;
-      var dz = head.pos.z - this.pos.z;
-      var dist = Math.sqrt(dx*dx + dz*dz);
-
-      // Pendulum physics
-      this.swingVelocity -= this.swing * dt * 10;
-      this.swingVelocity *= 0.95;
-      this.swing += this.swingVelocity * dt;
-
-      if (this.ringIntensity > 0) {
-        this.ringIntensity *= Math.pow(this.ringDecay, dt * 60);
-        if (this.ringIntensity < 0.01) { this.ringIntensity = 0; this.state = 'SILENT'; }
+      var speed = worm.glideSpeed || 0;
+      this.updateSingleBell(this, dt, head, speed, 0);
+      for (var i = 0; i < this.extras.length; i++) {
+        this.updateSingleBell(this.extras[i], dt, head, speed, i + 1);
       }
-
-      if (dist < this.interactionRadius && this.state === 'SILENT') this.state = 'RESONATING';
-      else if (dist >= this.interactionRadius && this.state === 'RESONATING') this.state = 'SILENT';
     },
     onResonance: function(event) {
       if (event.type === 'PULSE') {
         var dx = this.pos.x - event.data.pos.x;
         var dz = this.pos.z - event.data.pos.z;
         var dist = Math.sqrt(dx*dx + dz*dz);
-        // Personality: Immediate - reacts to any pulse >= 0.3
         if (dist < this.interactionRadius * 2.5 && event.data.strength >= 0.3) {
           this.ringIntensity = 1;
           this.swingVelocity = event.data.strength * 2.5;
@@ -2345,32 +3646,47 @@
           if (Sparks) Sparks.spawn(this.pos.x, this.pos.z, 2, 1);
           if (DiscoveryManager) DiscoveryManager.recordCelebration('bell_rung', 'bell', { position: { x: this.pos.x, z: this.pos.z } });
         }
+        for (var i = 0; i < this.extras.length; i++) {
+          var eb = this.extras[i];
+          var edx = eb.pos.x - event.data.pos.x;
+          var edz = eb.pos.z - event.data.pos.z;
+          var edist = Math.sqrt(edx * edx + edz * edz);
+          if (edist < 6.8 && event.data.strength >= 0.25) {
+            eb.ringIntensity = 1;
+            eb.swingVelocity = (edx >= 0 ? 1 : -1) * (1.8 + event.data.strength * 2.2);
+            eb.state = 'RINGING';
+            eb.awakened = true;
+            Audio.playTone(eb.freq + event.data.strength * 60, 1.2, 'sine', 0.16);
+            if (Worm && Worm.registerEcho) Worm.registerEcho(event.data.strength);
+            if (Sparks) Sparks.spawn(eb.pos.x, eb.pos.z, 3, 1.3);
+            if (DiscoveryManager) DiscoveryManager.recordCelebration('scattered_bell', eb.id, { position: { x: eb.pos.x, z: eb.pos.z } });
+          }
+        }
       }
     },
-    render: function(ctx, renderer) {
-      if (!Camera) return;
+    renderSingleBell: function(ctx, b, anchorWallX) {
+      if (Math.abs(b.pos.z - Camera.eye.z) > 42) return;
       var screen = Vec3.create();
-      if (!Camera.worldToScreen(this.pos, screen)) return;
-
-      var r = Camera.projectSize(this.radius, screen.w);
+      if (!Camera.worldToScreen(b.pos, screen)) return;
+      var r = Camera.projectSize(b.radius, screen.w);
       if (!isFinite(r) || r < 1) return;
 
-      // Wrought-iron wall bracket connecting left alley wall to hanging bell
+      // Wrought-iron bracket anchoring bell flush to nearest side wall
       var wallAnchor = Vec3.create();
       var armTip = Vec3.create();
       var wallBase = Vec3.create();
-      if (Camera.worldToScreen(Vec3.create(-CONFIG.STREET_WIDTH * 0.5 - 0.5, this.pos.y + this.radius * 1.35, this.pos.z), wallAnchor) &&
-          Camera.worldToScreen(Vec3.create(this.pos.x, this.pos.y + this.radius * 1.35, this.pos.z), armTip)) {
+      if (Camera.worldToScreen(Vec3.create(anchorWallX, b.pos.y + b.radius * 1.18, b.pos.z), wallAnchor) &&
+          Camera.worldToScreen(Vec3.create(b.pos.x, b.pos.y + b.radius * 1.18, b.pos.z), armTip)) {
         ctx.save();
-        ctx.strokeStyle = '#3a3438';
-        ctx.lineWidth = Math.max(1.5, r * 0.14);
+        ctx.strokeStyle = '#252936';
+        ctx.lineWidth = Math.max(1.2, r * 0.14);
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(wallAnchor.x, wallAnchor.y);
         ctx.lineTo(armTip.x, armTip.y);
-        ctx.lineTo(screen.x, screen.y - r * 1.05);
+        ctx.lineTo(screen.x, screen.y - r * 0.92);
         ctx.stroke();
-        if (Camera.worldToScreen(Vec3.create(-CONFIG.STREET_WIDTH * 0.5 - 0.5, this.pos.y + this.radius * 0.3, this.pos.z), wallBase)) {
+        if (Camera.worldToScreen(Vec3.create(anchorWallX, b.pos.y + b.radius * 0.15, b.pos.z), wallBase)) {
           ctx.lineWidth = Math.max(1, r * 0.1);
           ctx.beginPath();
           ctx.moveTo(wallBase.x, wallBase.y);
@@ -2382,9 +3698,8 @@
 
       ctx.save();
       ctx.translate(screen.x, screen.y);
-      ctx.rotate(this.swing);
+      ctx.rotate(b.swing);
 
-      // Bell body
       var grad = ctx.createRadialGradient(-r * 0.25, -r * 0.3, 0, 0, 0, r * 1.2);
       grad.addColorStop(0, CONFIG.BELL_BRONZE_LIGHT);
       grad.addColorStop(0.55, CONFIG.BELL_BRONZE);
@@ -2398,22 +3713,19 @@
       ctx.closePath();
       ctx.fill();
 
-      // Rim highlight
-      ctx.strokeStyle = this.awakened ? CONFIG.PALE_GOLD : CONFIG.BELL_BRONZE_LIGHT;
+      ctx.strokeStyle = b.awakened ? CONFIG.PALE_GOLD : CONFIG.BELL_BRONZE_LIGHT;
       ctx.lineWidth = Math.max(1, r * 0.08);
       ctx.beginPath();
       ctx.moveTo(-r * 0.9, r * 0.85);
       ctx.lineTo(r * 0.9, r * 0.85);
       ctx.stroke();
 
-      // Clapper
-      ctx.fillStyle = this.awakened ? CONFIG.PALE_GOLD : CONFIG.BELL_BRONZE_LIGHT;
+      ctx.fillStyle = b.awakened ? CONFIG.PALE_GOLD : CONFIG.BELL_BRONZE_LIGHT;
       ctx.beginPath();
       ctx.arc(0, r * 0.98, Math.max(2, r * 0.18), 0, TAU);
       ctx.fill();
 
-      // Ring / awakened glow
-      var bellGlow = this.awakened ? Math.max(0.25, this.ringIntensity) : this.ringIntensity;
+      var bellGlow = b.awakened ? Math.max(0.25, b.ringIntensity) : b.ringIntensity;
       if (bellGlow > 0) {
         ctx.globalCompositeOperation = 'lighter';
         var glowGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 3);
@@ -2427,6 +3739,14 @@
       }
 
       ctx.restore();
+    },
+    render: function(ctx, renderer) {
+      if (!Camera) return;
+      this.renderSingleBell(ctx, this, -CONFIG.STREET_WIDTH * 0.5 - 0.5);
+      for (var i = 0; i < this.extras.length; i++) {
+        var eb = this.extras[i];
+        this.renderSingleBell(ctx, eb, eb.wallX);
+      }
     },
   };
 
@@ -2719,7 +4039,7 @@
         var m = this.list[i];
         m.flutterPhase += CONFIG.MOTH_FLUTTER_SPEED * dt;
 
-        // Determine nearest light source
+        // Determine nearest light source (worm head, lit braziers, or ringing bells)
         var nearestLight = null;
         var nearestDist = Infinity;
         if (wormLightPos) {
@@ -2729,6 +4049,24 @@
           if (dist < lightRadius) {
             nearestLight = wormLightPos;
             nearestDist = dist;
+          }
+        }
+        if (typeof MedinaBraziers !== 'undefined' && MedinaBraziers.list) {
+          for (var bi = 0; bi < MedinaBraziers.list.length; bi++) {
+            var br = MedinaBraziers.list[bi];
+            if (!br.lit) continue;
+            var bd = Math.hypot(m.pos.x - br.pos.x, m.pos.z - br.pos.z);
+            if (bd < 6.5 && bd < nearestDist) {
+              nearestLight = br.pos;
+              nearestDist = bd;
+            }
+          }
+        }
+        if (typeof Bell !== 'undefined' && Bell.ringIntensity > 0.25) {
+          var blD = Math.hypot(m.pos.x - Bell.pos.x, m.pos.z - Bell.pos.z);
+          if (blD < 6.0 && blD < nearestDist) {
+            nearestLight = Bell.pos;
+            nearestDist = blD;
           }
         }
 
@@ -2861,6 +4199,7 @@
       var rng = createRNG(0xC0000003);
       this.list = [];
       var positions = [
+        { x: -2.4, z: -15.5 }, { x: 2.4, z: -2.0 }, { x: -2.3, z: 7.5 }, { x: 2.3, z: 18.5 },
         { x: -4, z: 28 }, { x: 4, z: 32 }, { x: -6, z: 36 },
         { x: 2, z: 40 }, { x: -3, z: 44 }, { x: 5, z: 34 },
         { x: -5, z: 48 }, { x: 1, z: 52 }
@@ -3125,6 +4464,17 @@
           lightLevel = Math.max(lightLevel, EnvironmentalMemory.getLightAt(p.baseX, p.baseZ));
         }
 
+        // Check near lit balcony lanterns or walls
+        if (typeof BalconyLanterns !== 'undefined' && BalconyLanterns.list) {
+          for (var bl = 0; bl < BalconyLanterns.list.length; bl++) {
+            var blt = BalconyLanterns.list[bl];
+            if (!blt.lit) continue;
+            var bd = Math.hypot(p.baseX - blt.pos.x, p.baseZ - blt.pos.z);
+            if (bd < 7) lightLevel = Math.max(lightLevel, (1 - bd / 7) * 0.75);
+          }
+        }
+        p.swayPhase += (CONFIG.WALL_PLANT_SWAY_SPEED + lightLevel * 1.4) * dt;
+
         p.targetGrowth = lightLevel * CONFIG.WALL_PLANT_LIGHT_RESPONSE;
         p.growth += (p.targetGrowth - p.growth) * dt * CONFIG.WALL_PLANT_GROWTH_SPEED;
       }
@@ -3164,7 +4514,7 @@
         ctx.translate(screen.x, screen.y);
 
         // Stem
-        ctx.strokeStyle = CONFIG.PLANT_STEM;
+        ctx.strokeStyle = p.growth > 0.45 ? '#35a68a' : CONFIG.PLANT_STEM;
         ctx.lineWidth = 2;
         ctx.lineCap = 'round';
         ctx.beginPath();
@@ -3176,8 +4526,8 @@
         }
         ctx.stroke();
 
-        // Leaves
-        ctx.fillStyle = CONFIG.PLANT_LEAF;
+        // Leaves + bioluminescent bloom buds when warmed
+        ctx.fillStyle = p.growth > 0.45 ? '#4fd1a5' : CONFIG.PLANT_LEAF;
         for (var l = 0; l < p.leafCount; l++) {
           var leafY = -height * (l / p.leafCount) * 0.8;
           var leafSize = (p.growth * 0.5 + 0.5) * height * 0.15;
@@ -3531,8 +4881,19 @@
         if (d.pos.y > 3.6) d.pos.y = 3.6;
         d.glow = Math.max(0, d.glow - dt * 0.8);
         if (head) {
-          var dist = Math.hypot(d.pos.x - head.x, d.pos.z - head.z);
-          if (dist < 5) d.glow = Math.max(d.glow, 1 - dist / 5);
+          var dxW = head.x - d.pos.x;
+          var dzW = head.z - d.pos.z;
+          var dist = Math.hypot(dxW, dzW);
+          if (dist < 5.5) d.glow = Math.max(d.glow, 1 - dist / 5.5);
+          // Gather draws dust motes smoothly into a glowing spiral wake; fast Flow swirls them aside
+          if (worm.state === 'GATHER' && dist < 5.5 && dist > 0.25) {
+            var pull = (1 - dist / 5.5) * (0.6 + (worm.energy || 0) * 1.6) * dt;
+            d.vx += (dxW / dist) * pull - (dzW / dist) * pull * 0.65;
+            d.vz += (dzW / dist) * pull + (dxW / dist) * pull * 0.65;
+          } else if (dist < 2.2 && (worm.glideSpeed || 0) > 1.2 && dist > 0.05) {
+            d.vx += (-dzW / dist) * 0.45 * dt;
+            d.vz += (dxW / dist) * 0.45 * dt;
+          }
         }
       }
     },
@@ -3571,6 +4932,388 @@
     },
   };
   Objects.register('dustMotes', DustMotes);
+
+  /* ============================================================
+     LIVING BRICKS — Moving, Vibrating, Sound-Making Stones
+     ============================================================ */
+  var LivingBricks = {
+    id: 'livingBricks',
+    list: [],
+    initialized: false,
+    soundCooldown: 0,
+    hapticCooldown: 0,
+    discoveryRecorded: false,
+    hijazNotes: [293.66, 311.13, 392.00, 440.00, 466.16, 554.37, 587.33],
+    init: function() {
+      if (this.initialized) return;
+      this.initialized = true;
+      var nightSeed = (typeof NewNightManager !== 'undefined' && NewNightManager.seed) ? (NewNightManager.seed ^ 0xB41C0501) : 0xB41C0501;
+      var rng = createRNG(nightSeed >>> 0);
+      this.list = [];
+      this.soundCooldown = 0;
+      this.hapticCooldown = 0;
+      this.discoveryRecorded = false;
+
+      // 1. Random alley flagstones scattered organically across pavement
+      var alleyCount = 0, safety = 0;
+      while (alleyCount < 34 && safety < 200) {
+        safety++;
+        var zA = -25 + rng() * 49;
+        var xA = (rng() - 0.5) * 5.6;
+        if (Math.abs(xA) < CONFIG.WATER_WIDTH * 0.5 + 0.34) continue;
+        this.list.push({
+          id: 'paver_' + alleyCount, kind: 'paver',
+          x: xA, y: CONFIG.GROUND_Y + 0.008 + rng() * 0.012, z: zA,
+          w: 0.32 + rng() * 0.30, d: 0.34 + rng() * 0.34, h: 0.09,
+          lift: 0, vel: 0, vib: 0, awaken: 0, cooldown: 0,
+          waveDelay: 0, waveImpulse: 0,
+          note: this.hijazNotes[alleyCount % this.hijazNotes.length],
+          toneCol: lerpColor('#131824', '#1d2436', rng())
+        });
+        alleyCount++;
+      }
+
+      // 2. Random protruding ashlar masonry blocks anchored on actual building walls
+      var wbList = (typeof World !== 'undefined' && World.buildings) ? World.buildings : [];
+      var wCount = 0;
+      for (var bi = 0; bi < wbList.length; bi++) {
+        var wb = wbList[bi];
+        var wallFaceX = wb.x + (wb.side === -1 ? wb.depth : 0);
+        var wbDoorZ = wb.z + wb.depth * (wb.doorZRel || 0.42);
+        var perBuilding = wb.z < 46 ? 3 : 2;
+        for (var kB = 0; kB < perBuilding; kB++) {
+          var zOff = 0.4 + rng() * Math.max(0.8, wb.depth - 1.2);
+          var absZ = wb.z + zOff;
+          var yB = (kB === 0 && (absZ < wbDoorZ - 0.4 || absZ > wbDoorZ + 2.5)) ? (0.45 + rng() * 0.9) : (2.95 + rng() * Math.max(0.8, wb.height - 3.6));
+          this.list.push({
+            id: 'wall_' + wCount, kind: 'wallBrick',
+            x: wallFaceX + (wb.side === -1 ? 0.025 : -0.025),
+            y: yB, z: absZ,
+            w: 0.10 + rng() * 0.06, d: 0.44 + rng() * 0.44, h: 0.18 + rng() * 0.14, side: wb.side,
+            lift: 0, vel: 0, vib: 0, awaken: 0, cooldown: 0,
+            waveDelay: 0, waveImpulse: 0,
+            note: this.hijazNotes[(wCount + 1) % this.hijazNotes.length],
+            toneCol: lerpColor(wb.plasterColor || '#384154', '#50576b', rng() * 0.55)
+          });
+          wCount++;
+        }
+      }
+
+      // 3. Random vault & keystone bricks along real Sabat overhead arches
+      var sabats = [ { z0: -12.0, z1: -8.5, archY: 3.92 }, { z0: 8.5, z1: 11.7, archY: 3.92 } ];
+      for (var sb = 0; sb < sabats.length; sb++) {
+        for (var k = 0; k < 6; k++) {
+          var sObj = sabats[sb];
+          var xS = (rng() - 0.5) * (CONFIG.STREET_WIDTH - 1.2);
+          var yS = sObj.archY + 0.12 + rng() * 0.78;
+          var zS = (k % 2 === 0) ? (sObj.z0 - 0.025) : (sObj.z1 + 0.025);
+          this.list.push({
+            id: 'sabat_' + sb + '_' + k, kind: 'sabatBrick',
+            x: xS, y: yS, z: zS,
+            w: 0.44 + rng() * 0.34, d: 0.12, h: 0.20 + rng() * 0.12,
+            lift: 0, vel: 0, vib: 0, awaken: 0, cooldown: 0,
+            waveDelay: 0, waveImpulse: 0,
+            note: this.hijazNotes[(k + sb * 3) % this.hijazNotes.length],
+            toneCol: lerpColor('#343d50', '#485167', rng())
+          });
+        }
+      }
+
+      // 4. Courtyard scattered flagstones & enclosure wall bricks
+      var cCount = 0, cSafe = 0;
+      while (cCount < 22 && cSafe < 180) {
+        cSafe++;
+        var xC = (rng() - 0.5) * (CONFIG.COURTYARD_WIDTH - 2.2);
+        var zC = CONFIG.COURTYARD_Z_START + 1 + rng() * (CONFIG.COURTYARD_Z_END - CONFIG.COURTYARD_Z_START - 2);
+        if (Math.abs(xC) < 3.4 && Math.abs(zC - 37.5) < 3.4) continue;
+        this.list.push({
+          id: 'court_paver_' + cCount, kind: 'paver',
+          x: xC, y: CONFIG.GROUND_Y + 0.01, z: zC,
+          w: 0.38 + rng() * 0.34, d: 0.38 + rng() * 0.34, h: 0.10,
+          lift: 0, vel: 0, vib: 0, awaken: 0, cooldown: 0,
+          waveDelay: 0, waveImpulse: 0,
+          note: this.hijazNotes[(cCount + 2) % this.hijazNotes.length],
+          toneCol: lerpColor('#192132', '#262f42', rng())
+        });
+        cCount++;
+      }
+
+      // 5. Random doorway threshold & water canal rim blocks
+      for (var t = 0; t < 10; t++) {
+        var isRim = t >= 6;
+        var sideT = rng() < 0.5 ? -1 : 1;
+        var zT = -22 + rng() * 44;
+        this.list.push({
+          id: 'trim_' + t, kind: isRim ? 'canalRim' : 'threshold',
+          x: isRim ? sideT * (CONFIG.WATER_WIDTH * 0.5 + 0.25 + rng() * 0.12) : sideT * (2.82 + rng() * 0.22),
+          y: CONFIG.GROUND_Y + 0.02, z: zT,
+          w: isRim ? 0.30 + rng() * 0.14 : 0.48 + rng() * 0.24,
+          d: isRim ? 0.65 + rng() * 0.40 : 0.78 + rng() * 0.42,
+          h: 0.11,
+          lift: 0, vel: 0, vib: 0, awaken: 0, cooldown: 0,
+          waveDelay: 0, waveImpulse: 0,
+          note: this.hijazNotes[(t + 4) % this.hijazNotes.length],
+          toneCol: lerpColor('#182030', '#242c40', rng())
+        });
+      }
+
+      // 6. Hidden Passage & Chamber scattered flagstones & ruin wall blocks
+      for (var hp = 0; hp < 10; hp++) {
+        var inChamber = hp >= 4;
+        var isWallB = hp >= 7;
+        var hpZ = inChamber ? (CONFIG.HIDDEN_CHAMBER_Z - 3.2 + rng() * 6.4) : (CONFIG.PASSAGE_Z_START + 1 + rng() * 6);
+        var hpSide = rng() < 0.5 ? -1 : 1;
+        if (isWallB) {
+          this.list.push({
+            id: 'chamber_wall_' + hp, kind: 'wallBrick',
+            x: hpSide * 5.95, y: 0.6 + rng() * 2.8, z: CONFIG.HIDDEN_CHAMBER_Z - 2.5 + rng() * 4.5,
+            w: 0.12, d: 0.55 + rng() * 0.4, h: 0.22 + rng() * 0.14, side: hpSide,
+            lift: 0, vel: 0, vib: 0, awaken: 0, cooldown: 0,
+            waveDelay: 0, waveImpulse: 0,
+            note: this.hijazNotes[hp % this.hijazNotes.length],
+            toneCol: '#2b3347'
+          });
+        } else {
+          this.list.push({
+            id: 'passage_paver_' + hp, kind: 'paver',
+            x: inChamber ? (rng() - 0.5) * 9.0 : (rng() - 0.5) * 2.1,
+            y: CONFIG.GROUND_Y + 0.012, z: hpZ,
+            w: 0.36 + rng() * 0.26, d: 0.36 + rng() * 0.26, h: 0.10,
+            lift: 0, vel: 0, vib: 0, awaken: 0, cooldown: 0,
+            waveDelay: 0, waveImpulse: 0,
+            note: this.hijazNotes[hp % this.hijazNotes.length],
+            toneCol: '#171e30'
+          });
+        }
+      }
+    },
+    reset: function() {
+      this.initialized = false;
+      this.list = [];
+      this.init();
+    },
+    awakenedCount: function() {
+      var n = 0;
+      for (var i = 0; i < this.list.length; i++) if (this.list[i].awaken >= 0.45) n++;
+      return n;
+    },
+    triggerBrickResponse: function(b, impulse, withSound) {
+      b.vel += impulse;
+      b.vib = Math.min(1, b.vib + 0.55 + impulse * 0.25);
+      b.awaken = Math.min(1, b.awaken + 0.35 + impulse * 0.18);
+      if (withSound && this.soundCooldown <= 0 && typeof Audio !== 'undefined' && Audio.playStoneTap) {
+        Audio.playStoneTap(b.note, clamp(0.03 + impulse * 0.02, 0.025, 0.065));
+        this.soundCooldown = 0.095;
+      }
+      if (this.hapticCooldown <= 0 && typeof triggerHaptic === 'function') {
+        triggerHaptic(6);
+        this.hapticCooldown = 0.15;
+      }
+      if (typeof Sparks !== 'undefined' && Sparks.spawn && Math.random() < 0.32) {
+        Sparks.spawn(b.x, b.z, 1, 0.9);
+      }
+    },
+    update: function(dt) {
+      if (this.soundCooldown > 0) this.soundCooldown = Math.max(0, this.soundCooldown - dt);
+      if (this.hapticCooldown > 0) this.hapticCooldown = Math.max(0, this.hapticCooldown - dt);
+      var worm = (typeof GameState !== 'undefined') ? GameState.worm : null;
+      var head = (worm && worm.segments && worm.segments.length) ? worm.segments[0].pos : null;
+      var speed = worm ? (worm.glideSpeed || 0) : 0;
+      var gathering = (worm && worm.state === 'GATHER') ? clamp(worm.energy || 0, 0, 1) : 0;
+
+      for (var i = 0; i < this.list.length; i++) {
+        var b = this.list[i];
+        if (b.cooldown > 0) b.cooldown = Math.max(0, b.cooldown - dt);
+
+        if (b.waveDelay > 0) {
+          b.waveDelay -= dt;
+          if (b.waveDelay <= 0) {
+            b.waveDelay = 0;
+            this.triggerBrickResponse(b, 1.35 * (b.waveImpulse || 0.7), true);
+            b.waveImpulse = 0;
+          }
+        }
+
+        var targetLift = 0;
+        if (head) {
+          var dist = Math.hypot(head.x - b.x, head.z - b.z);
+          var reactDist = (b.kind === 'wallBrick' || b.kind === 'sabatBrick') ? 3.8 : 2.5;
+          if (dist < reactDist && speed > 0.35 && b.cooldown <= 0) {
+            var imp = clamp(0.55 + speed * 0.12, 0.55, 1.5);
+            this.triggerBrickResponse(b, imp, true);
+            b.cooldown = 0.52;
+          }
+          if (gathering > 0.08 && dist < 5.2) {
+            var gFactor = (1 - dist / 5.2) * gathering;
+            targetLift = 0.15 * gFactor;
+            b.vib = Math.max(b.vib, 0.45 * gFactor);
+            b.awaken = Math.min(1, b.awaken + dt * 0.7 * gFactor);
+          }
+        }
+
+        b.vel += (-62 * (b.lift - targetLift) - 9.2 * b.vel) * dt;
+        b.lift = clamp(b.lift + b.vel * dt, -0.02, 0.34);
+        b.vib = Math.max(0, b.vib - dt * 1.9);
+      }
+
+      if (!this.discoveryRecorded && this.awakenedCount() >= 5) {
+        this.discoveryRecorded = true;
+        if (typeof DiscoveryManager !== 'undefined' && DiscoveryManager.recordAwakening) {
+          DiscoveryManager.recordAwakening('stones_awakened', 'livingBricks', {
+            position: head ? { x: head.x, z: head.z } : { x: 0, z: 0 }
+          });
+        }
+      }
+    },
+    onResonance: function(event) {
+      if (!event || event.type !== 'PULSE' || !event.data || !event.data.pos) return;
+      var p = event.data.pos;
+      var str = finite(event.data.strength, 0.7);
+      var hitAny = false;
+      for (var i = 0; i < this.list.length; i++) {
+        var b = this.list[i];
+        var dist = Math.hypot(b.x - p.x, b.z - p.z);
+        if (dist < 10.5) {
+          hitAny = true;
+          b.waveDelay = Math.max(0.01, dist * 0.045);
+          b.waveImpulse = clamp((1 - dist / 10.5) * str, 0.24, 1.0);
+        }
+      }
+      if (hitAny) {
+        if (typeof Camera !== 'undefined' && Camera.addShake) Camera.addShake(0.09 * str);
+        if (typeof triggerHaptic === 'function') triggerHaptic([12, 20, 14]);
+      }
+    },
+    render: function(ctx, renderer) {
+      if (!Camera || !Renderer) return;
+      var tNow = Engine.time || 0;
+      for (var i = 0; i < this.list.length; i++) {
+        var b = this.list[i];
+        if (Math.abs(b.z - Camera.eye.z) > 29) continue;
+
+        var jitterX = b.vib > 0.02 ? Math.sin(tNow * 68 + i * 1.9) * b.vib * 0.024 : 0;
+        var jitterZ = b.vib > 0.02 ? Math.cos(tNow * 61 + i * 2.3) * b.vib * 0.024 : 0;
+        var glowAmt = clamp(Math.max(b.awaken * 0.75, b.vib, b.lift * 4), 0, 1);
+        var stoneCol = lerpColor(b.toneCol, '#8c724b', glowAmt * 0.65);
+
+        if (b.kind === 'wallBrick') {
+          var jut = b.lift * 0.75;
+          var wallX = b.x + (b.side === -1 ? jut : -jut) + jitterX;
+          var wQuad = [
+            Vec3.create(wallX, b.y, b.z + jitterZ),
+            Vec3.create(wallX, b.y, b.z + b.d + jitterZ),
+            Vec3.create(wallX, b.y + b.h, b.z + b.d + jitterZ),
+            Vec3.create(wallX, b.y + b.h, b.z + jitterZ)
+          ];
+          var wProj = Renderer.projectPolygon(wQuad, stoneCol, 0, function(ctxB, pts) {
+            if (!pts || pts.length < 3) return;
+            ctxB.save();
+            ctxB.globalAlpha = 0.42 + glowAmt * 0.55;
+            ctxB.fillStyle = stoneCol;
+            ctxB.beginPath(); ctxB.moveTo(pts[0].x, pts[0].y);
+            for (var p = 1; p < pts.length; p++) ctxB.lineTo(pts[p].x, pts[p].y);
+            ctxB.closePath(); ctxB.fill();
+            // Subtle mortar shadow & top highlight lip
+            ctxB.strokeStyle = glowAmt > 0.2
+              ? 'rgba(212, 168, 72, ' + (0.22 + glowAmt * 0.48).toFixed(2) + ')'
+              : 'rgba(18, 22, 34, 0.34)';
+            ctxB.lineWidth = 0.9;
+            ctxB.stroke();
+            if (pts.length >= 4) {
+              ctxB.strokeStyle = glowAmt > 0.2 ? 'rgba(255, 224, 145, 0.35)' : 'rgba(130, 145, 175, 0.16)';
+              ctxB.beginPath(); ctxB.moveTo(pts[2].x, pts[2].y); ctxB.lineTo(pts[3].x, pts[3].y); ctxB.stroke();
+            }
+            ctxB.restore();
+          });
+          if (wProj) wProj.draw(ctx);
+          continue;
+        }
+
+        if (b.kind === 'sabatBrick') {
+          var sbZ = b.z + b.lift * 0.5 + jitterZ;
+          var sbQuad = [
+            Vec3.create(b.x + jitterX, b.y, sbZ),
+            Vec3.create(b.x + b.w + jitterX, b.y, sbZ),
+            Vec3.create(b.x + b.w + jitterX, b.y + b.h, sbZ),
+            Vec3.create(b.x + jitterX, b.y + b.h, sbZ)
+          ];
+          var sbProj = Renderer.projectPolygon(sbQuad, stoneCol, 0, function(ctxSB, pts) {
+            if (!pts || pts.length < 3) return;
+            ctxSB.save();
+            ctxSB.globalAlpha = 0.44 + glowAmt * 0.52;
+            ctxSB.fillStyle = stoneCol;
+            ctxSB.beginPath(); ctxSB.moveTo(pts[0].x, pts[0].y);
+            for (var p = 1; p < pts.length; p++) ctxSB.lineTo(pts[p].x, pts[p].y);
+            ctxSB.closePath(); ctxSB.fill();
+            ctxSB.strokeStyle = glowAmt > 0.2
+              ? 'rgba(212, 168, 72, ' + (0.22 + glowAmt * 0.48).toFixed(2) + ')'
+              : 'rgba(18, 22, 34, 0.34)';
+            ctxSB.lineWidth = 0.9;
+            ctxSB.stroke();
+            ctxSB.restore();
+          });
+          if (sbProj) sbProj.draw(ctx);
+          continue;
+        }
+
+        // Ground / threshold / canalRim stone
+        var topY = b.y + Math.max(0, b.lift);
+        var hw = b.w * 0.5, hd = b.d * 0.5;
+        var sx = b.x + jitterX, sz = b.z + jitterZ;
+
+        if (glowAmt > 0.14) {
+          var seamScr = Vec3.create();
+          if (Camera.worldToScreen(Vec3.create(sx, b.y, sz), seamScr)) {
+            var seamR = Math.max(4, Camera.projectSize(Math.max(b.w, b.d) * 0.85, seamScr.w));
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            var sg = ctx.createRadialGradient(seamScr.x, seamScr.y, 0, seamScr.x, seamScr.y, seamR);
+            sg.addColorStop(0, 'rgba(212, 168, 72, ' + (glowAmt * 0.32).toFixed(2) + ')');
+            sg.addColorStop(0.6, 'rgba(47, 184, 176, ' + (glowAmt * 0.12).toFixed(2) + ')');
+            sg.addColorStop(1, 'rgba(212, 168, 72, 0)');
+            ctx.fillStyle = sg;
+            ctx.beginPath(); ctx.arc(seamScr.x, seamScr.y, seamR, 0, TAU); ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        if (b.lift > 0.015) {
+          var sideQuad = [
+            Vec3.create(sx - hw, b.y, sz + hd),
+            Vec3.create(sx + hw, b.y, sz + hd),
+            Vec3.create(sx + hw, topY, sz + hd),
+            Vec3.create(sx - hw, topY, sz + hd)
+          ];
+          var sideProj = Renderer.projectPolygon(sideQuad, '#111622', 0);
+          if (sideProj) sideProj.draw(ctx);
+        }
+
+        var topQuad = [
+          Vec3.create(sx - hw, topY, sz - hd),
+          Vec3.create(sx + hw, topY, sz - hd),
+          Vec3.create(sx + hw, topY, sz + hd),
+          Vec3.create(sx - hw, topY, sz + hd)
+        ];
+        var topProj = Renderer.projectPolygon(topQuad, stoneCol, 0, function(ctxS, pts) {
+          if (!pts || pts.length < 3) return;
+          ctxS.save();
+          ctxS.globalAlpha = 0.42 + glowAmt * 0.56;
+          ctxS.fillStyle = stoneCol;
+          ctxS.beginPath(); ctxS.moveTo(pts[0].x, pts[0].y);
+          for (var p = 1; p < pts.length; p++) ctxS.lineTo(pts[p].x, pts[p].y);
+          ctxS.closePath(); ctxS.fill();
+          ctxS.strokeStyle = glowAmt > 0.18
+            ? 'rgba(255, 224, 145, ' + (0.20 + glowAmt * 0.50).toFixed(2) + ')'
+            : 'rgba(10, 14, 22, 0.34)';
+          ctxS.lineWidth = 0.9;
+          ctxS.stroke();
+          ctxS.restore();
+        });
+        if (topProj) topProj.draw(ctx);
+      }
+    }
+  };
+  Objects.register('livingBricks', LivingBricks);
 
   /* ============================================================
      ENHANCED EXPLORATION SYSTEMS: Wall Murals, Balcony Lanterns,
@@ -4029,6 +5772,548 @@
   Objects.register('balconyLanterns', BalconyLanterns);
   Objects.register('passageGate', PassageGate);
   Objects.register('dawnAltar', DawnAltar);
+
+  /* ============================================================
+     NEW LIVING MEDINA INTERACTIVES:
+     1. MedinaBraziers (Kanoun charcoal braziers with fanning flames & embers)
+     2. DoorKnockers (Khomsa ring knockers spilling golden doorway beams)
+     3. FountainJets (Shadirwan marble fountain & Sabil spouts with water arcs)
+     ============================================================ */
+  var MedinaBraziers = {
+    id: 'medinaBraziers',
+    list: [],
+    initialized: false,
+    init: function() {
+      if (this.initialized) return;
+      this.initialized = true;
+      var specs = [
+        { id: 'brazier_alley_s', x: -2.55, z: -18.5, note: 220.00 },
+        { id: 'brazier_alley_m', x: 2.55,  z: 1.2,   note: 246.94 },
+        { id: 'brazier_court_w', x: -6.8,  z: 30.5,  note: 293.66 },
+        { id: 'brazier_court_e', x: 6.5,   z: 36.8,  note: 329.63 },
+        { id: 'brazier_court_n', x: 0.0,   z: 46.2,  note: 392.00 }
+      ];
+      this.list = [];
+      for (var i = 0; i < specs.length; i++) {
+        var s = specs[i];
+        this.list.push({
+          id: s.id,
+          pos: Vec3.create(s.x, 0.28, s.z),
+          note: s.note,
+          heat: 0.15,
+          lit: false,
+          flare: 0,
+          embers: [],
+          fanCooldown: 0
+        });
+      }
+    },
+    reset: function() {
+      this.initialized = false;
+      this.list = [];
+      this.init();
+    },
+    litCount: function() {
+      var c = 0;
+      for (var i = 0; i < this.list.length; i++) if (this.list[i].lit) c++;
+      return c;
+    },
+    ignite: function(b, boost) {
+      var wasLit = b.lit;
+      b.lit = true;
+      b.heat = Math.min(1, Math.max(b.heat, 0.85) + (boost || 0));
+      b.flare = 1.0;
+      for (var k = 0; k < 6; k++) {
+        if (b.embers.length < 18) {
+          var ang = Math.random() * TAU;
+          b.embers.push({
+            x: b.pos.x + Math.cos(ang) * 0.15,
+            y: b.pos.y + 0.18,
+            z: b.pos.z + Math.sin(ang) * 0.15,
+            vx: (Math.random() - 0.5) * 0.45,
+            vy: 0.65 + Math.random() * 0.75,
+            vz: (Math.random() - 0.5) * 0.45,
+            life: 1.0 + Math.random() * 1.1,
+            maxLife: 2.1
+          });
+        }
+      }
+      if (!wasLit) {
+        if (typeof Audio !== 'undefined' && Audio.playTone) {
+          Audio.playTone(b.note, 0.8, 'triangle', 0.12);
+          Audio.playTone(b.note * 1.5, 0.9, 'sine', 0.08, 0.06);
+        }
+        if (typeof triggerHaptic === 'function') triggerHaptic(14);
+        if (Sparks) Sparks.spawn(b.pos.x, b.pos.z, 4, 1.6);
+        if (DiscoveryManager) {
+          DiscoveryManager.recordAwakening('brazier_lit', b.id, { position: { x: b.pos.x, z: b.pos.z } });
+        }
+      }
+    },
+    update: function(dt) {
+      var worm = GameState.worm;
+      var head = (worm && worm.segments.length) ? worm.segments[0].pos : null;
+      var speed = worm ? (worm.glideSpeed || 0) : 0;
+
+      for (var i = 0; i < this.list.length; i++) {
+        var b = this.list[i];
+        if (b.flare > 0) b.flare = Math.max(0, b.flare - dt * 1.8);
+        if (b.fanCooldown > 0) b.fanCooldown = Math.max(0, b.fanCooldown - dt);
+
+        if (head) {
+          var dist = Math.hypot(head.x - b.pos.x, head.z - b.pos.z);
+          if (dist < 2.3) {
+            if (worm.lightReserve !== undefined) {
+              worm.lightReserve = Math.min(1, worm.lightReserve + dt * (b.lit ? 0.35 : 0.12));
+            }
+            if ((speed > 0.65 || (worm.state === 'GATHER' && worm.energy > 0.35)) && b.fanCooldown <= 0) {
+              this.ignite(b, 0.25);
+              b.fanCooldown = 0.65;
+            }
+          }
+        }
+
+        if (b.lit) {
+          b.heat = 0.78 + 0.22 * Math.sin((Engine.time || 0) * 4.2 + i * 1.3);
+          if (Math.random() < dt * 4.5 && b.embers.length < 16) {
+            b.embers.push({
+              x: b.pos.x + (Math.random() - 0.5) * 0.22,
+              y: b.pos.y + 0.16,
+              z: b.pos.z + (Math.random() - 0.5) * 0.22,
+              vx: (Math.random() - 0.5) * 0.28,
+              vy: 0.45 + Math.random() * 0.55,
+              vz: (Math.random() - 0.5) * 0.28,
+              life: 0.9 + Math.random() * 0.9,
+              maxLife: 1.8
+            });
+          }
+        } else {
+          b.heat = 0.14 + 0.06 * Math.sin((Engine.time || 0) * 2.1 + i);
+        }
+
+        for (var e = b.embers.length - 1; e >= 0; e--) {
+          var em = b.embers[e];
+          em.life -= dt;
+          if (em.life <= 0) { b.embers.splice(e, 1); continue; }
+          em.x += (em.vx + Math.sin((Engine.time || 0) * 3 + e) * 0.12) * dt;
+          em.y += em.vy * dt;
+          em.z += em.vz * dt;
+        }
+      }
+    },
+    onResonance: function(event) {
+      if (!event || event.type !== 'PULSE' || !event.data || !event.data.pos) return;
+      for (var i = 0; i < this.list.length; i++) {
+        var b = this.list[i];
+        var dist = Math.hypot(b.pos.x - event.data.pos.x, b.pos.z - event.data.pos.z);
+        if (dist < 6.5) {
+          this.ignite(b, event.data.strength * 0.35);
+          if (Worm && Worm.registerEcho) Worm.registerEcho(event.data.strength);
+        }
+      }
+    },
+    render: function(ctx) {
+      if (!Camera) return;
+      for (var i = 0; i < this.list.length; i++) {
+        var b = this.list[i];
+        if (Math.abs(b.pos.z - Camera.eye.z) > 42) continue;
+        var scr = Vec3.create();
+        if (!Camera.worldToScreen(b.pos, scr)) continue;
+        var r = Camera.projectSize(0.38, scr.w);
+        if (!isFinite(r) || r < 1.5) continue;
+
+        ctx.save();
+        ctx.translate(scr.x, scr.y);
+
+        // Ground shadow
+        ctx.fillStyle = 'rgba(4, 6, 12, 0.52)';
+        ctx.beginPath();
+        ctx.ellipse(0, r * 0.72, r * 1.15, Math.max(2, r * 0.35), 0, 0, TAU);
+        ctx.fill();
+
+        // Wrought-iron tripod legs
+        ctx.strokeStyle = '#1b202d';
+        ctx.lineWidth = Math.max(1.2, r * 0.16);
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.55, r * 0.25); ctx.lineTo(-r * 0.75, r * 0.72);
+        ctx.moveTo(r * 0.55, r * 0.25);  ctx.lineTo(r * 0.75, r * 0.72);
+        ctx.moveTo(0, r * 0.28);         ctx.lineTo(0, r * 0.78);
+        ctx.stroke();
+
+        // Hammered copper/brass bowl
+        var bowlGrad = ctx.createLinearGradient(-r, 0, r, 0);
+        bowlGrad.addColorStop(0, '#3a281d');
+        bowlGrad.addColorStop(0.45, b.lit ? '#9e6b35' : '#61442b');
+        bowlGrad.addColorStop(1, '#2b1e16');
+        ctx.fillStyle = bowlGrad;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.95, -r * 0.15);
+        ctx.quadraticCurveTo(0, r * 0.65, r * 0.95, -r * 0.15);
+        ctx.closePath();
+        ctx.fill();
+
+        // Embers & dancing flame
+        ctx.fillStyle = b.lit ? '#ff9d3b' : '#b83c1c';
+        ctx.beginPath();
+        ctx.ellipse(0, -r * 0.15, r * 0.72, Math.max(1.5, r * 0.22), 0, 0, TAU);
+        ctx.fill();
+
+        if (b.lit || b.flare > 0.1) {
+          var fl = clamp(b.heat + b.flare * 0.5, 0.3, 1.3);
+          var flick = Math.sin((Engine.time || 0) * 14 + i) * r * 0.12;
+          ctx.globalCompositeOperation = 'lighter';
+          var fg = ctx.createRadialGradient(flick, -r * 0.55 * fl, 0, 0, -r * 0.3, r * 2.4 * fl);
+          fg.addColorStop(0, 'rgba(255, 240, 175, 0.85)');
+          fg.addColorStop(0.4, 'rgba(240, 145, 50, 0.38)');
+          fg.addColorStop(1, 'rgba(240, 145, 50, 0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(flick * 0.5, -r * 0.4, r * 2.4 * fl, 0, TAU);
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(255, 224, 130, 0.9)';
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.38, -r * 0.16);
+          ctx.quadraticCurveTo(flick, -r * (1.25 * fl), r * 0.38, -r * 0.16);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Rising embers
+        for (var e = 0; e < b.embers.length; e++) {
+          var em = b.embers[e];
+          var eScr = Vec3.create();
+          if (!Camera.worldToScreen(em, eScr)) continue;
+          var eAlpha = clamp(em.life / em.maxLife, 0, 1);
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = 'rgba(255, 195, 95, ' + (eAlpha * 0.85).toFixed(2) + ')';
+          ctx.beginPath();
+          ctx.arc(eScr.x, eScr.y, Math.max(1.2, r * 0.12), 0, TAU);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
+  };
+
+  var DoorKnockers = {
+    id: 'doorKnockers',
+    list: [],
+    initialized: false,
+    init: function() {
+      var wb = (typeof World !== 'undefined' && World.buildings) ? World.buildings : [];
+      if (this.initialized && this.list.length > 0) return;
+      if (wb.length === 0) return;
+      this.initialized = true;
+      var notes = [293.66, 329.63, 392.00, 440.00, 493.88, 523.25];
+      var alleyLeft = [], alleyRight = [], courtB = [];
+      for (var i = 0; i < wb.length; i++) {
+        var b = wb[i];
+        var wallFace = b.x + (b.side === -1 ? b.depth : 0);
+        if (Math.abs(Math.abs(wallFace) - (CONFIG.COURTYARD_WIDTH * 0.5 + 0.5)) < 0.25 &&
+            b.z >= CONFIG.COURTYARD_Z_START && b.z <= CONFIG.COURTYARD_Z_END - 2) {
+          courtB.push(b);
+        } else if (Math.abs(Math.abs(wallFace) - (CONFIG.STREET_WIDTH * 0.5 + 0.5)) < 0.25 &&
+                   b.z >= -26 && b.z <= 22) {
+          if (b.side === -1) alleyLeft.push(b);
+          else alleyRight.push(b);
+        }
+      }
+      var picked = [];
+      if (alleyLeft.length > 0) picked.push(alleyLeft[0]);
+      if (alleyRight.length > 1) picked.push(alleyRight[1]);
+      if (alleyLeft.length > 2) picked.push(alleyLeft[2]);
+      if (alleyRight.length > 3) picked.push(alleyRight[3]);
+      if (courtB.length > 0) picked.push(courtB[0]);
+      if (courtB.length > 2) picked.push(courtB[2]);
+
+      this.list = [];
+      for (var j = 0; j < picked.length; j++) {
+        var bObj = picked[j];
+        var wallFaceX = bObj.x + (bObj.side === -1 ? bObj.depth : 0) + (bObj.side === -1 ? 0.035 : -0.035);
+        var slotZ = (bObj.depth * 0.76) / Math.max(1, (bObj.windows && bObj.windows.cols) ? bObj.windows.cols : 2);
+        var winZLen = slotZ * 0.55;
+        var doorW = Math.min(2.2, winZLen * 1.35);
+        var doorZ = bObj.z + bObj.depth * (bObj.doorZRel || 0.42);
+        var doorH = Math.min(3.2, bObj.height * 0.35);
+        this.list.push({
+          id: 'door_knocker_' + j,
+          pos: Vec3.create(wallFaceX, CONFIG.GROUND_Y + doorH * 0.48, doorZ + doorW * 0.5),
+          side: bObj.side,
+          note: notes[j % notes.length],
+          knocked: false,
+          swing: 0,
+          swingVel: 0,
+          spillGlow: 0,
+          cooldown: 0
+        });
+      }
+    },
+    reset: function() {
+      this.initialized = false;
+      this.list = [];
+      this.init();
+    },
+    knockedCount: function() {
+      var c = 0;
+      for (var i = 0; i < this.list.length; i++) if (this.list[i].knocked) c++;
+      return c;
+    },
+    knock: function(d, strength) {
+      if (d.cooldown > 0) return;
+      d.cooldown = 0.7;
+      var firstTime = !d.knocked;
+      d.knocked = true;
+      d.swingVel = 6.5 * clamp(strength || 0.8, 0.5, 1.4);
+      d.spillGlow = 1.0;
+      if (typeof Audio !== 'undefined' && Audio.initialized) {
+        Audio.playTone(d.note * 0.5, 0.14, 'triangle', 0.14);
+        Audio.playTone(d.note * 1.5, 0.45, 'sine', 0.09, 0.09);
+      }
+      if (typeof triggerHaptic === 'function') triggerHaptic([10, 22, 12]);
+      if (Sparks) Sparks.spawn(d.pos.x + (d.side === -1 ? 0.55 : -0.55), d.pos.z, 4, 1.5);
+      if (firstTime && DiscoveryManager) {
+        DiscoveryManager.recordUnraveling('door_knocked', d.id, { position: { x: d.pos.x, z: d.pos.z } });
+      }
+    },
+    update: function(dt) {
+      var worm = GameState.worm;
+      var head = (worm && worm.segments.length) ? worm.segments[0].pos : null;
+      var speed = worm ? (worm.glideSpeed || 0) : 0;
+
+      for (var i = 0; i < this.list.length; i++) {
+        var d = this.list[i];
+        if (d.cooldown > 0) d.cooldown = Math.max(0, d.cooldown - dt);
+        d.swingVel += (-36 * d.swing - 5.5 * d.swingVel) * dt;
+        d.swing += d.swingVel * dt;
+
+        var targetSpill = d.knocked ? 0.72 : 0;
+        if (head) {
+          var dist = Math.hypot(head.x - d.pos.x, head.z - d.pos.z);
+          if (dist < 2.2 && speed > 0.75 && d.cooldown <= 0) {
+            this.knock(d, 0.85);
+          } else if (dist < 3.5) {
+            targetSpill = Math.max(targetSpill, (1 - dist / 3.5) * 0.35);
+          }
+        }
+        d.spillGlow += (targetSpill - d.spillGlow) * Math.min(1, dt * 3.5);
+      }
+    },
+    onResonance: function(event) {
+      if (!event || event.type !== 'PULSE' || !event.data || !event.data.pos) return;
+      for (var i = 0; i < this.list.length; i++) {
+        var d = this.list[i];
+        var dist = Math.hypot(d.pos.x - event.data.pos.x, d.pos.z - event.data.pos.z);
+        if (dist < 5.5) {
+          this.knock(d, event.data.strength);
+          if (Worm && Worm.registerEcho) Worm.registerEcho(event.data.strength);
+        }
+      }
+    },
+    render: function(ctx) {
+      if (!Camera || !Renderer) return;
+      for (var i = 0; i < this.list.length; i++) {
+        var d = this.list[i];
+        if (Math.abs(d.pos.z - Camera.eye.z) > 40) continue;
+
+        // Warm interior threshold light spill across cobblestones when knocked
+        if (d.spillGlow > 0.05) {
+          var dir = d.side === -1 ? 1 : -1;
+          var spillQuad = [
+            Vec3.create(d.pos.x, CONFIG.GROUND_Y + 0.015, d.pos.z - 0.65),
+            Vec3.create(d.pos.x, CONFIG.GROUND_Y + 0.015, d.pos.z + 0.65),
+            Vec3.create(d.pos.x + dir * 2.25, CONFIG.GROUND_Y + 0.015, d.pos.z + 1.05),
+            Vec3.create(d.pos.x + dir * 2.25, CONFIG.GROUND_Y + 0.015, d.pos.z - 1.05)
+          ];
+          var spillProj = Renderer.projectPolygon(spillQuad, '#ffcf70', 0, function(ctxSp, pts) {
+            if (!pts || pts.length < 3) return;
+            ctxSp.save();
+            ctxSp.globalCompositeOperation = 'lighter';
+            var cx = (pts[0].x + pts[1].x) * 0.5, cy = (pts[0].y + pts[1].y) * 0.5;
+            var farX = pts.length >= 4 ? (pts[2].x + pts[3].x) * 0.5 : pts[2].x;
+            var farY = pts.length >= 4 ? (pts[2].y + pts[3].y) * 0.5 : pts[2].y;
+            if (isFinite(cx) && isFinite(cy) && isFinite(farX) && isFinite(farY)) {
+              var sg = ctxSp.createLinearGradient(cx, cy, farX, farY);
+              sg.addColorStop(0, 'rgba(255, 206, 108, ' + (d.spillGlow * 0.34).toFixed(2) + ')');
+              sg.addColorStop(1, 'rgba(255, 185, 80, 0)');
+              ctxSp.fillStyle = sg;
+            } else {
+              ctxSp.fillStyle = 'rgba(255, 206, 108, ' + (d.spillGlow * 0.22).toFixed(2) + ')';
+            }
+            ctxSp.beginPath(); ctxSp.moveTo(pts[0].x, pts[0].y);
+            for (var p = 1; p < pts.length; p++) ctxSp.lineTo(pts[p].x, pts[p].y);
+            ctxSp.closePath(); ctxSp.fill();
+            ctxSp.restore();
+          });
+          if (spillProj) spillProj.draw(ctx);
+        }
+
+        // Brass Khomsa ring knocker on the door leaf
+        var scr = Vec3.create();
+        if (!Camera.worldToScreen(d.pos, scr)) continue;
+        var r = Camera.projectSize(0.16, scr.w);
+        if (!isFinite(r) || r < 1.4) continue;
+        ctx.save();
+        ctx.translate(scr.x, scr.y);
+        ctx.fillStyle = d.knocked ? '#f2dfb4' : '#9c7d44';
+        ctx.beginPath(); ctx.arc(0, -r * 0.35, Math.max(1.8, r * 0.38), 0, TAU); ctx.fill();
+        ctx.rotate(d.swing * 0.25);
+        ctx.strokeStyle = d.knocked ? '#fff0c4' : '#bfa05e';
+        ctx.lineWidth = Math.max(1.4, r * 0.26);
+        ctx.beginPath(); ctx.arc(0, r * 0.45, Math.max(2.5, r * 0.72), 0, TAU); ctx.stroke();
+        ctx.restore();
+      }
+    }
+  };
+
+  var FountainJets = {
+    id: 'fountainJets',
+    list: [],
+    initialized: false,
+    init: function() {
+      if (this.initialized) return;
+      this.initialized = true;
+      var midZ = (CONFIG.COURTYARD_Z_START + CONFIG.COURTYARD_Z_END) * 0.5;
+      this.list = [
+        { id: 'shadirwan_center', kind: 'shadirwan', pos: Vec3.create(0, 0.38, midZ), surge: 0.25, awakened: false, drops: [], chimeCd: 0 },
+        { id: 'sabil_west', kind: 'sabil', pos: Vec3.create(-3.2, 0.85, -7.0), dir: 1, surge: 0.2, awakened: false, drops: [], chimeCd: 0 },
+        { id: 'sabil_east', kind: 'sabil', pos: Vec3.create(3.2, 0.85, 13.0), dir: -1, surge: 0.2, awakened: false, drops: [], chimeCd: 0 }
+      ];
+    },
+    reset: function() {
+      this.initialized = false;
+      this.list = [];
+      this.init();
+    },
+    triggerSurge: function(f, str) {
+      f.surge = Math.min(1.2, Math.max(f.surge, 0.95));
+      var wasAwake = f.awakened;
+      f.awakened = true;
+      for (var k = 0; k < 8; k++) {
+        if (f.drops.length < 28) {
+          var ang = f.kind === 'shadirwan' ? (k / 8) * TAU + Math.random() * 0.3 : (f.dir > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.5;
+          var hSpd = f.kind === 'shadirwan' ? (0.7 + Math.random() * 0.5) : (1.1 + Math.random() * 0.5);
+          f.drops.push({
+            x: f.pos.x, y: f.pos.y + 0.12, z: f.pos.z,
+            vx: Math.cos(ang) * hSpd,
+            vy: (f.kind === 'shadirwan' ? 1.85 : 0.95) * (0.85 + Math.random() * 0.35),
+            vz: Math.sin(ang) * hSpd,
+            life: 0.85 + Math.random() * 0.45,
+            maxLife: 1.3
+          });
+        }
+      }
+      if (f.chimeCd <= 0 && Audio && Audio.playTone) {
+        Audio.playTone(f.kind === 'shadirwan' ? 659.25 : 587.33, 0.55, 'sine', 0.08);
+        f.chimeCd = 0.45;
+      }
+      if (!wasAwake && DiscoveryManager) {
+        DiscoveryManager.recordAwakening('fountain_awakened', f.id, { position: { x: f.pos.x, z: f.pos.z } });
+      }
+    },
+    update: function(dt) {
+      var worm = GameState.worm;
+      var head = (worm && worm.segments.length) ? worm.segments[0].pos : null;
+      for (var i = 0; i < this.list.length; i++) {
+        var f = this.list[i];
+        if (f.chimeCd > 0) f.chimeCd = Math.max(0, f.chimeCd - dt);
+        f.surge += (0.22 - f.surge) * Math.min(1, dt * 1.4);
+
+        if (head) {
+          var dist = Math.hypot(head.x - f.pos.x, head.z - f.pos.z);
+          if (dist < 3.2) {
+            if (worm.lightReserve !== undefined) worm.lightReserve = Math.min(1, worm.lightReserve + dt * 0.25);
+            if (f.chimeCd <= 0 && (worm.glideSpeed || 0) > 0.5) {
+              this.triggerSurge(f, 0.7);
+            }
+          }
+        }
+
+        // Steady trickle droplets
+        if (Math.random() < dt * (5 + f.surge * 14) && f.drops.length < 24) {
+          var ang = f.kind === 'shadirwan' ? Math.random() * TAU : (f.dir > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.35;
+          var hSpd = f.kind === 'shadirwan' ? (0.45 + f.surge * 0.55) : (0.9 + f.surge * 0.4);
+          f.drops.push({
+            x: f.pos.x, y: f.pos.y + 0.1, z: f.pos.z,
+            vx: Math.cos(ang) * hSpd,
+            vy: (f.kind === 'shadirwan' ? 1.15 : 0.65) + f.surge * 0.9,
+            vz: Math.sin(ang) * hSpd,
+            life: 0.75 + Math.random() * 0.4,
+            maxLife: 1.15
+          });
+        }
+
+        for (var d = f.drops.length - 1; d >= 0; d--) {
+          var dr = f.drops[d];
+          dr.life -= dt;
+          if (dr.life <= 0 || dr.y < CONFIG.GROUND_Y) { f.drops.splice(d, 1); continue; }
+          dr.vy -= 4.2 * dt;
+          dr.x += dr.vx * dt;
+          dr.y += dr.vy * dt;
+          dr.z += dr.vz * dt;
+        }
+      }
+    },
+    onResonance: function(event) {
+      if (!event || event.type !== 'PULSE' || !event.data || !event.data.pos) return;
+      for (var i = 0; i < this.list.length; i++) {
+        var f = this.list[i];
+        var dist = Math.hypot(f.pos.x - event.data.pos.x, f.pos.z - event.data.pos.z);
+        if (dist < 7.5) {
+          this.triggerSurge(f, event.data.strength);
+          if (Worm && Worm.registerEcho) Worm.registerEcho(event.data.strength);
+        }
+      }
+    },
+    render: function(ctx) {
+      if (!Camera) return;
+      for (var i = 0; i < this.list.length; i++) {
+        var f = this.list[i];
+        if (Math.abs(f.pos.z - Camera.eye.z) > 42) continue;
+        var scr = Vec3.create();
+        if (!Camera.worldToScreen(f.pos, scr)) continue;
+        var r = Camera.projectSize(f.kind === 'shadirwan' ? 0.55 : 0.24, scr.w);
+        if (!isFinite(r) || r < 1.2) continue;
+
+        ctx.save();
+        if (f.kind === 'shadirwan') {
+          // Carved octagonal marble fountain pedestal & upper chalice
+          ctx.fillStyle = '#313a4f';
+          ctx.beginPath(); ctx.ellipse(scr.x, scr.y, r * 1.1, r * 0.42, 0, 0, TAU); ctx.fill();
+          ctx.strokeStyle = 'rgba(212, 168, 72, 0.45)';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        } else {
+          // Carved Sabil wall niche plaque
+          ctx.fillStyle = '#263046';
+          ctx.beginPath(); ctx.arc(scr.x, scr.y, r * 1.1, 0, TAU); ctx.fill();
+          ctx.strokeStyle = 'rgba(47, 184, 176, 0.55)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+
+        // Droplet arcs
+        ctx.globalCompositeOperation = 'lighter';
+        for (var d = 0; d < f.drops.length; d++) {
+          var dr = f.drops[d];
+          var dScr = Vec3.create();
+          if (!Camera.worldToScreen(dr, dScr)) continue;
+          var da = clamp(dr.life / dr.maxLife, 0, 1);
+          ctx.fillStyle = 'rgba(130, 232, 224, ' + (da * (0.55 + f.surge * 0.35)).toFixed(2) + ')';
+          ctx.beginPath();
+          ctx.arc(dScr.x, dScr.y, Math.max(1.2, r * 0.16), 0, TAU);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+  };
+
+  Objects.register('medinaBraziers', MedinaBraziers);
+  Objects.register('doorKnockers', DoorKnockers);
+  Objects.register('fountainJets', FountainJets);
 
   /* ============================================================
      RESONANCE CONNECTIONS — Extended Chain
@@ -4926,18 +7211,26 @@
       MetalCan.reset(); InteractiveWindow.reset(); Bell.reset(); HiddenSymbol.reset(); WaterChannel.reset();
       Moths.reset(); NightBlooms.reset(); WallPlants.reset(); EnvironmentalMemory.reset(); PassageGlyphs.reset();
       DustMotes.reset(); Sparks.reset();
+      if (typeof LivingBricks !== 'undefined') LivingBricks.reset();
+      if (typeof World !== 'undefined' && World.resetAwakening) World.resetAwakening();
       if (typeof WallMurals !== 'undefined') WallMurals.reset();
       if (typeof BalconyLanterns !== 'undefined') BalconyLanterns.reset();
       if (typeof PassageGate !== 'undefined') PassageGate.reset();
       if (typeof DawnAltar !== 'undefined') DawnAltar.reset();
+      if (typeof MedinaBraziers !== 'undefined') MedinaBraziers.reset();
+      if (typeof DoorKnockers !== 'undefined') DoorKnockers.reset();
+      if (typeof FountainJets !== 'undefined') FountainJets.reset();
+      if (document.body && document.body.dataset) document.body.dataset.state = 'playing';
 
       // Apply variation to world
       this.applyWorldVariation();
       if (typeof BalconyLanterns !== 'undefined') BalconyLanterns.syncFromWorld();
 
-      // Reset camera and worm
-      Camera.eye = Vec3.create(0, 2.5, 8);
-      Camera.target = Vec3.create(0, 0.5, 0);
+      // Reset camera and worm to elevated 3/4 view
+      Camera.eye = Vec3.create(1.05, 3.75, 6.9);
+      Camera.target = Vec3.create(0, 0.45, -3.1);
+      Camera.lateralOffset = 1.05;
+      Camera.shakeAmp = 0;
       Camera.updateMatrices();
 
       Worm.init();
@@ -4968,9 +7261,10 @@
         p.growth *= 0.5 + rng() * CONFIG.NEW_NIGHT_PLANT_VARIATION;
       }
 
-      // Vary decoration positions
+      // Vary loose decoration positions (keep spanning sabat bridges and arches anchored)
       for (var i = 0; i < World.decorations.length; i++) {
         var d = World.decorations[i];
+        if (d.type === 'sabat' || d.type === 'arch') continue;
         d.x += (rng() - 0.5) * CONFIG.NEW_NIGHT_DECORATION_VARIATION * 2;
         d.z += (rng() - 0.5) * CONFIG.NEW_NIGHT_DECORATION_VARIATION * 2;
       }
@@ -5140,6 +7434,20 @@
       this.playTone(scale[baseIdx], 0.55, 'sine', 0.08, 0);
       this.playTone(scale[baseIdx + 2], 0.65, 'triangle', 0.06, 0.06);
     },
+    playStoneTap: function(freq, gain) {
+      if (!this.initialized || this.muted || this.voices >= this.maxVoices) return;
+      var f = finite(freq, 392);
+      var g = clamp(finite(gain, 0.045), 0.015, 0.09);
+      this.playTone(f * 0.5, 0.14, 'triangle', g, 0);
+      this.playTone(f, 0.18, 'sine', g * 0.65, 0.015);
+    },
+    playCityChime: function(freq, gain) {
+      if (!this.initialized || this.muted || this.voices >= this.maxVoices) return;
+      var f = finite(freq, 440);
+      var g = clamp(finite(gain, 0.055), 0.02, 0.1);
+      this.playTone(f, 0.75, 'sine', g, 0);
+      this.playTone(f * 1.5, 0.55, 'triangle', g * 0.45, 0.05);
+    },
     resume: function() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
     playTone: function(freq, dur, type, gain, when) {
       if (!this.initialized || this.voices >= this.maxVoices) return;
@@ -5290,6 +7598,7 @@
       Moths.init(); NightBlooms.init(); WallPlants.init(); EnvironmentalMemory.init(); PassageGlyphs.init();
       // Initialize Enhanced Exploration systems
       WallMurals.init(); BalconyLanterns.init(); BalconyLanterns.syncFromWorld(); PassageGate.init(); DawnAltar.init();
+      MedinaBraziers.init(); DoorKnockers.init(); FountainJets.init();
       // Initialize Stage 4 systems.
       // Each optional subsystem is wrapped so one failure can never
       // prevent the core game from starting.
@@ -5298,8 +7607,16 @@
       try { NightArtwork.init(); } catch (e) { recordError(e, 'NightArtwork.init'); }
       try { ShareManager.init(); } catch (e) { recordError(e, 'ShareManager.init'); }
       try { NewNightManager.init(); } catch (e) { recordError(e, 'NewNightManager.init'); }
+      if (typeof LivingBricks !== 'undefined') LivingBricks.reset();
+      if (document.body && document.body.dataset) document.body.dataset.state = 'playing';
+      // Register cityWorld alias for city-wide Resonance propagation
+      window.cityWorld = World;
       // Register Resonance connections (propagate chain when objects awaken/activate)
-      Resonance.register('worm', ['metalCan', 'interactiveWindow', 'bell', 'hiddenSymbol', 'waterChannel', 'wallMurals', 'balconyLanterns', 'passageGate', 'dawnAltar']);
+      Resonance.register('worm', ['metalCan', 'interactiveWindow', 'bell', 'hiddenSymbol', 'waterChannel', 'wallMurals', 'balconyLanterns', 'passageGate', 'dawnAltar', 'livingBricks', 'medinaBraziers', 'doorKnockers', 'fountainJets', 'cityWorld']);
+      Resonance.register('livingBricks', ['dustMotes', 'environmentalMemory'], function(data) { return data && data.strength > 0.35; });
+      Resonance.register('medinaBraziers', ['nightBlooms', 'moths', 'wallPlants'], function(data) { return data && data.strength > 0.25; });
+      Resonance.register('fountainJets', ['nightBlooms', 'wallPlants', 'waterChannel'], function(data) { return data && data.strength > 0.25; });
+      Resonance.register('doorKnockers', ['dustMotes', 'environmentalMemory'], function(data) { return data && data.strength > 0.25; });
       Resonance.register('metalCan', ['bell'], function(data) { return data.strength > 0.4 && MetalCan.state === 'AWAKENED'; });
       Resonance.register('bell', ['interactiveWindow'], function(data) { return data.strength > 0.3 && (Bell.awakened || Bell.state === 'RINGING'); });
       Resonance.register('interactiveWindow', ['hiddenSymbol'], function(data) { return data.strength > 0.2 && InteractiveWindow.state === 'LIT'; });
@@ -5328,6 +7645,7 @@
       }
       if (this.phase === 'ENDING') {
         EndingManager.update(dt);
+        if (typeof World !== 'undefined' && World.update) World.update(dt);
         Moths.update(dt);
         NightBlooms.update(dt);
         WallPlants.update(dt);
@@ -5335,8 +7653,13 @@
         DustMotes.update(dt);
         EnvironmentalMemory.update(dt);
         Sparks.update(dt);
+        if (typeof LivingBricks !== 'undefined') LivingBricks.update(dt);
+        if (typeof MedinaBraziers !== 'undefined') MedinaBraziers.update(dt);
+        if (typeof DoorKnockers !== 'undefined') DoorKnockers.update(dt);
+        if (typeof FountainJets !== 'undefined') FountainJets.update(dt);
         if (EndingManager.isComplete()) {
           this.phase = 'SUMMARY';
+          if (document.body && document.body.dataset) document.body.dataset.state = 'summary';
           this.galleryOpen = false;
           this.gallerySelected = null;
           if (Audio && Audio.stopDawnPad) Audio.stopDawnPad();
@@ -5352,7 +7675,8 @@
         }
       } else if (this.phase === 'PLAYING' && !this.archiveOpen) {
         this.worm.update(dt, this.input);
-        this.camera.follow(this.worm.segments[0].pos, Vec3.create(0,0,0), dt);
+        this.camera.follow(this.worm.segments[0].pos, { x: this.worm.velX || 0, y: 0, z: this.worm.velZ || 0 }, dt);
+        if (typeof World !== 'undefined' && World.update) World.update(dt);
         Objects.updateAll(dt);
         Resonance.process();
       }
@@ -5459,10 +7783,13 @@
       if (HiddenSymbol && HiddenSymbol.state === 'REVEALED') awake++;
       var murals = (typeof WallMurals !== 'undefined' && WallMurals.litCount) ? WallMurals.litCount() : 0;
       var lanterns = (typeof BalconyLanterns !== 'undefined' && BalconyLanterns.litCount) ? BalconyLanterns.litCount() : 0;
+      var braziers = (typeof MedinaBraziers !== 'undefined' && MedinaBraziers.litCount) ? MedinaBraziers.litCount() : 0;
+      var doors = (typeof DoorKnockers !== 'undefined' && DoorKnockers.knockedCount) ? DoorKnockers.knockedCount() : 0;
 
       ctx.save();
       // Quiet unboxed progress metadata at top-left (uses middle dot separators, zero pill badges)
-      var stats = 'Wonders ' + awake + '/4  \u00B7  Murals ' + murals + '/3  \u00B7  Lanterns ' + lanterns + '/4';
+      var cityPct = (typeof World !== 'undefined' && World.getAwakeningProgress) ? World.getAwakeningProgress() : 0;
+      var stats = 'Wonders ' + awake + '/4  \u00B7  City ' + cityPct + '%';
       if (Worm && (Worm.comboCount >= 2 || Worm.comboFlash > 0.05)) {
         stats += '  \u00B7  Echo x' + Math.max(2, Worm.comboCount);
       }
@@ -5476,8 +7803,20 @@
       var pal = (typeof MetaProgress !== 'undefined') ? MetaProgress.getPalette() : CONFIG.PALETTES.gold;
       ctx.fillStyle = 'rgba(255, 243, 214, 0.14)';
       ctx.fillRect(16, 33, 96, 2.5);
-      ctx.fillStyle = pal.core;
+      ctx.fillStyle = pal.head || '#fff3d6';
       ctx.fillRect(16, 33, Math.round(96 * res), 2.5);
+
+      // Optional discovered architectural elements on a quiet sub-line
+      var extraStats = [];
+      if (murals > 0) extraStats.push('Murals ' + murals + '/3');
+      if (lanterns > 0) extraStats.push('Lanterns ' + lanterns + '/4');
+      if (braziers > 0) extraStats.push('Braziers ' + braziers + '/5');
+      if (doors > 0) extraStats.push('Doors ' + doors + '/6');
+      if (extraStats.length > 0) {
+        ctx.font = '11px sans-serif';
+        ctx.fillStyle = 'rgba(255, 243, 214, 0.62)';
+        ctx.fillText(extraStats.join('  \u00B7  '), 16, 49);
+      }
 
       // Fading Night + Mood opening banner
       if (NewNightManager && NewNightManager.moodBannerTimer > 0 && !this.archiveOpen) {
@@ -5821,7 +8160,7 @@
       attemptSoftReset();
     }
     lastErrorTime = now;
-    console.error('[Dhaw Error]', context, msg);
+    console.error('[Dhaw Error]', context, msg, err && err.stack ? err.stack : '');
   }
   window.addEventListener('error', function(e) { recordError(e.error || e, 'window.onerror'); });
   window.addEventListener('unhandledrejection', function(e) { recordError(e.reason, 'unhandledrejection'); });
@@ -5903,15 +8242,24 @@
     MetalCan.reset(); InteractiveWindow.reset(); Bell.reset(); HiddenSymbol.reset(); WaterChannel.reset();
     Moths.reset(); NightBlooms.reset(); WallPlants.reset(); EnvironmentalMemory.reset(); PassageGlyphs.reset();
     DustMotes.reset(); Sparks.reset();
+    if (typeof LivingBricks !== 'undefined') LivingBricks.reset();
+    if (typeof World !== 'undefined' && World.resetAwakening) World.resetAwakening();
     if (typeof WallMurals !== 'undefined') WallMurals.reset();
     if (typeof BalconyLanterns !== 'undefined') { BalconyLanterns.reset(); BalconyLanterns.syncFromWorld(); }
     if (typeof PassageGate !== 'undefined') PassageGate.reset();
     if (typeof DawnAltar !== 'undefined') DawnAltar.reset();
+    if (typeof MedinaBraziers !== 'undefined') MedinaBraziers.reset();
+    if (typeof DoorKnockers !== 'undefined') DoorKnockers.reset();
+    if (typeof FountainJets !== 'undefined') FountainJets.reset();
     if (Resonance.reset) Resonance.reset();
     DiscoveryManager.init(); EndingManager.init(); NightArtwork.init(); ShareManager.init(); NewNightManager.init();
-    // Reset camera and worm
-    Camera.eye = Vec3.create(0, 2.5, 8);
-    Camera.target = Vec3.create(0, 0.5, 0);
+    if (typeof LivingBricks !== 'undefined') LivingBricks.reset();
+    if (document.body && document.body.dataset) document.body.dataset.state = 'playing';
+    // Reset camera and worm to elevated 3/4 view
+    Camera.eye = Vec3.create(1.05, 3.75, 6.9);
+    Camera.target = Vec3.create(0, 0.45, -3.1);
+    Camera.lateralOffset = 1.05;
+    Camera.shakeAmp = 0;
     Camera.updateMatrices();
     Worm.init();
     // Resync renderer
