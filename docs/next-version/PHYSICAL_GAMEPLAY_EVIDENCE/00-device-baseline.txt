@@ -1,0 +1,68 @@
+===UTC===
+2026-12-09T00:16:04Z
+===SERIAL===192.168.100.12:38267
+===MODEL===
+SM-P610
+===MANUFACTURER===
+samsung
+===DEVICE===
+gta4xlwifi
+===RELEASE===
+13
+===SDK===
+33
+===FINGERPRINT===
+samsung/gta4xlwifixx/gta4xlwifi:13/TP1A.220624.014/P610XXS7FYD1:user/release-keys
+===SIZE===
+Physical size: 1200x2000
+===DENSITY===
+Physical density: 240
+===BATTERY===
+Current Battery Service state:
+  AC powered: true
+  USB powered: false
+  Wireless powered: false
+  Max charging current: 0
+  Max charging voltage: 0
+  Charge counter: 3328960
+  status: 2
+  health: 2
+  present: true
+  level: 50
+  scale: 100
+  voltage: 3971
+  temperature: 282
+  technology: Li-ion
+  batteryMiscEvent: 65536
+  batteryCurrentEvent: 1073741824
+  mSecPlugTypeSummary: 1
+  LED Charging: true
+  LED Low Battery: true
+===THERMAL===
+IsStatusOverride: false
+ThermalEventListeners:
+	callbacks: 2
+	killed: false
+	broadcasts count: -1
+ThermalStatusListeners:
+	callbacks: 8
+	killed: false
+	broadcasts count: -1
+Thermal Status: 0
+Cached temperatures:
+	Temperature{mValue=39.9, mType=0, mName=AP, mStatus=0}
+	Temperature{mValue=28.2, mType=2, mName=BAT, mStatus=0}
+	Temperature{mValue=0.0, mType=4, mName=USB, mStatus=0}
+HAL Ready: true
+HAL connection:
+	ThermalHAL 2.0 connected: yes
+Current temperatures from HAL:
+	Temperature{mValue=39.9, mType=0, mName=AP, mStatus=0}
+	Temperature{mValue=28.2, mType=2, mName=BAT, mStatus=0}
+===PACKAGE===
+    userId=10242
+    versionCode=1 minSdk=26 targetSdk=36
+    versionName=1.0
+    lastUpdateTime=2026-12-09 00:50:30
+      firstInstallTime=2026-12-05 18:03:54
+      firstInstallTime=2026-12-05 18:03:54

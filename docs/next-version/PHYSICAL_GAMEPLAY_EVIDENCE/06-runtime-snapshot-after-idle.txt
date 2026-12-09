@@ -1,0 +1,50 @@
+===UTC===
+2026-12-09T00:26:31Z
+===PID===
+17600
+===RESUMED===
+    topResumedActivity=ActivityRecord{f2f1b61 u0 com.dhaw.game/.MainActivity} t186}
+  ResumedActivity: ActivityRecord{f2f1b61 u0 com.dhaw.game/.MainActivity} t186}
+===MEMINFO===
+  Native Heap     7723     7664        0    10951     8636    29308    27156     2151
+  Dalvik Heap     4605     4448        0     1592     5520    10631     4487     6144
+        TOTAL   202971   144770     4316    33737   253394    39939    31643     8295
+         Native Heap:     7664                           8636
+           TOTAL PSS:   202971            TOTAL RSS:   253394       TOTAL SWAP PSS:    33737
+ Objects
+               Views:       10         ViewRootImpl:        1
+         AppContexts:        8           Activities:        1
+            WebViews:        1
+===GFXINFO===
+Total frames rendered: 25349
+Janky frames: 25348 (100.00%)
+Janky frames (legacy): 25328 (99.92%)
+50th percentile: 73ms
+90th percentile: 89ms
+95th percentile: 97ms
+99th percentile: 105ms
+Number Missed Vsync: 10931
+Number High input latency: 11541
+Number Slow UI thread: 17831
+Number Slow bitmap uploads: 17
+Number Slow issue draw commands: 25344
+Number Frame deadline missed: 25348
+Number Frame deadline missed (legacy): 13809
+50th gpu percentile: 4950ms
+90th gpu percentile: 4950ms
+95th gpu percentile: 4950ms
+99th gpu percentile: 4950ms
+===BATTERY===
+  Max charging voltage: 0
+  status: 2
+  level: 52
+  voltage: 3947
+  temperature: 286
+===THERMAL===
+Thermal Status: 0
+	Temperature{mValue=47.5, mType=0, mName=AP, mStatus=0}
+	Temperature{mValue=28.6, mType=2, mName=BAT, mStatus=0}
+	Temperature{mValue=0.0, mType=4, mName=USB, mStatus=0}
+	Temperature{mValue=47.5, mType=0, mName=AP, mStatus=0}
+	Temperature{mValue=28.6, mType=2, mName=BAT, mStatus=0}
+	Temperature{mValue=0.0, mType=4, mName=USB, mStatus=0}

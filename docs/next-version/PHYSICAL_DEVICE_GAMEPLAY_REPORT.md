@@ -1,75 +1,129 @@
-# Physical-Device Gameplay Report
+# Physical-Device Gameplay Report (M4)
 
-**Date (UTC):** 2026-12-08  
+**Date (UTC):** 2026-12-09  
 **Branch:** `next-version/living-medina-p0`  
-**HEAD:** `bc5049cde2723406ef4dd5cdb28d4bf602bfbdaa`  
-**APK:** `releases/next-version/dhaw-next-version-p1p2-debug.apk`  
-**Package:** `com.dhaw.game`  
-**Expected SHA-256:** `56cdb67f48b02c934772addaca9841848f7dfadafbb16a750e43f224f7e43e6b`  
-**Verified SHA-256 (before test):** `56cdb67f48b02c934772addaca9841848f7dfadafbb16a750e43f224f7e43e6b` (MATCH)
+**HEAD:** `4e20fce732437b67074b0d2b1f56f744aba9fbfc`  
+**Test plan:** `docs/next-version/GAME_FEEL_TEST_PLAN.md` (M4 execution attempt)  
+**Device (verified):** Samsung SM-P610 (tablet), Android 13, API 33, `gta4xlwifi`, fingerprint `samsung/gta4xlwifixx/gta4xlwifi:13/TP1A.220624.014/P610XXS7FYD1:user/release-keys`, 1200x2000, density 240, 60Hz, Exynos 9611, ~3.8GB RAM  
+**APK:** `releases/next-version/dhaw-next-version-p1p2-debug.apk` (`com.dhaw.game`, v1.0 / versionCode 1)  
+**Expected/verified SHA-256:** `56cdb67f48b02c934772addaca9841848f7dfadafbb16a750e43f224f7e43e6b` (MATCH)
 
-## Status
+## M4 Recommendation
 
-**BLOCKED — physical-device runtime/game-feel test not executed.**
+**BLOCKED**
 
-No physical Android device was connected/authorized via ADB. A physical device was discovered on the local network by mDNS but could not be connected. Per mandate, headless emulator and scripted ADB gestures were not used as substitutes for natural touchscreen/haptics/audio/feel validation.
+Reason: The SM-P610 was connected, identity-verified, and the exact hash-verified APK was already installed and running (`MainActivity` resumed). However, M4 requires a human tester physically interacting with the tablet touchscreen for natural FLOW/GATHER/PULSE feel, unassisted first-five-minute evaluation, audio audibility, and haptic perception. No human tester was available in this agent session. The agent did not use ADB scripted gestures, JS injection, state manipulation, or direct ending triggers to simulate gameplay. Physical interaction-dependent acceptance criteria therefore cannot be completed or claimed.
 
-## Environment / preflight evidence
+This is a **tablet test** context only (SM-P610). Results must not be classified as phone ergonomics/UX.
 
-Commands:
-```sh
-export ANDROID_HOME=/home/bss/android-sdk
-$ANDROID_HOME/platform-tools/adb version
-$ANDROID_HOME/platform-tools/adb devices -l
-$ANDROID_HOME/platform-tools/adb mdns services
-lsusb
-sha256sum releases/next-version/dhaw-next-version-p1p2-debug.apk
-avahi-browse -ptr _adb-tls-connect._tcp
-$ANDROID_HOME/platform-tools/adb connect 192.168.100.12:38927
-```
+## 1. Baseline / constraints respected
 
-Results (2026-12-08T21:45:47Z–21:47:00Z):
-- ADB: `Android Debug Bridge version 1.0.41 (37.0.3-16887417)`.
-- `adb devices -l`: empty (no attached/authorized devices).
-- USB: no Android device; only Linux root hubs, Intel rate-matching hubs, integrated camera, HP optical mouse.
-- mDNS/avahi discovered: `adb-R52R207X6DN-zTuunc` `_adb-tls-connect._tcp` at `192.168.100.12:38927`, service txt includes `name=SM-P610` (Samsung tablet model identifier reported by mDNS). Host IP: `192.168.100.18` (same LAN). Ping to `192.168.100.12` succeeded (`1 received, 0% loss`).
-- `adb connect 192.168.100.12:38927`: `failed to connect ... Connection refused`.
-- `adb connect 192.168.100.12:5555`: `failed to connect ... Connection refused`.
-- No `scrcpy` recording session possible without an authorized device (scrcpy installed on host but no target).
+- Inspected Git branch/HEAD/worktree before action. No source/config/gameplay/visual/control/balance/object behavior changes made.
+- Did not rebuild/replace APK. Did not uninstall/clear app data. Did not reset tablet or alter display settings.
+- Did not inject JS, manipulate game state, modify saves, or directly trigger endings.
+- Did not use scripted ADB gestures for natural-touch testing. (One `adb shell monkey -p com.dhaw.game -c android.intent.category.LAUNCHER 1` command was used only to confirm launchability when process was not running; this is not gameplay interaction evidence.)
+- Did not classify tablet results as phone UX.
+- P3 remains frozen.
 
-Evidence: `docs/next-version/GAME_FEEL_EVIDENCE/physical-device-probe.txt`.
+## 2. Device/install verification (completed)
 
-## Device identity (discovered, NOT connected)
+Commands/evidence: `adb devices -l`, `adb mdns services`, `adb mdns track-services --proto-text`, `adb connect`, `adb get-state`, `getprop` (model/release/sdk/manufacturer/device/fingerprint), `wm size/density`, `dumpsys package`, `dumpsys activity`, `dumpsys display/meminfo/battery/thermalservice`.
 
-| Field | Value | Status |
+Findings:
+- ADB 1.0.41. mDNS showed SM-P610 connect endpoints `192.168.100.12:38927` and `192.168.100.12:38267`. `38927` connection refused at attempt time; `38267` connected/authorized (`device`).
+- Device identity confirmed as SM-P610 Android 13 / API 33 (see header).
+- Exact APK hash verified locally before testing. Installed package verified (`com.dhaw.game` v1.0/1, user 0 installed, lastUpdateTime 2026-12-09 00:50:30). Prior install report confirms pulled installed base APK SHA-256 exact match.
+- App launchable/resumed: `MainActivity` topResumedActivity confirmed; process alive (pid 17600 observed).
+
+Evidence: `PHYSICAL_GAMEPLAY_EVIDENCE/m4-baseline-2026-12-08.txt`, `00-device-baseline.txt`, `02-runtime-baseline.txt`, `04-package-runtime.txt`, `10-m4-blocker-note.md`.
+
+## 3. Test-plan section status
+
+| Plan section | Status | Notes |
 |---|---|---|
-| Model (mDNS) | `SM-P610` (Samsung Galaxy Tab S6 Lite family; model name as advertised) | Discovered only |
-| Manufacturer | Samsung (inferred from SM- prefix; not confirmed via adb props) | Unconfirmed |
-| Android/API | Unknown | Not available (no adb connection) |
-| Resolution/density | Unknown | Not available |
-| CPU/RAM/GPU | Unknown | Not available |
-| Battery/thermal/storage/refresh rate | Unknown | Not available |
+| 0. Gate rules | PASS (process) | Constraints followed. |
+| 1. Preflight | PASS | ADB/device/APK hash verified. |
+| 2. Device identity capture | PASS (tablet) | Model/OS/API/size/density/SoC/memory/battery/thermal captured; GPU not directly measured. |
+| 3. Install & launch | PASS (already satisfied) | Exact APK already installed/verified; launchability/resumed state confirmed. No reinstall/data clear. |
+| 4. Evidence collection | PARTIAL | Screenshots/logcat/dumpsys/baseline captured. No human gameplay screen recording. |
+| 5. Session A — first 5 minutes (unassisted) | BLOCKED | Requires human first-time player physical touch. |
+| 6. Session B — targeted feel tests | BLOCKED | Requires human natural touch; no scripted gestures. |
+| 7. Audio/haptics/atmosphere (physical) | BLOCKED | Requires human hearing/tactile perception. |
+| 8. Performance & stability (physical interactive) | PARTIAL | Passive meminfo/gfxinfo/battery/thermal snapshots captured; no human interactive gameplay profiling. |
+| 9. First-time player study | BLOCKED | No participant. |
+| 10. Issue handling | PARTIAL | Blockers/risks documented; no gameplay fixes made. |
+| 11. Deliverables | PASS | Reports/evidence created/updated. |
+| 12. Final decision gate | BLOCKED (M4) | M5 not issued. |
 
-A tablet is not the preferred representative phone for this gate; it would still be useful for larger-screen behavior, but connection was not possible.
+## 4. Controls (FLOW / GATHER / PULSE)
 
-## Installation / launch / runtime
+| Control | Physical result | Method | Evidence |
+|---|---|---|---|
+| FLOW movement/responsiveness/camera/boundaries | NOT TESTED | Blocked: requires human natural touchscreen. | None (no fabricated observation). |
+| GATHER hold/readiness feedback | NOT TESTED | Blocked. | None. |
+| PULSE release/ring/impact/resonance feel | NOT TESTED | Blocked. | None. |
 
-Not executed. No authorized physical device.
+Automated/code-level context only (non-qualifying): prior Node harness 93/93 pass; prior emulator saw PULSE/discovery events from scripted input. Not physical feel proof.
 
-## Gameplay feel / first-five-minutes / audio / haptics / performance
+## 5. Objects / zones / progression / endings
 
-Not executed on physical hardware. No natural-touch session performed. No participant session performed.
+- Object inventory completed from source (22 registered systems/objects). Physical interaction coverage: **0/22 (0%)**. See `PHYSICAL_DEVICE_OBJECT_INTERACTION_MATRIX.md`.
+- Zones (Sleeping Alley / Forgotten Courtyard / Hidden Passage): **0/3 physically visited/verified** by human walkthrough.
+- Progression systems (Discoveries, Environmental Memory, Passage Gate, Dawn Altar, Save/NewNight/MetaProgress/Gallery): **NOT TESTED** physically.
+- Endings (Awakening/Unraveling/Celebration): **0/3 reached** in physical gameplay. Code-level trigger logic exists and automated ending-selection tests pass; these are CODE-LEVEL ONLY.
 
-## Existing non-qualifying evidence (context only)
+See `PHYSICAL_DEVICE_TIME_AND_ENDINGS_REPORT.md`.
 
-Previous emulator-only evidence exists (`docs/next-version/ANDROID_RUNTIME_VALIDATION_REPORT.md`, commit `bc5049c`) and was explicitly classified as PARTIALLY PASSED / non-representative for touch feel, haptics, audio, and real performance. That evidence does **not** satisfy this physical-device gate.
+## 6. Audio / haptics
 
-## Blocker
+- Physical audibility (ambient/movement/gather/pulse/object/discovery/mute/interruption): **NOT TESTED** (human hearing required).
+- Physical haptics (perceptible/timed/comfortable): **NOT TESTED** (human tactile confirmation required; SM-P610 hardware capability not confirmed by human feel).
+- Logcat showed no Dhaw FATAL/ANR/AndroidRuntime crash in captured filtered tail.
 
-**Blocker:** No authorized physical Android device available over ADB/USB. LAN-discovered SM-P610 advertises ADB TLS service but refuses connection (pairing/authorization/port state requires physical access to device). 
+## 7. Rendering / visual quality
 
-**To unblock:** On the SM-P610 (or another physical Android phone), enable Wireless debugging / USB debugging, pair/authorize this host (`192.168.100.18`), confirm `adb devices -l` shows the device as `device`, then rerun this plan from Section 2 onward.
+- Static physical screenshots confirm app rendered on SM-P610 while resumed. No human visual walkthrough of zones/interactions/endings.
+- Rendering acceptance: **BLOCKED**. See `PHYSICAL_DEVICE_RENDERING_REPORT.md`.
 
-## Decision
+## 8. Performance / memory / thermal / stability (observed)
 
-**BLOCKED.** Physical-device gameplay, natural touch, real haptics/audio, and representative performance were not verified. No P0/P1 fixes applied (no reproducible physical-device defect observed).
+Passive physical measurements (no human gameplay):
+- Memory: TOTAL PSS ~191MB (baseline) to ~205MB (final snapshot), WebView present, 1 activity.
+- gfxinfo: severe jank/deadline-miss counters observed in resumed-state snapshots (100% janky, 50/90/95/99th ~73/89/97/105ms frame, high slow-draw/deadline-missed counts; gpu percentile reported 4950ms by dumpsys). **OBSERVED BUT NOT FULLY VERIFIED** as user-perceived gameplay defect (requires human-correlated interactive profiling).
+- Thermal: status 0; AP temp samples 39.9C/50.6C/47.5C; battery 50-52% AC powered.
+- Stability: process remained alive and `MainActivity` remained resumed across observation window; no app crash/ANR observed.
+
+See `PHYSICAL_DEVICE_PERFORMANCE_REPORT.md`.
+
+## 9. First-five-minute / participant observations
+
+Not executed. No participants. No fabricated feedback/scores. See `PHYSICAL_DEVICE_FIRST_PLAYER_REPORT.md`.
+
+## 10. Defects / limitations
+
+| ID | Severity | Status | Summary | Evidence |
+|---|---|---|---|---|
+| M4-BLOCK-001 | P1 (process/gate) | BLOCKED | Human natural-touch tester unavailable; M4 physical game-feel/first-player/audio/haptic acceptance cannot be completed. | `10-m4-blocker-note.md` |
+| M4-PERF-001 | P1 risk | OBSERVED BUT NOT FULLY VERIFIED | gfxinfo shows 100% janky / heavy frame deadline misses / slow draw commands on SM-P610 in passive observation; needs human-correlated interactive profiling. | `06-runtime-snapshot-after-idle.txt`, `09-runtime-final.txt` |
+| M4-COVER-001 | P1 | NOT TESTED | 0/22 objects physically interacted; 0/3 zones physically verified; 0/3 endings reached. | Object/time/endings reports |
+
+No gameplay fixes applied.
+
+## 11. Coverage (explicit denominator)
+
+- Test-plan sections (12): fully completed 4/12, partial 4/12, blocked 4/12. **Physical game-feel completion: 4/12 sections fully completed (33.3%)**; this excludes "feels good" proof.
+- Core control families (FLOW, GATHER, PULSE): physically verified 0/3 (**0%**).
+- Registered objects/systems: physically interacted 0/22 (**0%**).
+- Zones: physically visited/verified 0/3 (**0%**).
+- Endings: physically reached 0/3 (**0%**).
+- First-player sessions: 0/1 minimum (**0%**).
+
+Code inspection and automated tests were used as inventory/context only and are **not counted** as physical gameplay verification.
+
+## 12. Final M4 outcome
+
+- M4 recommendation: **BLOCKED**
+- P3: **FROZEN**
+- M5 final gate decision: **NOT ISSUED**
+
+Next required action: run M4 with a human tester physically using the SM-P610 (natural touch, audible audio, haptics enabled), capture screen recording/logcat/gfxinfo/meminfo/thermal notes per plan, complete object/zone/ending traversal where reachable, then issue evidence-based M4 pass/fail.

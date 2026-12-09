@@ -1,0 +1,120 @@
+12-09 01:15:41.934 W/cr_ContentUriUtils(  479): java.io.FileNotFoundException: java.io.FileNotFoundException: No item at content://media/external/downloads/802
+12-09 01:15:41.934 W/cr_ContentUriUtils(  479): 	at android.database.DatabaseUtils.readExceptionWithFileNotFoundExceptionFromParcel(DatabaseUtils.java:151)
+12-09 01:15:41.934 W/cr_ContentUriUtils(  479): 	at org.chromium.base.ContentUriUtils.b(chromium-Chrome.aab-stable-812710704:55)
+12-09 01:15:41.934 W/cr_ContentUriUtils(  479): 	at org.chromium.base.ContentUriUtils.contentUriExists(chromium-Chrome.aab-stable-812710704:3)
+12-09 01:15:53.929 W/chromium(  479): [WARNING:net/cert/ev_root_ca_metadata.cc:91] Not implemented
+12-09 01:15:54.287 W/chromium(  479): [WARNING:net/cert/ev_root_ca_metadata.cc:91] Not implemented
+12-09 01:16:15.183 I/adbd    ( 6573): adbd service requested 'shell,v2,raw:dumpsys package com.dhaw.game'
+12-09 01:16:35.817 D/SGM:GameManager( 5341): identifyGamePackage. com.dhaw.game, mCurrentUserId: 0, callerUserId: 0, callingMethodInfo: com.android.server.ssrm.SortingMachine.isGame(SortingMachine.java:162)
+12-09 01:16:35.817 D/SGM:PkgDataHelper( 5341): getGamePkgData(). com.dhaw.game
+12-09 01:16:54.156 W/lacrima (18714): Start AnrAppDeathDetector... X.0040
+12-09 01:16:54.160 E/HeliumCrashReporter(18714): Pending crash path /data/data/com.facebook.katana/cache/webview_embedded/Helium Crashpad/pending/ is not a directory
+12-09 01:16:54.193 W/AppInitScheduler|Schedule(18714): java.lang.RuntimeException
+12-09 01:16:54.200 E/AppInitScheduler|Schedule(18714): Call to schedule after shutdown: 191:FixieSharedPrefsAnrFixer, deps=null
+12-09 01:16:54.200 W/AppInitScheduler|Schedule(18714):   Executing 191:FixieSharedPrefsAnrFixer
+12-09 01:16:54.224 W/AppInitScheduler|Run(18714): Running FixieSharedPrefsAnrFixer, order=94, priorityHint=NORMAL, schedulingHint=0 
+12-09 01:16:54.225 W/AppInitScheduler|Run(18714):   Finished FixieSharedPrefsAnrFixer in 1ms
+12-09 01:16:54.255 E/QPLProvider(18714): java.lang.IllegalStateException: No QPL instance provided
+12-09 01:16:54.749 W/fb4a.lacrima(18714): Start AnrDetector... com.facebook.acra.anr.multisignal.MultiSignalANRDetector
+12-09 01:16:54.750 W/fb4a.MultiSignalANRDetectorLacrima(18714): Starting
+12-09 01:16:54.750 W/fb4a.ProcessAnrErrorMonitor(18714): startMonitoring with delay: 0
+12-09 01:16:54.839 W/fb4a.ProcessAnrErrorMonitor(18714): Starting process monitor checks for process 'com.facebook.katana'
+12-09 01:16:54.839 W/fb4a.MultiSignalANRDetectorLacrima(18714): Started monitoring
+12-09 01:16:56.898 W/fb4a.MultiSignalANRDetectorLacrima(18714): Pausing error state checks
+12-09 01:16:57.041 W/chromium(  479): [WARNING:services/audio/sync_reader.cc:175] SyncReader::Read timed out, audio glitch count=40
+12-09 01:17:01.780 E/fb4a.ColdstartExperimentsController(18714): java.lang.IllegalStateException: Main DexStore is null
+12-09 01:17:08.383 D/SGM:GameManager( 5341): identifyForegroundApp. com.dhaw.game, mCurrentUserId: 0, callerUserId: 0
+12-09 01:17:08.383 D/SGM:GameManager( 5341): identifyForegroundApp. com.dhaw.game, mCurrentUserId: 0, callerUserId: 150
+12-09 01:17:08.383 D/SGM:PkgDataHelper( 5341): getGamePkgData(). com.dhaw.game
+12-09 01:17:08.384 D/SGM:PkgDataHelper( 5341): getGamePkgData(). com.dhaw.game
+12-09 01:17:14.473 I/adbd    ( 6573): adbd service requested 'shell,v2,raw:pidof com.dhaw.game'
+12-09 01:17:36.790 D/SGM:GameManager( 5341): identifyGamePackage. com.dhaw.game, mCurrentUserId: 0, callerUserId: 0, callingMethodInfo: com.android.server.ssrm.SortingMachine.isGame(SortingMachine.java:162)
+12-09 01:17:36.790 D/SGM:PkgDataHelper( 5341): getGamePkgData(). com.dhaw.game
+12-09 01:18:26.666 D/DIAGMON_SDK[605079][lwoc1pz74b] (19771): CRASH_LOG_PATH : /data/user/0/com.samsung.android.smartsuggestions/exception/diagmon.log
+12-09 01:18:26.666 D/DIAGMON_SDK[605079][lwoc1pz74b] (19771): EVENT_LOG_PATH : /data/user/0/com.samsung.android.smartsuggestions/exception/diagmon_event.log
+12-09 01:18:26.666 D/DIAGMON_SDK[605079][lwoc1pz74b] (19771): THREAD_STACK_LOG_PATH : /data/user/0/com.samsung.android.smartsuggestions/exception/diagmon_thread.log
+12-09 01:18:26.666 D/DIAGMON_SDK[605079][lwoc1pz74b] (19771): MEMORY_LOG_PATH : /data/user/0/com.samsung.android.smartsuggestions/exception/diagmon_memory.log
+12-09 01:18:26.666 D/DIAGMON_SDK[605079][lwoc1pz74b] (19771): STORAGE_LOG_PATH : /data/user/0/com.samsung.android.smartsuggestions/exception/diagmon_storage.log
+12-09 01:18:27.113 W/eynb    (19787): java.lang.IllegalArgumentException: Component class com.google.android.apps.search.assistant.surfaces.settings.root.SettingsActivityForAppsSettings does not exist in com.google.android.googlequicksearchbox
+12-09 01:18:27.113 W/eynb    (19787): 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3049)
+12-09 01:18:27.113 W/eynb    (19787): 	at android.os.Parcel.createException(Parcel.java:3029)
+12-09 01:18:27.113 W/eynb    (19787): 	at android.os.Parcel.readException(Parcel.java:3012)
+12-09 01:18:27.113 W/eynb    (19787): 	at android.os.Parcel.readException(Parcel.java:2954)
+12-09 01:18:27.113 W/eynb    (19787): Caused by: android.os.RemoteException: Remote stack trace:
+12-09 01:18:27.147 W/eynb    (19787): java.lang.IllegalArgumentException: Component class com.google.android.apps.search.assistant.surfaces.settings.root.SettingsActivityForAppsSettings does not exist in com.google.android.googlequicksearchbox
+12-09 01:18:27.147 W/eynb    (19787): 	at android.os.Parcel.createExceptionOrNull(Parcel.java:3049)
+12-09 01:18:27.147 W/eynb    (19787): 	at android.os.Parcel.createException(Parcel.java:3029)
+12-09 01:18:27.147 W/eynb    (19787): 	at android.os.Parcel.readException(Parcel.java:3012)
+12-09 01:18:27.147 W/eynb    (19787): 	at android.os.Parcel.readException(Parcel.java:2954)
+12-09 01:18:28.063 W/ResourcesOffloading(19870): An exception occurred : 
+12-09 01:18:28.063 W/ResourcesOffloading(19870): android.content.res.Resources$NotFoundException: Resource ID #0x7f080448
+12-09 01:18:28.256 D/AppCategoryExceptionManager(19890): AppCategoryExceptionManager init
+12-09 01:18:28.395 D/DIAGMON_SDK[605029][4N4-399-535399] (19890): MAIN_LOG_PATH : /data/user/0/com.samsung.android.scs/exception/diagmon_main.log
+12-09 01:18:28.396 D/DIAGMON_SDK[605029][4N4-399-535399] (19890): CRASH_LOG_PATH : /data/user/0/com.samsung.android.scs/exception/diagmon.log
+12-09 01:18:28.396 D/DIAGMON_SDK[605029][4N4-399-535399] (19890): EVENT_LOG_PATH : /data/user/0/com.samsung.android.scs/exception/diagmon_event.log
+12-09 01:18:28.397 D/DIAGMON_SDK[605029][4N4-399-535399] (19890): THREAD_STACK_LOG_PATH : /data/user/0/com.samsung.android.scs/exception/diagmon_thread.log
+12-09 01:18:28.398 D/DIAGMON_SDK[605029][4N4-399-535399] (19890): MEMORY_LOG_PATH : /data/user/0/com.samsung.android.scs/exception/diagmon_memory.log
+12-09 01:18:28.399 D/DIAGMON_SDK[605029][4N4-399-535399] (19890): STORAGE_LOG_PATH : /data/user/0/com.samsung.android.scs/exception/diagmon_storage.log
+12-09 01:18:29.374 W/chromium(  479): [WARNING:services/audio/sync_reader.cc:175] SyncReader::Read timed out, audio glitch count=50
+12-09 01:18:30.822 W/chromium(  479): [WARNING:services/audio/sync_reader.cc:175] SyncReader::Read timed out, audio glitch count=60
+12-09 01:18:31.229 W/chromium(  479): [WARNING:services/audio/sync_reader.cc:175] SyncReader::Read timed out, audio glitch count=70
+12-09 01:18:31.289 W/chromium(17600): [WARNING:services/audio/sync_reader.cc:175] SyncReader::Read timed out, audio glitch count=10
+12-09 01:18:31.933 W/chromium(  479): [WARNING:services/audio/sync_reader.cc:175] SyncReader::Read timed out, audio glitch count=80
+12-09 01:18:33.056 I/SigquitBasedANRDetector(20058): Function PaletteWriteCrashThreadStacks hooked with result=0
+12-09 01:18:33.656 I/WM-WorkerWrapper(19868): androidx.work.impl.WorkerStoppedException
+12-09 01:18:34.037 W/ResourcesOffloading(20218): An exception occurred : 
+12-09 01:18:34.037 W/ResourcesOffloading(20218): android.content.res.Resources$NotFoundException: Resource ID #0x7f0802ce
+12-09 01:18:37.377 W/ResourcesOffloading(20396): An exception occurred : 
+12-09 01:18:37.377 W/ResourcesOffloading(20396): android.content.res.Resources$NotFoundException: Resource ID #0x7f080448
+12-09 01:18:37.406 E/WM-ListenableCallbackRb(19947): android.os.DeadObjectException
+12-09 01:18:37.748 E/WM-ListenableCallbackRb(19947): android.os.DeadObjectException
+12-09 01:18:37.765 D/SGM:GameManager( 5341): identifyGamePackage. com.dhaw.game, mCurrentUserId: 0, callerUserId: 0, callingMethodInfo: com.android.server.ssrm.SortingMachine.isGame(SortingMachine.java:162)
+12-09 01:18:37.765 D/SGM:PkgDataHelper( 5341): getGamePkgData(). com.dhaw.game
+12-09 01:18:38.364 D/SGM:GameManager( 5341): identifyForegroundApp. com.dhaw.game, mCurrentUserId: 0, callerUserId: 0
+12-09 01:18:38.365 D/SGM:PkgDataHelper( 5341): getGamePkgData(). com.dhaw.game
+12-09 01:18:38.373 D/SGM:GameManager( 5341): identifyForegroundApp. com.dhaw.game, mCurrentUserId: 0, callerUserId: 150
+12-09 01:18:38.374 D/SGM:PkgDataHelper( 5341): getGamePkgData(). com.dhaw.game
+12-09 01:18:38.403 E/WM-ListenableCallbackRb(19947): android.os.DeadObjectException
+12-09 01:18:39.612 I/SigquitBasedANRDetector(20571): Function PaletteWriteCrashThreadStacks hooked with result=0
+12-09 01:18:41.163 W/ResourcesOffloading(20637): An exception occurred : 
+12-09 01:18:41.163 W/ResourcesOffloading(20637): android.content.res.Resources$NotFoundException: Resource ID #0x7f0802ce
+12-09 01:18:43.578 W/chromium(  479): [WARNING:services/audio/sync_reader.cc:175] SyncReader::Read timed out, audio glitch count=90
+12-09 01:18:44.006 W/QPLConfig(20571): java.io.FileNotFoundException: /data/user/0/com.whatsapp/app_qpl/qpl_sampling_config_v2.1eb089e31ab0108985125c23f9f6a0ef4f08fc84f03cdd6b7a90af903548ba52: open failed: ENOENT (No such file or directory)
+12-09 01:18:44.006 W/QPLConfig(20571): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-09 01:18:45.345 W/chromium(  479): [WARNING:net/cert/ev_root_ca_metadata.cc:91] Not implemented
+12-09 01:18:46.352 I/WM-WorkerWrapper(20818): androidx.work.impl.WorkerStoppedException
+12-09 01:18:47.338 W/ResourcesOffloading(20944): An exception occurred : 
+12-09 01:18:47.338 W/ResourcesOffloading(20944): android.content.res.Resources$NotFoundException: Resource ID #0x7f0802ce
+12-09 01:18:57.741 I/Finsky  (20944): [10060] SettingNotFoundException for download_manager_max_bytes_over_mobile
+12-09 01:18:57.765 I/Finsky  (20944): [10060] SettingNotFoundException for download_manager_recommended_max_bytes_over_mobile
+12-09 01:18:59.539 I/cn_CronetUrlRequestContext(20944): destroyNativeStreamLocked android.net.http.internal.org.chromium.net.impl.CronetBidirectionalStream@d71589e
+12-09 01:19:00.385 I/Finsky:background(21214): [10070] SettingNotFoundException for download_manager_max_bytes_over_mobile
+12-09 01:19:00.388 I/Finsky:background(21214): [10070] SettingNotFoundException for download_manager_recommended_max_bytes_over_mobile
+12-09 01:19:10.685 I/Finsky  (20944): [10129] Skipped download state update for download 43 on initialize. java.util.concurrent.ExecutionException: com.google.android.finsky.assetmoduleserviceutils.AssetModuleException: Session not found.
+12-09 01:19:28.993 I/adbd    ( 6573): adbd service requested 'shell,v2,raw:dumpsys package com.dhaw.game'
+12-09 01:19:36.056 I/com.dhaw.game(17600): Background young concurrent copying GC freed 6142KB AllocSpace bytes, 0(0B) LOS objects, 57% free, 4519KB/10MB, paused 552us,87us total 117.856ms
+12-09 01:19:38.583 D/SGM:GameManager( 5341): identifyGamePackage. com.dhaw.game, mCurrentUserId: 0, callerUserId: 0, callingMethodInfo: com.android.server.ssrm.SortingMachine.isGame(SortingMachine.java:162)
+12-09 01:19:38.583 D/SGM:PkgDataHelper( 5341): getGamePkgData(). com.dhaw.game
+12-09 01:19:39.206 W/chromium(  479): [WARNING:services/audio/sync_reader.cc:175] SyncReader::Read timed out, audio glitch count=100
+12-09 01:19:39.207 W/chromium(  479): [WARNING:services/audio/sync_reader.cc:178] (log cap reached, suppressing further logs)
+12-09 01:19:39.234 I/SurfaceFlinger( 5062): id=25049 Removed Surface(name=839de0d com.dhaw.game/com.dhaw.game.MainActivity)/@0xad6e821 - animation-leash of starting_reveal#25049 (131)
+12-09 01:19:39.269 I/Layer   ( 5062): id=25049 Destroyed Surface(name=839de0d com.dhaw.game/com.dhaw.game.MainActivity)/@0xad6e821 - animation-leash of starting_reveal#25049
+12-09 01:19:45.981 D/AppCategoryExceptionManager(21744): AppCategoryExceptionManager init
+12-09 01:19:46.018 D/DIAGMON_SDK[605029][4N4-399-535399] (21744): MAIN_LOG_PATH : /data/user/0/com.samsung.android.scs/exception/diagmon_main.log
+12-09 01:19:46.019 D/DIAGMON_SDK[605029][4N4-399-535399] (21744): CRASH_LOG_PATH : /data/user/0/com.samsung.android.scs/exception/diagmon.log
+12-09 01:19:46.020 D/DIAGMON_SDK[605029][4N4-399-535399] (21744): EVENT_LOG_PATH : /data/user/0/com.samsung.android.scs/exception/diagmon_event.log
+12-09 01:19:46.020 D/DIAGMON_SDK[605029][4N4-399-535399] (21744): THREAD_STACK_LOG_PATH : /data/user/0/com.samsung.android.scs/exception/diagmon_thread.log
+12-09 01:19:46.022 D/DIAGMON_SDK[605029][4N4-399-535399] (21744): MEMORY_LOG_PATH : /data/user/0/com.samsung.android.scs/exception/diagmon_memory.log
+12-09 01:19:46.023 D/DIAGMON_SDK[605029][4N4-399-535399] (21744): STORAGE_LOG_PATH : /data/user/0/com.samsung.android.scs/exception/diagmon_storage.log
+12-09 01:20:16.188 I/adbd    ( 6573): adbd service requested 'shell,v2,raw:pidof com.dhaw.game'
+12-09 01:20:19.476 I/adbd    ( 6573): adbd service requested 'shell,v2,raw:dumpsys meminfo com.dhaw.game'
+12-09 01:20:19.824 I/com.dhaw.game(17600): Waiting for a blocking GC ProfileSaver
+12-09 01:20:19.906 I/com.dhaw.game(17600): Explicit concurrent copying GC freed 1026KB AllocSpace bytes, 0(0B) LOS objects, 57% free, 4489KB/10MB, paused 305us,340us total 109.228ms
+12-09 01:20:19.907 I/com.dhaw.game(17600): WaitForGcToComplete blocked ProfileSaver on Explicit for 82.557ms
+12-09 01:20:20.808 I/adbd    ( 6573): adbd service requested 'shell,v2,raw:dumpsys gfxinfo com.dhaw.game'
+12-09 01:20:39.572 D/SGM:GameManager( 5341): identifyGamePackage. com.dhaw.game, mCurrentUserId: 0, callerUserId: 0, callingMethodInfo: com.android.server.ssrm.SortingMachine.isGame(SortingMachine.java:162)
+12-09 01:20:39.572 D/SGM:PkgDataHelper( 5341): getGamePkgData(). com.dhaw.game
+12-09 01:21:18.364 D/SGM:GameManager( 5341): identifyForegroundApp. com.dhaw.game, mCurrentUserId: 0, callerUserId: 150
+12-09 01:21:18.364 D/SGM:PkgDataHelper( 5341): getGamePkgData(). com.dhaw.game
+12-09 01:21:18.373 D/SGM:GameManager( 5341): identifyForegroundApp. com.dhaw.game, mCurrentUserId: 0, callerUserId: 0
+12-09 01:21:18.373 D/SGM:PkgDataHelper( 5341): getGamePkgData(). com.dhaw.game

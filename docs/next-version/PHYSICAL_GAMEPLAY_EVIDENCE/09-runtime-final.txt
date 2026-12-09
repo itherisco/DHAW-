@@ -1,0 +1,36 @@
+===UTC===
+2026-12-09T00:27:12Z
+===PID===
+17600
+===RESUMED===
+    topResumedActivity=ActivityRecord{f2f1b61 u0 com.dhaw.game/.MainActivity} t186}
+  ResumedActivity: ActivityRecord{f2f1b61 u0 com.dhaw.game/.MainActivity} t186}
+===MEMINFO===
+  Native Heap     7863     7804        0    10919     8776    29612    27392     2219
+  Dalvik Heap     6799     4200        0      109    10156    10631     4487     6144
+        TOTAL   204882   145122     4324    31629   261566    40243    31879     8363
+         Native Heap:     7804                           8776
+           TOTAL PSS:   204882            TOTAL RSS:   261566       TOTAL SWAP PSS:    31629
+ Objects
+               Views:       10         ViewRootImpl:        1
+         AppContexts:        8           Activities:        1
+            WebViews:        1
+===GFXINFO===
+Total frames rendered: 27511
+Janky frames: 27510 (100.00%)
+Janky frames (legacy): 27490 (99.92%)
+50th percentile: 73ms
+90th percentile: 89ms
+95th percentile: 97ms
+99th percentile: 105ms
+Number Missed Vsync: 11079
+Number High input latency: 13369
+Number Slow UI thread: 19260
+Number Slow bitmap uploads: 17
+Number Slow issue draw commands: 27505
+Number Frame deadline missed: 27510
+Number Frame deadline missed (legacy): 14143
+50th gpu percentile: 4950ms
+90th gpu percentile: 4950ms
+95th gpu percentile: 4950ms
+99th gpu percentile: 4950ms
