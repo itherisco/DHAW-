@@ -1737,6 +1737,37 @@
         ctx.fillStyle = this.textures.plaster;
         ctx.fill();
       }
+
+      // Alchemical celestial star chart projection (inspired by reference astrolabe map image)
+      if (rev > 0.3 && pts.length >= 4) {
+        var cx = (pts[0].x + pts[1].x) * 0.5;
+        var cy = (pts[0].y + pts[3].y) * 0.4;
+        var starR = Math.abs(pts[1].x - pts[0].x) * 0.18;
+        ctx.strokeStyle = 'rgba(235, 185, 95, ' + (0.35 * rev).toFixed(2) + ')';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, starR, 0, TAU);
+        ctx.arc(cx, cy, starR * 0.65, 0, TAU);
+        ctx.stroke();
+        // Inner geometric alchemical triangle & sun rays
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - starR * 0.5);
+        ctx.lineTo(cx + starR * 0.43, cy + starR * 0.25);
+        ctx.lineTo(cx - starR * 0.43, cy + starR * 0.25);
+        ctx.closePath();
+        ctx.stroke();
+
+        // Glowing cyan runic inscription symbol below star map (inspired by portal rune reference image)
+        ctx.fillStyle = 'rgba(47, 184, 176, ' + (0.65 * rev).toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.arc(cx, cy + starR * 1.2, 4.5, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(47, 184, 176, ' + (0.5 * rev).toFixed(2) + ')';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy + starR * 1.2, 8, 0, TAU);
+        ctx.stroke();
+      }
       ctx.restore();
     },
     drawMedinaBasin: function(ctx, pts, reveal) {
@@ -1756,7 +1787,7 @@
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Gentle nocturnal water ripple
+      // Gentle nocturnal water ripple & night-blooming white lotus blossoms
       if (pts.length >= 4 && rev > 0.1) {
         var t = Engine.time || 0;
         var cx = (pts[0].x + pts[2].x) * 0.5, cy = (pts[0].y + pts[2].y) * 0.5;
@@ -1770,6 +1801,18 @@
           ctx.ellipse(cx, cy, rx * waveT, ry * waveT, 0, 0, TAU);
           ctx.stroke();
         }
+
+        // Night-blooming white lotus flowers floating in basin
+        var lotusX = cx + Math.sin(t * 0.5) * rx * 0.4;
+        var lotusY = cy + Math.cos(t * 0.4) * ry * 0.3;
+        ctx.fillStyle = 'rgba(245, 248, 255, ' + (0.85 * rev).toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.arc(lotusX, lotusY, 5, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(47, 184, 176, ' + (0.45 * rev).toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.arc(lotusX, lotusY, 2, 0, TAU);
+        ctx.fill();
       }
       ctx.restore();
     },
@@ -2756,10 +2799,11 @@
       var speed = input.keySpaceDown ? 0 : (keyMoving ? 1.5 : (input.speed || 0));
       var stillSpeed = this.GATHER_SPEED;
       var prevState = this.state;
+      var effectiveGatherDelay = (typeof TouchSettings !== 'undefined') ? TouchSettings.holdPulseDelay : this.GATHER_DELAY;
 
       if (effectiveDown) {
         if (this.state === 'GATHER') { if (speed >= stillSpeed) { this.state = 'FLOW'; this.energy = 0; this.gatherTimer = 0; } }
-        else { if (speed < stillSpeed) { this.gatherTimer += dt; if (this.gatherTimer >= this.GATHER_DELAY) { this.state = 'GATHER'; this.energy = 0; this.gatherTimer = 0; } } else this.gatherTimer = 0; }
+        else { if (speed < stillSpeed) { this.gatherTimer += dt; if (this.gatherTimer >= effectiveGatherDelay) { this.state = 'GATHER'; this.energy = 0; this.gatherTimer = 0; } } else this.gatherTimer = 0; }
       } else this.gatherTimer = 0;
       if (this.state === 'GATHER') this.energy = Math.min(1, this.energy + dt / this.GATHER_FILL_TIME);
       else this.energy = Math.max(0, this.energy - dt * 2);
@@ -2851,7 +2895,8 @@
 
       var prevHeadX = this.segments[0].pos.x;
       var prevHeadZ = this.segments[0].pos.z;
-      var smoothRate = CONFIG.WORM_SMOOTH * (0.65 + 0.35 * this.lightReserve);
+      var dragMult = (typeof TouchSettings !== 'undefined') ? TouchSettings.dragMultiplier : 1.0;
+      var smoothRate = CONFIG.WORM_SMOOTH * (0.65 + 0.35 * this.lightReserve) * dragMult;
       var k = 1 - Math.exp(-dt * smoothRate);
       this.segments[0].pos.x += (this.targetPos.x - this.segments[0].pos.x) * k;
       this.segments[0].pos.z += (this.targetPos.z - this.segments[0].pos.z) * k;
@@ -2965,6 +3010,13 @@
         { id: 'symbol', obj: HiddenSymbol, range: 12 },
         { id: 'water', obj: WaterChannel, range: 15 }
       ];
+      if (typeof MedinaPuzzles !== 'undefined' && MedinaPuzzles.puzzles) {
+        var pz = MedinaPuzzles.puzzles;
+        if (pz.aqueduct && pz.aqueduct.pos) objects.push({ id: 'puzzle_grotto', obj: { id: 'puzzle_grotto', pos: pz.aqueduct.pos, interactionRadius: 3.5 } });
+        if (pz.sabatBeam && pz.sabatBeam.pos) objects.push({ id: 'puzzle_sabat', obj: { id: 'puzzle_sabat', pos: pz.sabatBeam.pos, interactionRadius: 3.5 } });
+        if (pz.atelier && pz.atelier.pos) objects.push({ id: 'puzzle_atelier', obj: { id: 'puzzle_atelier', pos: pz.atelier.pos, interactionRadius: 3.5 } });
+        if (pz.astrolabe && pz.astrolabe.pos) objects.push({ id: 'puzzle_astrolabe', obj: { id: 'puzzle_astrolabe', pos: pz.astrolabe.pos, interactionRadius: 3.5 } });
+      }
       var head = this.segments[0];
       var nearest = null; var nearestDist = Infinity;
       for (var i = 0; i < objects.length; i++) {
@@ -3000,8 +3052,11 @@
         this.proximityHumOsc = Audio.ctx.createOscillator();
         this.proximityHumGain = Audio.ctx.createGain();
         this.proximityHumOsc.type = 'sine';
-        // Different tone per object
-        var baseFreq = { metalCan: 180, window: 220, bell: 260, symbol: 300, water: 140 };
+        // Different tone per object, including ancient mechanisms
+        var baseFreq = {
+          metalCan: 180, window: 220, bell: 260, symbol: 300, water: 140,
+          puzzle_grotto: 196, puzzle_sabat: 330, puzzle_atelier: 392, puzzle_astrolabe: 216
+        };
         this.proximityHumOsc.frequency.value = baseFreq[obj.id] || 220;
         this.proximityHumGain.gain.value = 0;
         this.proximityHumOsc.connect(this.proximityHumGain);
@@ -3044,12 +3099,15 @@
 
     emitPulse: function() {
       this.pulseCooldown = this.PULSE_DURATION;
-      triggerHaptic(15);
+      triggerHaptic([18, 30, 20]);
       var bonusScale = (typeof MetaProgress !== 'undefined' && MetaProgress.bonusPulseScale) ? MetaProgress.bonusPulseScale() : 1;
       var comboBoost = 1 + Math.min(0.45, (this.comboCount || 0) * 0.08);
       var effectiveStrength = Math.min(1.5, this.energy * bonusScale * comboBoost);
       if (typeof onWormPulse === 'function') onWormPulse(this.segments[0].pos, effectiveStrength);
       this.pulseRing = { progress: 0, strength: effectiveStrength, pos: Vec3.copy({}, this.segments[0].pos) };
+      if (typeof Sparks !== 'undefined' && Sparks.spawn) {
+        Sparks.spawn(this.segments[0].pos.x, this.segments[0].pos.z, Math.round(18 * effectiveStrength), 2.8 * effectiveStrength);
+      }
       this.stopProximityHum();
     },
     render: function(ctx, renderer) {
@@ -3164,26 +3222,48 @@
         }
       }
 
-      // PULSE ring visualization
+      // Enhanced PULSE wave & particle shockwave visualization
       if (this.pulseRing) {
         var ring = this.pulseRing;
         var screen = Vec3.create();
         if (Camera.worldToScreen(ring.pos, screen)) {
           var maxRadius = Camera.projectSize(this.PULSE_RADIUS * ring.strength, screen.w);
           var currentRadius = maxRadius * ring.progress;
-          var ringAlpha = (1 - ring.progress) * 0.7 * ring.strength;
+          var ringAlpha = (1 - ring.progress) * 0.75 * ring.strength;
           if (currentRadius > 2 && ringAlpha > 0.02) {
+            // Primary radiant wave ring
             ctx.strokeStyle = 'rgba(255,243,214,' + ringAlpha + ')';
-            ctx.lineWidth = Math.max(1.5, 3 * ring.strength);
+            ctx.lineWidth = Math.max(1.5, 3.2 * ring.strength);
             ctx.lineCap = 'round';
             ctx.beginPath();
             ctx.arc(screen.x, screen.y, currentRadius, 0, TAU);
             ctx.stroke();
-            ctx.strokeStyle = 'rgba(255,243,214,' + (ringAlpha * 0.5) + ')';
+
+            // Secondary harmonic shockwave ripple
+            ctx.strokeStyle = 'rgba(130,232,224,' + (ringAlpha * 0.65) + ')';
+            ctx.lineWidth = Math.max(1.0, 1.8 * ring.strength);
+            ctx.beginPath();
+            ctx.arc(screen.x, screen.y, currentRadius * 0.82, 0, TAU);
+            ctx.stroke();
+
+            // Inner tertiary pulse crest
+            ctx.strokeStyle = 'rgba(255,210,120,' + (ringAlpha * 0.45) + ')';
             ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.arc(screen.x, screen.y, currentRadius * 0.85, 0, TAU);
+            ctx.arc(screen.x, screen.y, currentRadius * 0.64, 0, TAU);
             ctx.stroke();
+
+            // Expanding starlight sparkles on the wave perimeter
+            var sparkCount = Math.round(6 + ring.strength * 4);
+            ctx.fillStyle = '#ffffff';
+            for (var spk = 0; spk < sparkCount; spk++) {
+              var spAngle = (spk / sparkCount) * TAU + ring.progress * 1.5;
+              var sx = screen.x + Math.cos(spAngle) * currentRadius;
+              var sy = screen.y + Math.sin(spAngle) * (currentRadius * 0.58);
+              ctx.beginPath();
+              ctx.arc(sx, sy, Math.max(1.2, 2.4 * (1 - ring.progress)), 0, TAU);
+              ctx.fill();
+            }
           }
         }
       }
@@ -3191,6 +3271,48 @@
       ctx.restore();
     },
   };
+
+  /* ============================================================
+     TOUCH & DRAG SENSITIVITY SETTINGS
+     ============================================================ */
+  var TouchSettings = {
+    dragMultiplier: 1.0,      // Range: 0.5 - 2.0 (Step: 0.1)
+    touchDeadzone: 1.0,       // Range: 0.5 - 1.5 (Step: 0.1)
+    holdPulseDelay: 0.45,     // Range: 0.25 - 0.75 (Step: 0.05)
+    init: function() {
+      try {
+        var raw = localStorage.getItem('dhaw_touch_settings');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (typeof parsed.dragMultiplier === 'number') this.dragMultiplier = clamp(parsed.dragMultiplier, 0.5, 2.0);
+          if (typeof parsed.touchDeadzone === 'number') this.touchDeadzone = clamp(parsed.touchDeadzone, 0.5, 1.5);
+          if (typeof parsed.holdPulseDelay === 'number') this.holdPulseDelay = clamp(parsed.holdPulseDelay, 0.25, 0.75);
+        }
+      } catch(_) {}
+    },
+    save: function() {
+      try {
+        localStorage.setItem('dhaw_touch_settings', JSON.stringify({
+          dragMultiplier: this.dragMultiplier,
+          touchDeadzone: this.touchDeadzone,
+          holdPulseDelay: this.holdPulseDelay
+        }));
+      } catch(_) {}
+    },
+    adjustDrag: function(delta) {
+      this.dragMultiplier = Math.round(clamp(this.dragMultiplier + delta, 0.5, 2.0) * 10) / 10;
+      this.save();
+    },
+    adjustTouch: function(delta) {
+      this.touchDeadzone = Math.round(clamp(this.touchDeadzone + delta, 0.5, 1.5) * 10) / 10;
+      this.save();
+    },
+    adjustHold: function(delta) {
+      this.holdPulseDelay = Math.round(clamp(this.holdPulseDelay + delta, 0.25, 0.75) * 100) / 100;
+      this.save();
+    }
+  };
+  TouchSettings.init();
 
   /* ============================================================
      INPUT HANDLING
@@ -3267,6 +3389,30 @@
                 return;
               }
             }
+          }
+          if (ab.dragMinus && ax >= ab.dragMinus.x && ax <= ab.dragMinus.x + ab.dragMinus.w && ay >= ab.dragMinus.y && ay <= ab.dragMinus.y + ab.dragMinus.h) {
+            TouchSettings.adjustDrag(-0.1);
+            if (typeof triggerHaptic === 'function') triggerHaptic(12);
+            e.preventDefault();
+            return;
+          }
+          if (ab.dragPlus && ax >= ab.dragPlus.x && ax <= ab.dragPlus.x + ab.dragPlus.w && ay >= ab.dragPlus.y && ay <= ab.dragPlus.y + ab.dragPlus.h) {
+            TouchSettings.adjustDrag(0.1);
+            if (typeof triggerHaptic === 'function') triggerHaptic(12);
+            e.preventDefault();
+            return;
+          }
+          if (ab.holdMinus && ax >= ab.holdMinus.x && ax <= ab.holdMinus.x + ab.holdMinus.w && ay >= ab.holdMinus.y && ay <= ab.holdMinus.y + ab.holdMinus.h) {
+            TouchSettings.adjustHold(-0.05);
+            if (typeof triggerHaptic === 'function') triggerHaptic(12);
+            e.preventDefault();
+            return;
+          }
+          if (ab.holdPlus && ax >= ab.holdPlus.x && ax <= ab.holdPlus.x + ab.holdPlus.w && ay >= ab.holdPlus.y && ay <= ab.holdPlus.y + ab.holdPlus.h) {
+            TouchSettings.adjustHold(0.05);
+            if (typeof triggerHaptic === 'function') triggerHaptic(12);
+            e.preventDefault();
+            return;
           }
           if (ab.sound && ax >= ab.sound.x && ax <= ab.sound.x + ab.sound.w && ay >= ab.sound.y && ay <= ab.sound.y + ab.sound.h) {
             Audio.setMuted(!Audio.muted);
@@ -3372,8 +3518,9 @@
       canvas.addEventListener('pointermove', function(e) {
         if (Input.id !== e.pointerId) return;
         var now = performance.now(); var dx = e.clientX - Input.screenX; var dy = e.clientY - Input.screenY;
-        var dt = Math.max(0.001, (now - Input.lastMoveTime) / 1000);
-        Input.speed = Math.sqrt(dx*dx + dy*dy) / dt * 0.01;
+        var dt = now - Input.lastMoveTime; if (dt <= 0) dt = 16.67;
+        var sens = (typeof TouchSettings !== 'undefined') ? TouchSettings.touchDeadzone : 1.0;
+        Input.speed = (Math.sqrt(dx*dx + dy*dy) * sens) / dt * 0.01;
         Input.screenX = e.clientX; Input.screenY = e.clientY; Input.lastMoveTime = now;
         Input.updateWorldFromScreen(e.clientX, e.clientY);
         if (Worm) Worm.setTarget(Input.worldX, Input.worldZ);
@@ -6855,6 +7002,25 @@
     },
     conduits: [],
     floatingSpores: [],
+    bannerText: '',
+    bannerTimer: 0,
+    bannerAlpha: 0,
+    conduitHintTimer: 0,
+
+    showDiscoveryBanner: function(text) {
+      this.bannerText = text || '';
+      this.bannerTimer = 4.2;
+      this.bannerAlpha = 1.0;
+    },
+
+    unlockedCount: function() {
+      var count = 0;
+      if (this.puzzles.aqueduct && this.puzzles.aqueduct.unlocked) count++;
+      if (this.puzzles.sabatBeam && this.puzzles.sabatBeam.unlocked) count++;
+      if (this.puzzles.atelier && this.puzzles.atelier.unlocked) count++;
+      if (this.puzzles.astrolabe && this.puzzles.astrolabe.unlocked) count++;
+      return count;
+    },
 
     init: function() {
       if (this.initialized) return;
@@ -7023,6 +7189,11 @@
         as.steps[s].lift = 0;
       }
 
+      this.bannerText = '';
+      this.bannerTimer = 0;
+      this.bannerAlpha = 0;
+      this.conduitHintTimer = 0;
+
       this.initConduits();
       this.initSpores();
     },
@@ -7064,6 +7235,7 @@
       if (aq.unlocked) return;
       aq.unlocked = true;
       aq.gateRumbleTimer = 2.5;
+      this.showDiscoveryBanner('✦ The Sunken Sabil Grotto Awakens ✦');
       if (typeof triggerHaptic === 'function') triggerHaptic([20, 30, 40, 20]);
       if (typeof Audio !== 'undefined' && Audio.playTone) {
         Audio.playTone(196.00, 1.6, 'triangle', 0.18);
@@ -7108,6 +7280,7 @@
       sb.unlocked = true;
       sb.targetLanternY = 2.4;
       sb.lockFlash = 1.0;
+      this.showDiscoveryBanner('✦ The Sabat Light Beam Descends ✦');
       if (typeof triggerHaptic === 'function') triggerHaptic([25, 25, 35]);
       if (typeof Audio !== 'undefined') {
         if (Audio.playCityChime) {
@@ -7150,6 +7323,7 @@
       if (at.unlocked) return;
       at.unlocked = true;
       at.rosetteSpeed = 10.5;
+      this.showDiscoveryBanner("✦ The Alchemist's Atelier Unseals ✦");
       if (typeof triggerHaptic === 'function') triggerHaptic([15, 30, 45]);
       if (typeof Audio !== 'undefined' && Audio.playTone) {
         Audio.playTone(880.00, 0.45, 'triangle', 0.10);
@@ -7195,6 +7369,7 @@
       var as = this.puzzles.astrolabe;
       if (as.unlocked) return;
       as.unlocked = true;
+      this.showDiscoveryBanner('✦ The Shadirwan Astrolabe Rises ✦');
       if (typeof triggerHaptic === 'function') triggerHaptic([20, 30, 40]);
       if (typeof Audio !== 'undefined' && Audio.playTone) {
         Audio.playTone(432.00, 2.0, 'sine', 0.16);
@@ -7256,6 +7431,35 @@
       var worm = (typeof GameState !== 'undefined') ? GameState.worm : null;
       var head = (worm && worm.segments && worm.segments.length > 0) ? worm.segments[0].pos : null;
       var speed = worm ? (worm.glideSpeed || 0) : 0;
+
+      // Update Discovery Banner
+      if (this.bannerTimer > 0) {
+        this.bannerTimer -= dt;
+        this.bannerAlpha = this.bannerTimer > 3.6 ? (4.2 - this.bannerTimer) / 0.6 : (this.bannerTimer < 0.8 ? this.bannerTimer / 0.8 : 1);
+        if (this.bannerTimer <= 0) { this.bannerTimer = 0; this.bannerAlpha = 0; }
+      }
+
+      // Diegetic Proximity Hints: conduits whisper when worm glides near locked mysteries
+      if (head) {
+        this.conduitHintTimer = (this.conduitHintTimer || 0) + dt;
+        if (this.conduitHintTimer >= 2.4) {
+          this.conduitHintTimer = 0;
+          if (!this.puzzles.aqueduct.unlocked && Math.hypot(head.x - this.puzzles.aqueduct.pos.x, head.z - this.puzzles.aqueduct.pos.z) < 6.8) {
+            this.sendConduitPulse('conduit_aqueduct_wall', 1.1);
+            this.sendConduitPulse('conduit_aqueduct_rim', 1.0);
+          }
+          if (!this.puzzles.sabatBeam.unlocked && Math.hypot(head.x - this.puzzles.sabatBeam.pos.x, head.z - this.puzzles.sabatBeam.pos.z) < 6.8) {
+            this.sendConduitPulse('conduit_sabat_east', 1.1);
+            this.sendConduitPulse('conduit_sabat_west', 1.1);
+          }
+          if (!this.puzzles.atelier.unlocked && Math.hypot(head.x - this.puzzles.atelier.pos.x, head.z - this.puzzles.atelier.pos.z) < 6.8) {
+            this.sendConduitPulse('conduit_atelier_cross', 1.2);
+          }
+          if (!this.puzzles.astrolabe.unlocked && Math.hypot(head.x - this.puzzles.astrolabe.pos.x, head.z - this.puzzles.astrolabe.pos.z) < 6.8) {
+            this.sendConduitPulse('conduit_astrolabe_ring', 1.1);
+          }
+        }
+      }
 
       // Update Conduits
       for (var ci = 0; ci < this.conduits.length; ci++) {
@@ -7508,59 +7712,139 @@
         if (aqRev > 0.03) {
           var archScr = Vec3.create();
           if (Camera.worldToScreen(aq.pos, archScr)) {
-            var rArch = Camera.projectSize(1.8, archScr.w);
+            var rArch = Camera.projectSize(1.9, archScr.w);
             ctx.save();
             ctx.globalAlpha = clamp((aqRev - 0.02) / 0.18, 0, 1);
 
-            // Carved Horseshoe Arch Portal & Sluice Slab
-            ctx.fillStyle = aq.unlocked ? '#1b2234' : '#141824';
-            ctx.strokeStyle = aq.unlocked ? 'rgba(47, 184, 176, 0.75)' : 'rgba(120, 140, 180, 0.45)';
-            ctx.lineWidth = Math.max(1.8, rArch * 0.12);
+            // Horseshoe Arch Portal with alternating bi-color Moorish voussoirs
+            ctx.fillStyle = aq.unlocked ? '#101626' : '#0c101a';
             ctx.beginPath();
-            ctx.arc(archScr.x, archScr.y - rArch * 0.6, rArch * 0.85, Math.PI, 0);
-            ctx.lineTo(archScr.x + rArch * 0.85, archScr.y + rArch * 0.8);
-            ctx.lineTo(archScr.x - rArch * 0.85, archScr.y + rArch * 0.8);
+            ctx.arc(archScr.x, archScr.y - rArch * 0.55, rArch * 0.85, Math.PI, 0);
+            ctx.lineTo(archScr.x + rArch * 0.85, archScr.y + rArch * 0.85);
+            ctx.lineTo(archScr.x - rArch * 0.85, archScr.y + rArch * 0.85);
             ctx.closePath();
             ctx.fill();
-            ctx.stroke();
 
-            // Portcullis bars (dissolve/raise as sluiceOpen increases)
+            // Alternating bi-color voussoir stones along arch rim (kadhel ochre & limestone cream)
+            var voussoirCount = 11;
+            for (var vi = 0; vi < voussoirCount; vi++) {
+              var a0 = Math.PI + (vi / voussoirCount) * Math.PI;
+              var a1 = Math.PI + ((vi + 1) / voussoirCount) * Math.PI;
+              var isOchre = (vi % 2 === 0);
+              ctx.strokeStyle = isOchre ? '#c99b50' : '#eae2ce';
+              ctx.lineWidth = Math.max(2.2, rArch * 0.16);
+              ctx.beginPath();
+              ctx.arc(archScr.x, archScr.y - rArch * 0.55, rArch * 0.94, a0, a1);
+              ctx.stroke();
+
+              // Radial mortar seams
+              var midA = (a0 + a1) * 0.5;
+              ctx.strokeStyle = '#181e2b';
+              ctx.lineWidth = 1.0;
+              ctx.beginPath();
+              ctx.moveTo(archScr.x + Math.cos(midA) * (rArch * 0.82), archScr.y - rArch * 0.55 + Math.sin(midA) * (rArch * 0.82));
+              ctx.lineTo(archScr.x + Math.cos(midA) * (rArch * 1.04), archScr.y - rArch * 0.55 + Math.sin(midA) * (rArch * 1.04));
+              ctx.stroke();
+            }
+
+            // Portcullis bronze grate (lifts with sluiceOpen)
             if (aq.sluiceOpen < 0.95) {
-              var barAlpha = (1 - aq.sluiceOpen) * 0.85;
+              var barAlpha = (1 - aq.sluiceOpen) * 0.88;
               ctx.strokeStyle = 'rgba(180, 160, 120, ' + barAlpha.toFixed(2) + ')';
               ctx.lineWidth = 1.6;
-              var barCount = 5;
               for (var b = -2; b <= 2; b++) {
                 var bx = archScr.x + (b / 3) * (rArch * 0.7);
                 ctx.beginPath();
                 ctx.moveTo(bx, archScr.y - rArch * 0.4);
-                ctx.lineTo(bx, archScr.y + rArch * 0.8 - aq.sluiceOpen * rArch * 1.1);
+                ctx.lineTo(bx, archScr.y + rArch * 0.85 - aq.sluiceOpen * rArch * 1.15);
                 ctx.stroke();
               }
             }
 
-            // Grotto Interior Shimmer & Sacred Lotus Lily
+            // Unsealed Grotto Interior: Andalusian Zellij Mosaic & Sabil Font
             if (aq.grottoRevealed > 0.08) {
+              ctx.save();
               ctx.globalCompositeOperation = 'lighter';
-              var gRad = rArch * (1.1 + Math.sin(aq.glowPulse) * 0.12);
-              var gGrad = ctx.createRadialGradient(archScr.x, archScr.y + rArch * 0.2, 0, archScr.x, archScr.y + rArch * 0.2, gRad);
-              gGrad.addColorStop(0, 'rgba(47, 184, 176, ' + (aq.grottoRevealed * 0.42).toFixed(2) + ')');
-              gGrad.addColorStop(0.6, 'rgba(31, 224, 208, ' + (aq.grottoRevealed * 0.14).toFixed(2) + ')');
+              var gRad = rArch * (1.15 + Math.sin(aq.glowPulse) * 0.12);
+              var gGrad = ctx.createRadialGradient(archScr.x, archScr.y + rArch * 0.25, 0, archScr.x, archScr.y + rArch * 0.25, gRad);
+              gGrad.addColorStop(0, 'rgba(47, 184, 176, ' + (aq.grottoRevealed * 0.48).toFixed(2) + ')');
+              gGrad.addColorStop(0.55, 'rgba(31, 224, 208, ' + (aq.grottoRevealed * 0.18).toFixed(2) + ')');
               gGrad.addColorStop(1, 'rgba(31, 224, 208, 0)');
               ctx.fillStyle = gGrad;
               ctx.beginPath();
-              ctx.arc(archScr.x, archScr.y + rArch * 0.2, gRad, 0, TAU);
+              ctx.arc(archScr.x, archScr.y + rArch * 0.25, gRad, 0, TAU);
               ctx.fill();
 
-              // Sacred Glowing Lotus Petals
-              ctx.fillStyle = 'rgba(255, 243, 214, ' + (aq.grottoRevealed * 0.85).toFixed(2) + ')';
+              // Octagonal marble sabil font rim
+              ctx.globalCompositeOperation = 'source-over';
+              ctx.strokeStyle = 'rgba(234, 226, 206, ' + (aq.grottoRevealed * 0.85).toFixed(2) + ')';
+              ctx.lineWidth = 1.6;
+              var fR = rArch * 0.45;
               ctx.beginPath();
-              ctx.arc(archScr.x, archScr.y + rArch * 0.25, Math.max(2.2, rArch * 0.22), 0, TAU);
+              for (var oa = 0; oa < 8; oa++) {
+                var oAng = (oa / 8) * TAU;
+                var ox = archScr.x + Math.cos(oAng) * fR;
+                var oy = archScr.y + rArch * 0.45 + Math.sin(oAng) * (fR * 0.45);
+                if (oa === 0) ctx.moveTo(ox, oy); else ctx.lineTo(ox, oy);
+              }
+              ctx.closePath();
+              ctx.stroke();
+
+              // Bronze Lion-Head Gargoyle Spout at arch apex
+              ctx.fillStyle = '#b08b3c';
+              ctx.beginPath();
+              ctx.arc(archScr.x, archScr.y - rArch * 0.1, Math.max(2.5, rArch * 0.12), 0, TAU);
               ctx.fill();
+              ctx.strokeStyle = '#e8c872';
+              ctx.lineWidth = 1;
+              ctx.stroke();
+
+              // Pouring water ribbon from gargoyle into font
+              if (aq.waterFlow > 0.1) {
+                ctx.globalCompositeOperation = 'lighter';
+                var wStreamGrad = ctx.createLinearGradient(archScr.x, archScr.y - rArch * 0.1, archScr.x, archScr.y + rArch * 0.45);
+                wStreamGrad.addColorStop(0, 'rgba(255, 255, 255, 0.8)');
+                wStreamGrad.addColorStop(0.5, 'rgba(130, 232, 224, 0.7)');
+                wStreamGrad.addColorStop(1, 'rgba(47, 184, 176, 0.85)');
+                ctx.strokeStyle = wStreamGrad;
+                ctx.lineWidth = Math.max(1.8, rArch * 0.08 * aq.waterFlow);
+                ctx.beginPath();
+                ctx.moveTo(archScr.x, archScr.y - rArch * 0.1);
+                ctx.lineTo(archScr.x, archScr.y + rArch * 0.45);
+                ctx.stroke();
+
+                // Concentric splash rings at basin impact point
+                var splashT = (Engine.time * 2.2) % 1.0;
+                ctx.strokeStyle = 'rgba(130, 232, 224, ' + ((1 - splashT) * 0.65).toFixed(2) + ')';
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.ellipse(archScr.x, archScr.y + rArch * 0.45, fR * 0.4 * splashT, fR * 0.18 * splashT, 0, 0, TAU);
+                ctx.stroke();
+              }
+
+              // Sacred Blue Water Lily (Nymphaea caerulea) with breathing petals
+              var lotusBreath = 1.0 + Math.sin(aq.glowPulse * 1.4) * 0.08;
+              var lotusR = Math.max(2.5, rArch * 0.22 * lotusBreath);
+              // Outer azure petals
+              ctx.fillStyle = 'rgba(74, 144, 226, ' + (aq.grottoRevealed * 0.75).toFixed(2) + ')';
+              ctx.beginPath();
+              ctx.ellipse(archScr.x, archScr.y + rArch * 0.35, lotusR * 1.2, lotusR * 0.6, 0, 0, TAU);
+              ctx.fill();
+              // Inner pale cyan petals
+              ctx.fillStyle = 'rgba(130, 232, 224, ' + (aq.grottoRevealed * 0.88).toFixed(2) + ')';
+              ctx.beginPath();
+              ctx.ellipse(archScr.x, archScr.y + rArch * 0.34, lotusR * 0.8, lotusR * 0.42, 0, 0, TAU);
+              ctx.fill();
+              // Glowing golden pistil
+              ctx.fillStyle = 'rgba(255, 243, 214, ' + (aq.grottoRevealed * 0.95).toFixed(2) + ')';
+              ctx.beginPath();
+              ctx.arc(archScr.x, archScr.y + rArch * 0.33, lotusR * 0.28, 0, TAU);
+              ctx.fill();
+              ctx.restore();
             }
 
             // Cascading Water Drops
-            ctx.fillStyle = 'rgba(130, 232, 224, 0.75)';
+            ctx.fillStyle = 'rgba(130, 232, 224, 0.78)';
             for (var wp = 0; wp < aq.waterParticles.length; wp++) {
               var wpart = aq.waterParticles[wp];
               var pScr = Vec3.create();
@@ -7588,9 +7872,9 @@
           var lanternPos = Vec3.create(sb.pos.x, sb.lanternY, sb.pos.z);
           var lScr = Vec3.create();
           if (Camera.worldToScreen(lanternPos, lScr)) {
-            var lSize = Camera.projectSize(0.38, lScr.w);
+            var lSize = Camera.projectSize(0.42, lScr.w);
 
-            // Suspension brass counterweight chain
+            // Suspension brass chain with finial links
             var vaultTop = Vec3.create(sb.pos.x, 4.2, sb.pos.z);
             var vScr = Vec3.create();
             if (Camera.worldToScreen(vaultTop, vScr)) {
@@ -7598,18 +7882,30 @@
               ctx.lineWidth = 1.2;
               ctx.beginPath();
               ctx.moveTo(vScr.x, vScr.y);
-              ctx.lineTo(lScr.x, lScr.y - lSize * 0.6);
+              ctx.lineTo(lScr.x, lScr.y - lSize * 0.7);
               ctx.stroke();
             }
 
-            // Lantern Hexagonal Brass Body
+            // Hexagonal pierced brass lantern body
             ctx.fillStyle = sb.unlocked ? '#e8c872' : '#8c6b28';
             ctx.beginPath();
-            ctx.arc(lScr.x, lScr.y, Math.max(2.4, lSize * 0.65), 0, TAU);
+            for (var hx = 0; hx < 6; hx++) {
+              var hAng = (hx / 6) * TAU + Math.PI / 6;
+              var hxx = lScr.x + Math.cos(hAng) * (lSize * 0.7);
+              var hyy = lScr.y + Math.sin(hAng) * (lSize * 0.7);
+              if (hx === 0) ctx.moveTo(hxx, hyy); else ctx.lineTo(hxx, hyy);
+            }
+            ctx.closePath();
             ctx.fill();
             ctx.strokeStyle = '#fff0c4';
             ctx.lineWidth = 1.4;
             ctx.stroke();
+
+            // Star filigree lattice inside lantern
+            ctx.fillStyle = sb.unlocked ? '#fff8e0' : 'rgba(255,243,214,0.3)';
+            ctx.beginPath();
+            ctx.arc(lScr.x, lScr.y, lSize * 0.28, 0, TAU);
+            ctx.fill();
           }
 
           // Volumetric God Ray / Crepuscular Beam
@@ -7617,38 +7913,85 @@
             var floorPos = Vec3.create(sb.pos.x, CONFIG.GROUND_Y + 0.02, sb.pos.z);
             var fScr = Vec3.create();
             if (Camera.worldToScreen(floorPos, fScr) && Camera.worldToScreen(lanternPos, lScr)) {
-              var beamW = Camera.projectSize(1.6, fScr.w);
+              var beamW = Camera.projectSize(1.7, fScr.w);
               ctx.globalCompositeOperation = 'lighter';
 
-              // Angled crepuscular light cone
-              var beamGrad = ctx.createLinearGradient(lScr.x, lScr.y, fScr.x, fScr.y);
-              beamGrad.addColorStop(0, 'rgba(255, 232, 140, ' + (0.45 * sb.beamIntensity * sbAlpha).toFixed(2) + ')');
-              beamGrad.addColorStop(0.5, 'rgba(235, 185, 80, ' + (0.22 * sb.beamIntensity * sbAlpha).toFixed(2) + ')');
-              beamGrad.addColorStop(1, 'rgba(212, 168, 72, 0)');
-              ctx.fillStyle = beamGrad;
+              // Dual-layer crepuscular light cone
+              // Layer 1: Outer soft ambient mist
+              var outerGrad = ctx.createLinearGradient(lScr.x, lScr.y, fScr.x, fScr.y);
+              outerGrad.addColorStop(0, 'rgba(255, 232, 140, ' + (0.32 * sb.beamIntensity * sbAlpha).toFixed(2) + ')');
+              outerGrad.addColorStop(0.6, 'rgba(220, 175, 70, ' + (0.16 * sb.beamIntensity * sbAlpha).toFixed(2) + ')');
+              outerGrad.addColorStop(1, 'rgba(212, 168, 72, 0)');
+              ctx.fillStyle = outerGrad;
               ctx.beginPath();
-              ctx.moveTo(lScr.x - 4, lScr.y);
-              ctx.lineTo(lScr.x + 4, lScr.y);
-              ctx.lineTo(fScr.x + beamW, fScr.y);
-              ctx.lineTo(fScr.x - beamW, fScr.y);
+              ctx.moveTo(lScr.x - 6, lScr.y);
+              ctx.lineTo(lScr.x + 6, lScr.y);
+              ctx.lineTo(fScr.x + beamW * 1.25, fScr.y);
+              ctx.lineTo(fScr.x - beamW * 1.25, fScr.y);
               ctx.closePath();
               ctx.fill();
+
+              // Layer 2: Inner brilliant light cylinder
+              var innerGrad = ctx.createLinearGradient(lScr.x, lScr.y, fScr.x, fScr.y);
+              innerGrad.addColorStop(0, 'rgba(255, 255, 230, ' + (0.55 * sb.beamIntensity * sbAlpha).toFixed(2) + ')');
+              innerGrad.addColorStop(0.7, 'rgba(255, 220, 120, ' + (0.28 * sb.beamIntensity * sbAlpha).toFixed(2) + ')');
+              innerGrad.addColorStop(1, 'rgba(255, 200, 80, 0)');
+              ctx.fillStyle = innerGrad;
+              ctx.beginPath();
+              ctx.moveTo(lScr.x - 2, lScr.y);
+              ctx.lineTo(lScr.x + 2, lScr.y);
+              ctx.lineTo(fScr.x + beamW * 0.65, fScr.y);
+              ctx.lineTo(fScr.x - beamW * 0.65, fScr.y);
+              ctx.closePath();
+              ctx.fill();
+
+              // Dancing golden motes caught in the light beam
+              var timeMotes = Engine.time || 0;
+              for (var mi = 0; mi < 12; mi++) {
+                var mtProg = ((timeMotes * 0.18 + mi * 0.083) % 1.0);
+                var mx = lScr.x + (fScr.x - lScr.x) * mtProg + Math.sin(timeMotes * 2 + mi) * (beamW * 0.4 * mtProg);
+                var my = lScr.y + (fScr.y - lScr.y) * mtProg;
+                var mAlpha = Math.sin(mtProg * Math.PI) * (0.65 * sb.beamIntensity * sbAlpha);
+                ctx.fillStyle = 'rgba(255, 250, 210, ' + mAlpha.toFixed(2) + ')';
+                ctx.beginPath();
+                ctx.arc(mx, my, 1.4, 0, TAU);
+                ctx.fill();
+              }
 
               // Projected Zellij 8-Pointed Star Mandala on cobblestones
               if (sb.mandalaGlow > 0.1) {
                 ctx.save();
                 ctx.translate(fScr.x, fScr.y);
                 ctx.rotate(sb.mandalaAngle);
-                ctx.strokeStyle = 'rgba(255, 243, 214, ' + (0.65 * sb.mandalaGlow * sbAlpha).toFixed(2) + ')';
-                ctx.lineWidth = 1.5;
-                var mR = beamW * 0.75;
+                ctx.strokeStyle = 'rgba(255, 243, 214, ' + (0.75 * sb.mandalaGlow * sbAlpha).toFixed(2) + ')';
+                ctx.lineWidth = 1.6;
+                var mR = beamW * 0.78;
+
+                // Interlocking squares forming 8-pointed star
                 ctx.beginPath();
-                ctx.rect(-mR * 0.7, -mR * 0.7, mR * 1.4, mR * 1.4);
+                ctx.rect(-mR * 0.68, -mR * 0.68, mR * 1.36, mR * 1.36);
                 ctx.stroke();
                 ctx.beginPath();
                 ctx.rotate(Math.PI / 4);
-                ctx.rect(-mR * 0.7, -mR * 0.7, mR * 1.4, mR * 1.4);
+                ctx.rect(-mR * 0.68, -mR * 0.68, mR * 1.36, mR * 1.36);
                 ctx.stroke();
+
+                // Inner geometric star rosette
+                ctx.rotate(-Math.PI / 4 + sb.mandalaAngle * -1.8);
+                ctx.strokeStyle = 'rgba(212, 168, 72, ' + (0.55 * sb.mandalaGlow * sbAlpha).toFixed(2) + ')';
+                ctx.lineWidth = 1.0;
+                ctx.beginPath();
+                ctx.arc(0, 0, mR * 0.42, 0, TAU);
+                ctx.stroke();
+
+                // Planetary glyph points at the 8 vertices
+                ctx.fillStyle = '#ffffff';
+                for (var pgi = 0; pgi < 8; pgi++) {
+                  var pgAng = (pgi / 8) * TAU;
+                  ctx.beginPath();
+                  ctx.arc(Math.cos(pgAng) * (mR * 0.78), Math.sin(pgAng) * (mR * 0.78), 1.6, 0, TAU);
+                  ctx.fill();
+                }
                 ctx.restore();
               }
             }
@@ -7666,18 +8009,23 @@
           var atAlpha = clamp((atRev - 0.02) / 0.18, 0, 1);
           ctx.globalAlpha = atAlpha;
 
-          // Cross-street reflection light beam
+          // Cross-street concentrated reflection light beam
           if (at.reflectionBeam > 0.08) {
             var winPos = Vec3.create(2.4, 1.4, 0.0);
             var doorPos = Vec3.create(-3.2, 1.4, 0.5);
             var wScr = Vec3.create(), dScr = Vec3.create();
             if (Camera.worldToScreen(winPos, wScr) && Camera.worldToScreen(doorPos, dScr)) {
               ctx.globalCompositeOperation = 'lighter';
-              ctx.strokeStyle = 'rgba(130, 232, 224, ' + (0.55 * at.reflectionBeam * atAlpha).toFixed(2) + ')';
-              ctx.lineWidth = 2.4;
+              ctx.strokeStyle = 'rgba(130, 232, 224, ' + (0.65 * at.reflectionBeam * atAlpha).toFixed(2) + ')';
+              ctx.lineWidth = 2.6;
               ctx.beginPath();
               ctx.moveTo(wScr.x, wScr.y);
               ctx.lineTo(dScr.x, dScr.y);
+              ctx.stroke();
+
+              // Shimmering reflection core
+              ctx.strokeStyle = 'rgba(255, 255, 255, ' + (0.75 * at.reflectionBeam * atAlpha).toFixed(2) + ')';
+              ctx.lineWidth = 1.0;
               ctx.stroke();
             }
           }
@@ -7686,7 +8034,7 @@
           var rosettePos = Vec3.create(-3.3, 2.3, 0.5);
           var rScr = Vec3.create();
           if (Camera.worldToScreen(rosettePos, rScr)) {
-            var rSize = Camera.projectSize(0.32, rScr.w);
+            var rSize = Camera.projectSize(0.35, rScr.w);
             ctx.save();
             ctx.translate(rScr.x, rScr.y);
             ctx.rotate(at.rosetteAngle);
@@ -7705,36 +8053,161 @@
             ctx.restore();
           }
 
-          // Sliding Cedar Double Doors
+          // Sliding Cedar Double Doors & Alchemist's Atelier Interior
           var doorCenter = Vec3.create(-3.3, 1.0, 0.5);
           var dcScr = Vec3.create();
           if (Camera.worldToScreen(doorCenter, dcScr)) {
-            var dW = Camera.projectSize(1.2, dcScr.w);
-            var dH = Camera.projectSize(1.8, dcScr.w);
-            var slideOff = at.doorSlide * dW * 0.45;
+            var dW = Camera.projectSize(1.3, dcScr.w);
+            var dH = Camera.projectSize(1.9, dcScr.w);
+            var slideOff = at.doorSlide * dW * 0.48;
 
-            // Interior warm alchemical glow behind the doors
+            // Interior warm alchemical glow and detailed chamber
             if (at.interiorGlow > 0.08) {
+              ctx.save();
+              // Warm chiaroscuro volumetric spill
               ctx.globalCompositeOperation = 'lighter';
-              var intGrad = ctx.createRadialGradient(dcScr.x, dcScr.y, 0, dcScr.x, dcScr.y, dW * 1.4);
-              intGrad.addColorStop(0, 'rgba(255, 198, 92, ' + (0.55 * at.interiorGlow * atAlpha).toFixed(2) + ')');
-              intGrad.addColorStop(0.6, 'rgba(196, 120, 48, ' + (0.25 * at.interiorGlow * atAlpha).toFixed(2) + ')');
+              var intGrad = ctx.createRadialGradient(dcScr.x - dW * 0.3, dcScr.y, 0, dcScr.x - dW * 0.3, dcScr.y, dW * 1.5);
+              intGrad.addColorStop(0, 'rgba(255, 198, 92, ' + (0.65 * at.interiorGlow * atAlpha).toFixed(2) + ')');
+              intGrad.addColorStop(0.55, 'rgba(196, 120, 48, ' + (0.32 * at.interiorGlow * atAlpha).toFixed(2) + ')');
               intGrad.addColorStop(1, 'rgba(196, 120, 48, 0)');
               ctx.fillStyle = intGrad;
-              ctx.fillRect(dcScr.x - dW * 0.6, dcScr.y - dH * 0.6, dW * 1.2, dH * 1.2);
+              ctx.fillRect(dcScr.x - dW * 0.8, dcScr.y - dH * 0.6, dW * 1.6, dH * 1.2);
+
+              // Inside room elements: Workbench & Alchemical Instruments
+              ctx.globalCompositeOperation = 'source-over';
+              // 1. Dark cedar workbench
+              var deskX = dcScr.x - dW * 0.45;
+              var deskY = dcScr.y + dH * 0.08;
+              var deskW = dW * 0.72;
+              var deskH = dH * 0.38;
+              ctx.fillStyle = '#26160c';
+              ctx.fillRect(deskX, deskY, deskW, deskH);
+              ctx.strokeStyle = '#5c391d';
+              ctx.lineWidth = 1.2;
+              ctx.strokeRect(deskX, deskY, deskW, deskH);
+
+              // 2. Glowing Alchemical Alembic Still with bubbling turquoise liquid
+              var stillX = deskX + deskW * 0.25;
+              var stillY = deskY - deskH * 0.28;
+              var stillR = Math.max(2.5, dW * 0.12);
+              // Glass flask body
+              ctx.fillStyle = 'rgba(47, 184, 176, ' + (at.interiorGlow * 0.85).toFixed(2) + ')';
+              ctx.beginPath();
+              ctx.arc(stillX, stillY, stillR, 0, TAU);
+              ctx.fill();
+              ctx.strokeStyle = 'rgba(130, 232, 224, 0.9)';
+              ctx.lineWidth = 1.0;
+              ctx.stroke();
+              // Swan-neck condenser tube
+              ctx.beginPath();
+              ctx.moveTo(stillX, stillY - stillR);
+              ctx.quadraticCurveTo(stillX + stillR * 1.4, stillY - stillR * 1.8, stillX + stillR * 2.2, stillY + stillR * 0.5);
+              ctx.stroke();
+              // Bubbling vapor motes
+              var bubT = (Engine.time * 2.5) % 1.0;
+              ctx.fillStyle = '#82e8e0';
+              ctx.beginPath();
+              ctx.arc(stillX + Math.sin(Engine.time * 3) * 2, stillY - stillR * (0.3 + bubT * 0.6), 1.2, 0, TAU);
+              ctx.fill();
+
+              // 3. Brass Armillary Sphere on Stand
+              var armX = deskX + deskW * 0.72;
+              var armY = deskY - deskH * 0.32;
+              var armR = Math.max(3.0, dW * 0.14);
+              ctx.strokeStyle = '#e8c872';
+              ctx.lineWidth = 1.2;
+              // Pedestal
+              ctx.beginPath();
+              ctx.moveTo(armX, armY + armR);
+              ctx.lineTo(armX, armY + armR * 1.6);
+              ctx.stroke();
+              // Interlocking celestial rings
+              ctx.beginPath();
+              ctx.arc(armX, armY, armR, 0, TAU);
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.ellipse(armX, armY, armR, armR * 0.42, Math.PI / 4, 0, TAU);
+              ctx.stroke();
+              // Miniature amber core sphere
+              ctx.fillStyle = '#ffe082';
+              ctx.beginPath();
+              ctx.arc(armX, armY, 1.8, 0, TAU);
+              ctx.fill();
+
+              // 4. Open Celestial Star Map Scroll
+              var scrX = deskX + deskW * 0.22;
+              var scrY = deskY + deskH * 0.22;
+              var scrW = deskW * 0.56;
+              var scrH = deskH * 0.42;
+              ctx.fillStyle = '#eadcb8';
+              ctx.fillRect(scrX, scrY, scrW, scrH);
+              ctx.strokeStyle = '#c4b080';
+              ctx.lineWidth = 1;
+              ctx.strokeRect(scrX, scrY, scrW, scrH);
+              // Constellation azure ink lines
+              ctx.strokeStyle = 'rgba(47, 184, 176, 0.85)';
+              ctx.lineWidth = 0.8;
+              ctx.beginPath();
+              ctx.moveTo(scrX + scrW * 0.2, scrY + scrH * 0.3);
+              ctx.lineTo(scrX + scrW * 0.5, scrY + scrH * 0.2);
+              ctx.lineTo(scrX + scrW * 0.75, scrY + scrH * 0.6);
+              ctx.lineTo(scrX + scrW * 0.4, scrY + scrH * 0.75);
+              ctx.closePath();
+              ctx.stroke();
+              ctx.restore();
             }
 
-            // Left and right cedar door leaves sliding apart
+            // Left and Right North African Carved Cedar Double Doors
+            ctx.save();
             ctx.globalCompositeOperation = 'source-over';
-            ctx.fillStyle = '#3a2717';
-            ctx.strokeStyle = '#5c4128';
-            ctx.lineWidth = 1.4;
-            // Left leaf
-            ctx.fillRect(dcScr.x - dW * 0.5 - slideOff, dcScr.y - dH * 0.5, dW * 0.48, dH);
-            ctx.strokeRect(dcScr.x - dW * 0.5 - slideOff, dcScr.y - dH * 0.5, dW * 0.48, dH);
-            // Right leaf
-            ctx.fillRect(dcScr.x + 2 + slideOff, dcScr.y - dH * 0.5, dW * 0.48, dH);
-            ctx.strokeRect(dcScr.x + 2 + slideOff, dcScr.y - dH * 0.5, dW * 0.48, dH);
+            var leafW = dW * 0.48;
+            var drawCedarLeaf = function(lx, ly, lw, lh) {
+              // Base dark cedar wood
+              ctx.fillStyle = '#3a2516';
+              ctx.fillRect(lx, ly, lw, lh);
+              ctx.strokeStyle = '#553720';
+              ctx.lineWidth = 1.4;
+              ctx.strokeRect(lx, ly, lw, lh);
+
+              // Wood grain striations
+              ctx.strokeStyle = '#2d1c10';
+              ctx.lineWidth = 0.8;
+              for (var gi = 1; gi <= 3; gi++) {
+                ctx.beginPath();
+                ctx.moveTo(lx + (gi / 4) * lw, ly + 2);
+                ctx.lineTo(lx + (gi / 4) * lw, ly + lh - 2);
+                ctx.stroke();
+              }
+
+              // Two raised beveled relief panels per leaf
+              var panH = (lh - 16) * 0.46;
+              for (var p = 0; p < 2; p++) {
+                var py = ly + 5 + p * (panH + 6);
+                var px = lx + 4;
+                var pw = lw - 8;
+                ctx.fillStyle = '#4a301c';
+                ctx.fillRect(px, py, pw, panH);
+                ctx.strokeStyle = '#6d472a';
+                ctx.lineWidth = 1.0;
+                ctx.strokeRect(px, py, pw, panH);
+
+                // Bronze octagonal star stud rivets on each panel corner
+                ctx.fillStyle = '#d4a848';
+                var rR = 1.4;
+                ctx.beginPath();
+                ctx.arc(px + 3, py + 3, rR, 0, TAU);
+                ctx.arc(px + pw - 3, py + 3, rR, 0, TAU);
+                ctx.arc(px + 3, py + panH - 3, rR, 0, TAU);
+                ctx.arc(px + pw - 3, py + panH - 3, rR, 0, TAU);
+                ctx.fill();
+              }
+            };
+
+            // Left sliding leaf
+            drawCedarLeaf(dcScr.x - dW * 0.5 - slideOff, dcScr.y - dH * 0.5, leafW, dH);
+            // Right sliding leaf
+            drawCedarLeaf(dcScr.x + 2 + slideOff, dcScr.y - dH * 0.5, leafW, dH);
+            ctx.restore();
           }
           ctx.restore();
         }
@@ -7749,25 +8222,51 @@
           var asAlpha = clamp((asRev - 0.02) / 0.18, 0, 1);
           ctx.globalAlpha = asAlpha;
 
-          // 4 Cardinal Astrolabe Rim Nodes
+          // 4 Cardinal Astrolabe Rim Nodes with Arabic Calligraphy
+          var cardinalLabels = {
+            north: { ar: 'شمال', en: 'Al-Shamal' },
+            south: { ar: 'جنوب', en: 'Al-Janub' },
+            east:  { ar: 'شرق',  en: 'Al-Sharq' },
+            west:  { ar: 'غرب',  en: 'Al-Gharb' }
+          };
           for (var ni = 0; ni < as.nodes.length; ni++) {
             var nd = as.nodes[ni];
             var nScr = Vec3.create();
             if (Camera.worldToScreen(Vec3.create(nd.x, CONFIG.GROUND_Y + 0.03, nd.z), nScr)) {
-              var nRad = Camera.projectSize(0.35, nScr.w);
-              ctx.fillStyle = nd.active ? '#2fb8b0' : '#222c3e';
-              ctx.strokeStyle = nd.active ? '#82e8e0' : 'rgba(212, 168, 72, 0.45)';
-              ctx.lineWidth = 1.5;
+              var nRad = Camera.projectSize(0.38, nScr.w);
+
+              // Outer astrolabe brass bezel ring
+              ctx.fillStyle = nd.active ? '#1b4a48' : '#1c2232';
+              ctx.strokeStyle = nd.active ? '#82e8e0' : 'rgba(212, 168, 72, 0.55)';
+              ctx.lineWidth = 1.6;
               ctx.beginPath();
-              ctx.arc(nScr.x, nScr.y, Math.max(2.5, nRad * 0.8), 0, TAU);
+              ctx.arc(nScr.x, nScr.y, Math.max(3.0, nRad * 0.85), 0, TAU);
               ctx.fill();
               ctx.stroke();
 
+              // Brass pointer needle pointing towards central fountain
+              var toCenterAngle = Math.atan2(37.5 - nd.z, 0 - nd.x);
+              ctx.strokeStyle = nd.active ? '#fff3d6' : '#c99b50';
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.moveTo(nScr.x, nScr.y);
+              ctx.lineTo(nScr.x + Math.cos(toCenterAngle) * (nRad * 0.65), nScr.y + Math.sin(toCenterAngle) * (nRad * 0.65));
+              ctx.stroke();
+
+              // Arabic calligraphy label
+              var lbl = cardinalLabels[nd.id];
+              if (lbl) {
+                ctx.font = '10px sans-serif';
+                ctx.fillStyle = nd.active ? '#82e8e0' : 'rgba(255, 243, 214, 0.65)';
+                ctx.textAlign = 'center';
+                ctx.fillText(lbl.ar, nScr.x, nScr.y - nRad * 0.95);
+              }
+
               if (nd.surge > 0.1) {
                 ctx.globalCompositeOperation = 'lighter';
-                ctx.strokeStyle = 'rgba(130, 232, 224, ' + (nd.surge * 0.65).toFixed(2) + ')';
+                ctx.strokeStyle = 'rgba(130, 232, 224, ' + (nd.surge * 0.75).toFixed(2) + ')';
                 ctx.beginPath();
-                ctx.arc(nScr.x, nScr.y, nRad * (1 + (1 - nd.surge) * 1.5), 0, TAU);
+                ctx.arc(nScr.x, nScr.y, nRad * (1 + (1 - nd.surge) * 1.6), 0, TAU);
                 ctx.stroke();
               }
             }
@@ -7788,7 +8287,7 @@
             }
           }
 
-          // 5 Elevated Carved Stone Bridge Steps
+          // 5 Elevated Weathered Limestone Bridge Steps with Water Curtains
           if (as.bridgeRise > 0.05) {
             for (var st = 0; st < as.steps.length; st++) {
               var step = as.steps[st];
@@ -7798,19 +8297,45 @@
                 var sW = Camera.projectSize(step.w, stScr.w);
                 var sD = Camera.projectSize(step.d, stScr.w);
                 ctx.globalCompositeOperation = 'source-over';
+
+                // Octagonal carved limestone step
                 ctx.fillStyle = '#2d374d';
-                ctx.strokeStyle = 'rgba(130, 232, 224, 0.75)';
-                ctx.lineWidth = 1.4;
+                ctx.strokeStyle = 'rgba(130, 232, 224, 0.85)';
+                ctx.lineWidth = 1.5;
                 ctx.beginPath();
-                ctx.ellipse(stScr.x, stScr.y, sW * 0.5, sD * 0.32, 0, 0, TAU);
+                ctx.ellipse(stScr.x, stScr.y, sW * 0.5, sD * 0.34, 0, 0, TAU);
                 ctx.fill();
                 ctx.stroke();
 
-                // Luminous blooming water lily alongside step
-                ctx.fillStyle = 'rgba(255, 243, 214, 0.85)';
+                // Relief carving on step top
+                ctx.strokeStyle = 'rgba(212, 168, 72, 0.45)';
+                ctx.lineWidth = 1.0;
                 ctx.beginPath();
-                ctx.arc(stScr.x - sW * 0.42, stScr.y, Math.max(1.5, sW * 0.12), 0, TAU);
-                ctx.arc(stScr.x + sW * 0.42, stScr.y, Math.max(1.5, sW * 0.12), 0, TAU);
+                ctx.ellipse(stScr.x, stScr.y, sW * 0.32, sD * 0.2, 0, 0, TAU);
+                ctx.stroke();
+
+                // Cascading water curtain off the step rim
+                if (as.bridgeRise < 0.98) {
+                  ctx.strokeStyle = 'rgba(130, 232, 224, 0.65)';
+                  ctx.lineWidth = 1.2;
+                  ctx.beginPath();
+                  ctx.moveTo(stScr.x - sW * 0.4, stScr.y + sD * 0.2);
+                  ctx.lineTo(stScr.x - sW * 0.4, stScr.y + sD * 0.55);
+                  ctx.moveTo(stScr.x + sW * 0.4, stScr.y + sD * 0.2);
+                  ctx.lineTo(stScr.x + sW * 0.4, stScr.y + sD * 0.55);
+                  ctx.stroke();
+                }
+
+                // Blooming sacred water lilies alongside step with golden pistil
+                ctx.fillStyle = 'rgba(255, 243, 214, 0.9)';
+                ctx.beginPath();
+                ctx.arc(stScr.x - sW * 0.45, stScr.y, Math.max(1.8, sW * 0.12), 0, TAU);
+                ctx.arc(stScr.x + sW * 0.45, stScr.y, Math.max(1.8, sW * 0.12), 0, TAU);
+                ctx.fill();
+                ctx.fillStyle = '#d4a848';
+                ctx.beginPath();
+                ctx.arc(stScr.x - sW * 0.45, stScr.y, Math.max(1.0, sW * 0.05), 0, TAU);
+                ctx.arc(stScr.x + sW * 0.45, stScr.y, Math.max(1.0, sW * 0.05), 0, TAU);
                 ctx.fill();
               }
             }
@@ -9317,9 +9842,14 @@
       var doors = (typeof DoorKnockers !== 'undefined' && DoorKnockers.knockedCount) ? DoorKnockers.knockedCount() : 0;
 
       ctx.save();
+      var hudT = Math.min(1, (Engine.time || 0) * 1.5);
+      var hudEase = 1 - Math.pow(1 - hudT, 3);
+      ctx.globalAlpha = hudEase;
+      ctx.translate(0, (1 - hudEase) * -14);
       // Quiet unboxed progress metadata at top-left (uses middle dot separators, zero pill badges)
       var cityPct = (typeof World !== 'undefined' && World.getAwakeningProgress) ? World.getAwakeningProgress() : 0;
-      var stats = 'Wonders ' + awake + '/4  \u00B7  City ' + cityPct + '%';
+      var mystCount = (typeof MedinaPuzzles !== 'undefined' && MedinaPuzzles.unlockedCount) ? MedinaPuzzles.unlockedCount() : 0;
+      var stats = 'Wonders ' + awake + '/4  \u00B7  Mysteries ' + mystCount + '/4  \u00B7  City ' + cityPct + '%';
       if (Worm && (Worm.comboCount >= 2 || Worm.comboFlash > 0.05)) {
         stats += '  \u00B7  Echo x' + Math.max(2, Worm.comboCount);
       }
@@ -9347,6 +9877,7 @@
         ctx.fillStyle = 'rgba(255, 243, 214, 0.62)';
         ctx.fillText(extraStats.join('  \u00B7  '), 16, 49);
       }
+      ctx.restore();
 
       // Fading Night + Mood opening banner
       if (NewNightManager && NewNightManager.moodBannerTimer > 0 && !this.archiveOpen) {
@@ -9359,6 +9890,36 @@
         ctx.textAlign = 'center';
         ctx.fillText('Night ' + nightNum + '  \u00B7  ' + (NewNightManager.nightMood || 'Moonlit Clear'), w * 0.5, 82);
         ctx.globalAlpha = 1;
+      }
+
+      // Poetic Mystery & Wonder Discovery Banner
+      if (typeof MedinaPuzzles !== 'undefined' && MedinaPuzzles.bannerTimer > 0 && !this.archiveOpen) {
+        var bAlpha = clamp(MedinaPuzzles.bannerAlpha, 0, 1);
+        ctx.save();
+        ctx.globalAlpha = bAlpha;
+        var bannerY = 82;
+        ctx.font = 'italic 15px Georgia, serif';
+        var textMetrics = ctx.measureText(MedinaPuzzles.bannerText);
+        var bWidth = Math.max(280, textMetrics.width + 48);
+        var bHeight = 36;
+        var bX = (w - bWidth) / 2;
+        ctx.fillStyle = 'rgba(11, 17, 36, 0.88)';
+        ctx.fillRect(bX, bannerY - 24, bWidth, bHeight);
+        ctx.strokeStyle = 'rgba(212, 168, 72, ' + (0.75 * bAlpha).toFixed(2) + ')';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(bX, bannerY - 24, bWidth, bHeight);
+
+        // Gold corner accents
+        ctx.fillStyle = '#d4a848';
+        ctx.fillRect(bX - 2, bannerY - 26, 4, 4);
+        ctx.fillRect(bX + bWidth - 2, bannerY - 26, 4, 4);
+        ctx.fillRect(bX - 2, bannerY + bHeight - 26, 4, 4);
+        ctx.fillRect(bX + bWidth - 2, bannerY + bHeight - 26, 4, 4);
+
+        ctx.fillStyle = '#fff3d6';
+        ctx.textAlign = 'center';
+        ctx.fillText(MedinaPuzzles.bannerText, w * 0.5, bannerY);
+        ctx.restore();
       }
 
       // Top-right Archive trigger button (>= 44px touch target)
@@ -9398,11 +9959,11 @@
     },
     renderArchiveOverlay: function(ctx, w, h) {
       ctx.save();
-      ctx.fillStyle = 'rgba(6, 8, 20, 0.84)';
+      ctx.fillStyle = 'rgba(6, 8, 20, 0.86)';
       ctx.fillRect(0, 0, w, h);
 
-      var panelW = Math.min(w - 28, 416);
-      var panelH = Math.min(h - 36, 496);
+      var panelW = Math.min(w - 24, 432);
+      var panelH = Math.min(h - 28, 592);
       var px = (w - panelW) / 2;
       var py = (h - panelH) / 2;
 
@@ -9415,21 +9976,22 @@
       var nightNum = ((typeof SaveManager !== 'undefined' && SaveManager.nightCount) ? SaveManager.nightCount : 0) + 1;
       var mood = (NewNightManager && NewNightManager.nightMood) ? NewNightManager.nightMood : 'Moonlit Clear';
       var secCount = (typeof MetaProgress !== 'undefined') ? MetaProgress.unlockedSecretsCount() : 0;
+      var mystUnlocked = (typeof MedinaPuzzles !== 'undefined' && MedinaPuzzles.unlockedCount) ? MedinaPuzzles.unlockedCount() : 0;
 
-      ctx.font = 'bold 18px Georgia, serif';
+      ctx.font = 'bold 17px Georgia, serif';
       ctx.fillStyle = '#fff3d6';
       ctx.textAlign = 'center';
-      ctx.fillText('Night Archive', w / 2, py + 32);
+      ctx.fillText('Night Archive', w / 2, py + 26);
 
-      ctx.font = '12px sans-serif';
+      ctx.font = '11px sans-serif';
       ctx.fillStyle = 'rgba(255, 243, 214, 0.68)';
-      ctx.fillText('Night ' + nightNum + '  \u00B7  ' + mood + '  \u00B7  Stars ' + secCount + '/7', w / 2, py + 52);
+      ctx.fillText('Night ' + nightNum + '  \u00B7  ' + mood + '  \u00B7  Stars ' + secCount + '/7  \u00B7  Mysteries ' + mystUnlocked + '/4', w / 2, py + 44);
 
       // Light Forms (Palettes) section
-      ctx.font = '11px sans-serif';
+      ctx.font = '10px sans-serif';
       ctx.fillStyle = 'rgba(212, 168, 72, 0.85)';
       ctx.textAlign = 'left';
-      ctx.fillText('LIGHT FORMS', px + 18, py + 82);
+      ctx.fillText('LIGHT FORMS', px + 18, py + 66);
 
       var paletteOrder = [
         { id: 'gold', hint: 'Default' },
@@ -9445,8 +10007,8 @@
         var unlocked = MetaProgress.unlockedPalettes.indexOf(po.id) !== -1;
         var active = MetaProgress.activePalette === po.id;
         var bx = px + 18 + (i % 2) * (colW + 12);
-        var by = py + 92 + Math.floor(i / 2) * 52;
-        var bh = 44;
+        var by = py + 74 + Math.floor(i / 2) * 44;
+        var bh = 38;
 
         ctx.fillStyle = active ? 'rgba(212, 168, 72, 0.18)' : 'rgba(255, 243, 214, 0.04)';
         ctx.fillRect(bx, by, colW, bh);
@@ -9456,25 +10018,51 @@
 
         // Color swatch
         ctx.fillStyle = unlocked ? pCfg.core : 'rgba(255, 243, 214, 0.18)';
-        ctx.fillRect(bx + 10, by + 13, 18, 18);
+        ctx.fillRect(bx + 8, by + 10, 16, 16);
 
-        ctx.font = 'bold 12px sans-serif';
+        ctx.font = 'bold 11px sans-serif';
         ctx.fillStyle = unlocked ? '#fff3d6' : 'rgba(255, 243, 214, 0.4)';
         ctx.textAlign = 'left';
-        ctx.fillText(pCfg.name, bx + 36, by + 21);
+        ctx.fillText(pCfg.name, bx + 30, by + 18);
 
-        ctx.font = '10px sans-serif';
+        ctx.font = '9px sans-serif';
         ctx.fillStyle = active ? '#d4a848' : 'rgba(255, 243, 214, 0.5)';
-        ctx.fillText(active ? 'Active' : (unlocked ? 'Select' : po.hint), bx + 36, by + 35);
+        ctx.fillText(active ? 'Active' : (unlocked ? 'Select' : po.hint), bx + 30, by + 30);
 
         if (unlocked) palBtns.push({ id: po.id, x: bx, y: by, w: colW, h: bh });
       }
 
-      // Constellations checklist
-      ctx.font = '11px sans-serif';
+      // Ancient Mysteries section
+      var mystY = py + 168;
+      ctx.font = '10px sans-serif';
       ctx.fillStyle = 'rgba(212, 168, 72, 0.85)';
       ctx.textAlign = 'left';
-      ctx.fillText('CONSTELLATIONS (' + secCount + '/7)', px + 18, py + 216);
+      ctx.fillText('ANCIENT MYSTERIES (' + mystUnlocked + '/4)', px + 18, mystY);
+
+      var mysteryList = [
+        { k: 'aqueduct', name: 'Sunken Sabil Grotto' },
+        { k: 'sabatBeam', name: 'Sabat Chime Lock' },
+        { k: 'atelier', name: "Alchemist's Atelier" },
+        { k: 'astrolabe', name: 'Shadirwan Astrolabe' }
+      ];
+      for (var mi = 0; mi < mysteryList.length; mi++) {
+        var mItem = mysteryList[mi];
+        var mDone = !!(MedinaPuzzles && MedinaPuzzles.puzzles[mItem.k] && MedinaPuzzles.puzzles[mItem.k].unlocked);
+        var mx = px + 18 + (mi % 2) * (colW + 12);
+        var my = mystY + 14 + Math.floor(mi / 2) * 24;
+        ctx.fillStyle = mDone ? '#d4a848' : 'rgba(255, 243, 214, 0.22)';
+        ctx.fillRect(mx, my, 10, 10);
+        ctx.font = '11px sans-serif';
+        ctx.fillStyle = mDone ? '#fff3d6' : 'rgba(255, 243, 214, 0.45)';
+        ctx.fillText(mItem.name, mx + 16, my + 9);
+      }
+
+      // Constellations checklist
+      var constY = mystY + 68;
+      ctx.font = '10px sans-serif';
+      ctx.fillStyle = 'rgba(212, 168, 72, 0.85)';
+      ctx.textAlign = 'left';
+      ctx.fillText('CONSTELLATIONS (' + secCount + '/7)', px + 18, constY);
 
       var constList = [
         { k: 'wonders4', label: '4/4 City Wonders' },
@@ -9489,19 +10077,74 @@
         var item = constList[c];
         var done = !!(MetaProgress && MetaProgress.secrets[item.k]);
         var cx = px + 18 + (c % 2) * (colW + 12);
-        var cy = py + 236 + Math.floor(c / 2) * 32;
-        ctx.fillStyle = done ? '#d4a848' : 'rgba(255, 243, 214, 0.25)';
-        ctx.fillRect(cx, cy, 10, 10);
-        ctx.font = '12px sans-serif';
-        ctx.fillStyle = done ? '#fff3d6' : 'rgba(255, 243, 214, 0.48)';
-        ctx.fillText(item.label, cx + 18, cy + 9);
+        var cy = constY + 14 + Math.floor(c / 2) * 22;
+        ctx.fillStyle = done ? '#d4a848' : 'rgba(255, 243, 214, 0.22)';
+        ctx.fillRect(cx, cy, 9, 9);
+        ctx.font = '11px sans-serif';
+        ctx.fillStyle = done ? '#fff3d6' : 'rgba(255, 243, 214, 0.45)';
+        ctx.fillText(item.label, cx + 16, cy + 8);
       }
 
+      // Touch & Drag Sensitivity Adjustment Table
+      var setY = constY + 104;
+      ctx.font = '10px sans-serif';
+      ctx.fillStyle = 'rgba(212, 168, 72, 0.85)';
+      ctx.textAlign = 'left';
+      ctx.fillText('TOUCH & DRAG SENSITIVITY', px + 18, setY);
+
+      // Row 1: Drag Movement Agility Multiplier
+      var row1Y = setY + 12;
+      ctx.font = '11px sans-serif';
+      ctx.fillStyle = '#fff3d6';
+      ctx.fillText('Drag Agility', px + 18, row1Y + 18);
+
+      var btnBoxW = 34, btnBoxH = 28;
+      var dMinusBtn = { x: px + panelW - 146, y: row1Y + 3, w: btnBoxW, h: btnBoxH };
+      var dPlusBtn  = { x: px + panelW - 52,  y: row1Y + 3, w: btnBoxW, h: btnBoxH };
+
+      var drawAdjustBtn = function(b, sym) {
+        ctx.fillStyle = 'rgba(255, 243, 214, 0.08)';
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+        ctx.strokeStyle = 'rgba(212, 168, 72, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(b.x, b.y, b.w, b.h);
+        ctx.font = 'bold 14px sans-serif';
+        ctx.fillStyle = '#fff3d6';
+        ctx.textAlign = 'center';
+        ctx.fillText(sym, b.x + b.w / 2, b.y + 19);
+      };
+      drawAdjustBtn(dMinusBtn, '-');
+      drawAdjustBtn(dPlusBtn, '+');
+
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillStyle = '#e8c872';
+      ctx.textAlign = 'center';
+      var curDrag = (typeof TouchSettings !== 'undefined') ? TouchSettings.dragMultiplier.toFixed(1) : '1.0';
+      ctx.fillText(curDrag + 'x', px + panelW - 89, row1Y + 20);
+
+      // Row 2: Hold-to-Pulse Delay
+      var row2Y = row1Y + 34;
+      ctx.font = '11px sans-serif';
+      ctx.fillStyle = '#fff3d6';
+      ctx.textAlign = 'left';
+      ctx.fillText('Hold Pulse', px + 18, row2Y + 18);
+
+      var hMinusBtn = { x: px + panelW - 146, y: row2Y + 3, w: btnBoxW, h: btnBoxH };
+      var hPlusBtn  = { x: px + panelW - 52,  y: row2Y + 3, w: btnBoxW, h: btnBoxH };
+      drawAdjustBtn(hMinusBtn, '-');
+      drawAdjustBtn(hPlusBtn, '+');
+
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillStyle = '#e8c872';
+      ctx.textAlign = 'center';
+      var curHold = (typeof TouchSettings !== 'undefined') ? TouchSettings.holdPulseDelay.toFixed(2) : '0.45';
+      ctx.fillText(curHold + 's', px + panelW - 89, row2Y + 20);
+
       // Bottom action bar (all >= 44px high)
-      var btnY = py + panelH - 60;
+      var btnY = py + panelH - 52;
       var gap = 10;
       var actW = (panelW - 36 - gap * 2) / 3;
-      var actH = 44;
+      var actH = 42;
 
       var soundBtn = { x: px + 18, y: btnY, w: actW, h: actH };
       var newBtn = { x: px + 18 + actW + gap, y: btnY, w: actW, h: actH };
@@ -9514,7 +10157,7 @@
         ctx.font = 'bold 12px sans-serif';
         ctx.fillStyle = textCol;
         ctx.textAlign = 'center';
-        ctx.fillText(label, b.x + b.w / 2, b.y + 27);
+        ctx.fillText(label, b.x + b.w / 2, b.y + 26);
       };
       drawAct(soundBtn, Audio.muted ? 'Sound: Off' : 'Sound: On', 'rgba(255,243,214,0.06)', 'rgba(255,243,214,0.28)', '#fff3d6');
       drawAct(newBtn, 'New Night', 'rgba(212,168,72,0.16)', 'rgba(212,168,72,0.7)', '#fff3d6');
@@ -9523,6 +10166,10 @@
       this.archiveButtons = {
         panel: { x: px, y: py, w: panelW, h: panelH },
         palettes: palBtns,
+        dragMinus: dMinusBtn,
+        dragPlus: dPlusBtn,
+        holdMinus: hMinusBtn,
+        holdPlus: hPlusBtn,
         sound: soundBtn,
         newNight: newBtn,
         close: closeBtn

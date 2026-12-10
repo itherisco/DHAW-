@@ -122,7 +122,7 @@ function loadGame() {
   globalThis.__DHAW_EXPORTS = null;
   const body = match[1].replace(
     'boot();',
-    'boot();\nglobalThis.__DHAW_EXPORTS = { World, Worm, GameState, Renderer, Camera, NewNightManager, fullReset, onWormPulse, MedinaBraziers, FountainJets, PassageGlyphs, MedinaPuzzles, DiscoveryManager, Bell, InteractiveWindow, LivingBricks, DoorKnockers };'
+    'boot();\nglobalThis.__DHAW_EXPORTS = { World, Worm, GameState, Renderer, Camera, NewNightManager, fullReset, onWormPulse, MedinaBraziers, FountainJets, PassageGlyphs, MedinaPuzzles, DiscoveryManager, Bell, InteractiveWindow, LivingBricks, DoorKnockers, TouchSettings };'
   );
   const fn = new Function(body);
   fn();
@@ -277,3 +277,66 @@ test('fullReset and NewNightManager cleanly reset all 4 puzzle states', () => {
   g.NewNightManager.startNewNight();
   assert.equal(g.MedinaPuzzles.puzzles.aqueduct.unlocked, false);
 });
+
+test('Discovery Banner and unlockedCount update when wonders/mysteries are unlocked', () => {
+  const g = loadGame();
+  assert.equal(g.MedinaPuzzles.unlockedCount(), 0);
+  assert.equal(g.MedinaPuzzles.bannerTimer, 0);
+
+  g.MedinaPuzzles.unlockAqueduct();
+  assert.equal(g.MedinaPuzzles.unlockedCount(), 1);
+  assert.equal(g.MedinaPuzzles.bannerText, '✦ The Sunken Sabil Grotto Awakens ✦');
+  assert.ok(g.MedinaPuzzles.bannerTimer > 3.0);
+  assert.ok(g.MedinaPuzzles.bannerAlpha > 0.5);
+
+  g.MedinaPuzzles.unlockSabatBeam();
+  assert.equal(g.MedinaPuzzles.unlockedCount(), 2);
+  assert.equal(g.MedinaPuzzles.bannerText, '✦ The Sabat Light Beam Descends ✦');
+
+  g.MedinaPuzzles.unlockAtelier();
+  assert.equal(g.MedinaPuzzles.unlockedCount(), 3);
+  assert.equal(g.MedinaPuzzles.bannerText, "✦ The Alchemist's Atelier Unseals ✦");
+
+  g.MedinaPuzzles.unlockAstrolabe();
+  assert.equal(g.MedinaPuzzles.unlockedCount(), 4);
+  assert.equal(g.MedinaPuzzles.bannerText, '✦ The Shadirwan Astrolabe Rises ✦');
+
+  // Step forward and verify banner countdown
+  for (let s = 0; s < 50; s++) g.MedinaPuzzles.update(0.1);
+  assert.equal(g.MedinaPuzzles.bannerTimer, 0);
+  assert.equal(g.MedinaPuzzles.bannerAlpha, 0);
+});
+
+test('TouchSettings adjusts drag agility and hold-to-pulse delay with clamping', () => {
+  const g = loadGame();
+  assert.ok(g.TouchSettings, 'TouchSettings exists');
+  const initialDrag = g.TouchSettings.dragMultiplier;
+  const initialHold = g.TouchSettings.holdPulseDelay;
+
+  g.TouchSettings.adjustDrag(0.1);
+  assert.equal(g.TouchSettings.dragMultiplier, Math.round((initialDrag + 0.1) * 10) / 10);
+
+  g.TouchSettings.adjustDrag(-0.3);
+  assert.equal(g.TouchSettings.dragMultiplier, Math.round((initialDrag - 0.2) * 10) / 10);
+
+  g.TouchSettings.adjustHold(0.05);
+  assert.equal(g.TouchSettings.holdPulseDelay, Math.round((initialHold + 0.05) * 100) / 100);
+
+  g.TouchSettings.adjustHold(-0.1);
+  assert.equal(g.TouchSettings.holdPulseDelay, Math.round((initialHold - 0.05) * 100) / 100);
+});
+
+test('Diegetic proximity hints pulse conduits when worm is within 6.8 units of locked mystery', () => {
+  const g = loadGame();
+  // Place worm near locked Sunken Sabil Grotto at (3.8, -17.5)
+  g.Worm.segments[0].pos.x = 3.6;
+  g.Worm.segments[0].pos.z = -18.0;
+
+  g.MedinaPuzzles.conduitHintTimer = 2.39;
+  g.MedinaPuzzles.update(0.02);
+
+  const conduit = g.MedinaPuzzles.conduits.find(c => c.id === 'conduit_aqueduct_wall');
+  assert.ok(conduit.charge > 0.5, 'Conduit should pulse toward trigger when near locked mystery');
+  assert.ok(conduit.pulses.length > 0, 'Conduit pulses should propagate along mortar path');
+});
+
