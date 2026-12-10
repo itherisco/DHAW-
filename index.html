@@ -614,31 +614,262 @@
      ============================================================ */
   var World = {
     buildings: [], groundPolys: [], decorations: [], waterChannels: [], lights: [],
+    sections: [],
     buildingTemplates: [
       { width: 4, depth: 8, height: 6, stories: 2, windows: { rows: 2, cols: 2 } },
       { width: 5, depth: 10, height: 8, stories: 2, windows: { rows: 2, cols: 3 } },
       { width: 3, depth: 6, height: 5, stories: 1, windows: { rows: 1, cols: 2 } },
       { width: 6, depth: 12, height: 10, stories: 3, windows: { rows: 3, cols: 3 } },
     ],
-    init: function() { recordInit('worldInit'); this.generateSleepingAlley(); this.generateForgottenCourtyard(); this.generateHiddenPassage(); },
+    addSlicedGround: function(type, x0, x1, y, z0, z1, stepZ, color, extra) {
+      var span = Math.max(0.5, stepZ || 4);
+      var z = z0;
+      while (z < z1 - 0.001) {
+        var zn = Math.min(z1, z + span);
+        var gp = {
+          type: type,
+          zMin: z,
+          zMax: zn,
+          zMid: (z + zn) * 0.5,
+          points: [
+            Vec3.create(x0, y, z),
+            Vec3.create(x1, y, z),
+            Vec3.create(x1, y, zn),
+            Vec3.create(x0, y, zn)
+          ],
+          color: color
+        };
+        if (extra) {
+          for (var k in extra) gp[k] = extra[k];
+        }
+        this.groundPolys.push(gp);
+        z = zn;
+      }
+    },
+    addSlicedWater: function(x0, x1, y, z0, z1, stepZ, color, reflectColor) {
+      var span = Math.max(0.5, stepZ || 4);
+      var z = z0;
+      while (z < z1 - 0.001) {
+        var zn = Math.min(z1, z + span);
+        this.waterChannels.push({
+          zMin: z,
+          zMax: zn,
+          zMid: (z + zn) * 0.5,
+          points: [
+            Vec3.create(x0, y, z),
+            Vec3.create(x1, y, z),
+            Vec3.create(x1, y, zn),
+            Vec3.create(x0, y, zn)
+          ],
+          color: color,
+          reflectColor: reflectColor
+        });
+        z = zn;
+      }
+    },
+    initSections: function() {
+      var defs = [
+        { id: 'north_end', name: 'North Alley Rim', zMin: -30, zMax: -22 },
+        { id: 'alley_upper', name: 'Sunken Well Alley', zMin: -22, zMax: -14 },
+        { id: 'alley_sabat_n', name: 'North Sabat Vault', zMin: -14, zMax: -6 },
+        { id: 'alley_origin', name: 'Central Alley', zMin: -6, zMax: 2 },
+        { id: 'alley_sabat_s', name: 'Lower Sabat Vault', zMin: 2, zMax: 10 },
+        { id: 'alley_symbol', name: 'Threshold & Symbol', zMin: 10, zMax: 18 },
+        { id: 'courtyard_gate', name: 'Courtyard Approach', zMin: 18, zMax: 26 },
+        { id: 'courtyard_south', name: 'South Courtyard', zMin: 26, zMax: 34 },
+        { id: 'courtyard_basin', name: 'Shadirwan Basin', zMin: 34, zMax: 42 },
+        { id: 'courtyard_north', name: 'Echo Gate Threshold', zMin: 42, zMax: 50 },
+        { id: 'hidden_passage', name: 'Hidden Passage', zMin: 50, zMax: 58 },
+        { id: 'hidden_chamber', name: 'Inner Chamber', zMin: 58, zMax: 66 }
+      ];
+      this.sections = [];
+      for (var i = 0; i < defs.length; i++) {
+        var d = defs[i];
+        this.sections.push({
+          id: d.id,
+          index: i,
+          name: d.name,
+          zMin: d.zMin,
+          zMax: d.zMax,
+          zMid: (d.zMin + d.zMax) * 0.5,
+          lightLevel: 0,
+          reveal: 0,
+          everReached: false
+        });
+      }
+      this.updateSections(0, true);
+    },
+    getSectionAt: function(z) {
+      if (!this.sections || this.sections.length === 0) return null;
+      for (var i = 0; i < this.sections.length; i++) {
+        var s = this.sections[i];
+        if (z >= s.zMin && z <= s.zMax) return s;
+      }
+      return z < this.sections[0].zMin ? this.sections[0] : this.sections[this.sections.length - 1];
+    },
+    computePointLight: function(x, z) {
+      var light = 0;
+      if (typeof GameState !== 'undefined' && GameState.phase === 'ENDING' &&
+          typeof EndingManager !== 'undefined' && EndingManager.getTransitionProgress) {
+        light = Math.max(light, clamp(EndingManager.getTransitionProgress() * 1.25, 0, 1));
+      }
+
+      var worm = (typeof GameState !== 'undefined') ? GameState.worm : null;
+      var segs = (worm && worm.segments) ? worm.segments : [];
+      var head = segs.length > 0 ? segs[0].pos : Vec3.create(0, 0.2, 0);
+      var reserve = worm ? clamp(finite(worm.lightReserve, 1), 0.3, 1.0) : 1.0;
+      var gatherBoost = (worm && worm.state === 'GATHER') ? clamp(worm.energy || 0, 0, 1) * 3.8 : 0;
+
+      // 1. Primary bioluminescent light around the worm's head
+      var headRad = 8.4 + reserve * 1.1 + gatherBoost;
+      var dHead = Math.hypot(x - head.x, z - head.z);
+      if (dHead < headRad) {
+        light = Math.max(light, Math.pow(clamp(1 - dHead / headRad, 0, 1), 0.72));
+      }
+
+      // 2. Soft local trail light along worm's body segments
+      if (segs.length > 1) {
+        var segRad = 3.2;
+        for (var si = 8; si < segs.length; si += 8) {
+          var sp = segs[si].pos;
+          var dSeg = Math.hypot(x - sp.x, z - sp.z);
+          if (dSeg < segRad) {
+            light = Math.max(light, Math.pow(clamp(1 - dSeg / segRad, 0, 1), 0.8) * 0.8);
+          }
+        }
+        var tailPos = segs[segs.length - 1].pos;
+        var dTail = Math.hypot(x - tailPos.x, z - tailPos.z);
+        if (dTail < segRad) {
+          light = Math.max(light, Math.pow(clamp(1 - dTail / segRad, 0, 1), 0.8) * 0.72);
+        }
+      }
+
+      // 3. Expanding light pulse wave reveals new sections ahead as it travels
+      if (worm && worm.pulseRing && worm.pulseRing.pos) {
+        var pr = worm.pulseRing;
+        var waveR = pr.progress * (worm.PULSE_RADIUS || 8) * 1.65 * clamp(pr.strength || 0.7, 0.5, 1.4) + 3.0;
+        var dPulse = Math.hypot(x - pr.pos.x, z - pr.pos.z);
+        if (dPulse < waveR) {
+          var waveFade = clamp(1 - pr.progress * 0.45, 0.25, 1);
+          light = Math.max(light, Math.pow(clamp(1 - dPulse / waveR, 0, 1), 0.65) * waveFade);
+        }
+      }
+
+      // 4. Awakened nearby beacons hold light only within active viewing neighborhood
+      var nearMaxZ = 20;
+      if (typeof BalconyLanterns !== 'undefined' && BalconyLanterns.list) {
+        for (var li = 0; li < BalconyLanterns.list.length; li++) {
+          var lt = BalconyLanterns.list[li];
+          if (!lt.lit || Math.abs(lt.pos.z - head.z) > nearMaxZ) continue;
+          var ld = Math.hypot(x - lt.pos.x, z - lt.pos.z);
+          if (ld < 6.5) light = Math.max(light, (1 - ld / 6.5) * 0.78);
+        }
+      }
+      if (typeof MedinaBraziers !== 'undefined' && MedinaBraziers.list) {
+        for (var bi = 0; bi < MedinaBraziers.list.length; bi++) {
+          var br = MedinaBraziers.list[bi];
+          if (!br.lit || Math.abs(br.pos.z - head.z) > nearMaxZ) continue;
+          var bd = Math.hypot(x - br.pos.x, z - br.pos.z);
+          if (bd < 6.8) light = Math.max(light, (1 - bd / 6.8) * 0.84);
+        }
+      }
+      if (typeof InteractiveWindow !== 'undefined' && InteractiveWindow.state === 'LIT' && Math.abs(InteractiveWindow.pos.z - head.z) <= nearMaxZ) {
+        var wd = Math.hypot(x - InteractiveWindow.pos.x, z - InteractiveWindow.pos.z);
+        if (wd < 5.5) light = Math.max(light, (1 - wd / 5.5) * 0.72);
+      }
+      if (typeof WallMurals !== 'undefined' && WallMurals.list) {
+        for (var mi = 0; mi < WallMurals.list.length; mi++) {
+          var wm = WallMurals.list[mi];
+          if (!wm.lit || Math.abs(wm.z - head.z) > nearMaxZ) continue;
+          var md = Math.hypot(x - wm.x, z - wm.z);
+          if (md < 5.5) light = Math.max(light, (1 - md / 5.5) * 0.68);
+        }
+      }
+      if (typeof DoorKnockers !== 'undefined' && DoorKnockers.list) {
+        for (var di = 0; di < DoorKnockers.list.length; di++) {
+          var dk = DoorKnockers.list[di];
+          if (dk.spillGlow <= 0.25 || Math.abs(dk.pos.z - head.z) > nearMaxZ) continue;
+          var dd = Math.hypot(x - dk.pos.x, z - dk.pos.z);
+          if (dd < 5.0) light = Math.max(light, (1 - dd / 5.0) * dk.spillGlow * 0.65);
+        }
+      }
+      if (typeof EnvironmentalMemory !== 'undefined' && EnvironmentalMemory.getLightAt && Math.abs(z - head.z) <= 18) {
+        var memL = EnvironmentalMemory.getLightAt(x, z);
+        if (memL > 0.08) light = Math.max(light, memL * 0.75);
+      }
+      if (typeof MedinaPuzzles !== 'undefined' && MedinaPuzzles.getPointLight) {
+        var pzL = MedinaPuzzles.getPointLight(x, z, head.z);
+        if (pzL > 0) light = Math.max(light, pzL);
+      }
+
+      return clamp(light, 0, 1);
+    },
+    updateSections: function(dt, snap) {
+      if (!this.sections || this.sections.length === 0) return;
+      for (var i = 0; i < this.sections.length; i++) {
+        var s = this.sections[i];
+        var zInset0 = s.zMin + 1.2;
+        var zInset1 = s.zMax - 1.2;
+        var maxLight = 0;
+        var sampleZs = [zInset0, s.zMid, zInset1];
+        var sampleXs = [0, -2.8, 2.8];
+        for (var zi = 0; zi < sampleZs.length; zi++) {
+          for (var xi = 0; xi < sampleXs.length; xi++) {
+            var lv = this.computePointLight(sampleXs[xi], sampleZs[zi]);
+            if (lv > maxLight) maxLight = lv;
+          }
+        }
+        s.lightLevel = maxLight;
+        if (snap) {
+          s.reveal = maxLight > 0.04 ? maxLight : 0;
+        } else {
+          if (maxLight > s.reveal) {
+            s.reveal = Math.min(maxLight, s.reveal + Math.max(0.08, (maxLight - s.reveal) * Math.min(1, dt * 5.2)));
+          } else {
+            s.reveal = Math.max(maxLight, s.reveal - dt * 1.45);
+          }
+          if (s.reveal <= 0.015 && maxLight <= 0.015) s.reveal = 0;
+        }
+        if (s.reveal > 0.12) s.everReached = true;
+      }
+    },
+    getPointReveal: function(x, z) {
+      if (!this.sections || this.sections.length === 0) return 1;
+      var secs = this.sections;
+      var idx = 0;
+      for (var i = 0; i < secs.length; i++) {
+        if (z >= secs[i].zMin && z <= secs[i].zMax) { idx = i; break; }
+        if (z > secs[i].zMax) idx = i;
+      }
+      var cur = secs[idx];
+      var secRev = cur.reveal || 0;
+      // Smoothly blend across section borders over +/- 2.0 units
+      var margin = 2.0;
+      if (idx > 0 && z - cur.zMin < margin) {
+        var tPrev = clamp(0.5 + (z - cur.zMin) / (margin * 2), 0, 1);
+        secRev = lerp(secs[idx - 1].reveal || 0, cur.reveal || 0, tPrev);
+      } else if (idx < secs.length - 1 && cur.zMax - z < margin) {
+        var tNext = clamp(0.5 + (cur.zMax - z) / (margin * 2), 0, 1);
+        secRev = lerp(cur.reveal || 0, secs[idx + 1].reveal || 0, tNext);
+      }
+      var localL = this.computePointLight(finite(x, 0), finite(z, 0));
+      var combined = Math.max(secRev * 0.72, localL);
+      return combined <= 0.015 ? 0 : clamp(combined, 0, 1);
+    },
+    getVisibleSectionCount: function() {
+      var c = 0;
+      for (var i = 0; i < this.sections.length; i++) {
+        if (this.sections[i].reveal > 0.015) c++;
+      }
+      return c;
+    },
+    init: function() { recordInit('worldInit'); this.generateSleepingAlley(); this.generateForgottenCourtyard(); this.generateHiddenPassage(); this.initSections(); },
     generateSleepingAlley: function() {
       var rng = createRNG(0xDEAD001);
       this.buildings = []; this.groundPolys = []; this.decorations = []; this.waterChannels = []; this.lights = [];
-      this.groundPolys.push({
-        type: 'alley_base',
-        points: [ Vec3.create(-12, -0.02, -30), Vec3.create(12, -0.02, -30), Vec3.create(12, -0.02, 30), Vec3.create(-12, -0.02, 30) ],
-        color: '#131828',
-      });
-      this.groundPolys.push({
-        type: 'street',
-        points: [ Vec3.create(-CONFIG.STREET_WIDTH/2, 0, -30), Vec3.create(CONFIG.STREET_WIDTH/2, 0, -30), Vec3.create(CONFIG.STREET_WIDTH/2, 0, 30), Vec3.create(-CONFIG.STREET_WIDTH/2, 0, 30) ],
-        color: CONFIG.CHARCOAL,
-      });
-      this.groundPolys.push({
-        type: 'courtyard',
-        points: [ Vec3.create(-10, 0, 10), Vec3.create(10, 0, 10), Vec3.create(10, 0, 22), Vec3.create(-10, 0, 22) ],
-        color: CONFIG.PLASTER_DARK,
-      });
+      this.addSlicedGround('alley_base', -12, 12, -0.02, -30, 30, 4, '#131828');
+      this.addSlicedGround('street', -CONFIG.STREET_WIDTH/2, CONFIG.STREET_WIDTH/2, 0, -30, 30, 4, CONFIG.CHARCOAL);
+      this.addSlicedGround('courtyard', -10, 10, 0, 10, 22, 4, CONFIG.PLASTER_DARK);
       var leftX = -CONFIG.STREET_WIDTH/2 - 0.5;
       for (var i = 0; i < 5; i++) {
         var tmpl = this.buildingTemplates[Math.floor(rng() * this.buildingTemplates.length)];
@@ -658,10 +889,7 @@
         var x = side * 6;
         this.addBuilding(x, 12, tmpl, side, rng);
       }
-      this.waterChannels.push({
-        points: [ Vec3.create(-CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_START), Vec3.create(CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_START), Vec3.create(CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_END), Vec3.create(-CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_END) ],
-        color: CONFIG.WATER_DARK, reflectColor: CONFIG.WATER_REFLECT,
-      });
+      this.addSlicedWater(-CONFIG.WATER_WIDTH/2, CONFIG.WATER_WIDTH/2, CONFIG.GROUND_Y + 0.02, CONFIG.WATER_CHANNEL_Z_START, CONFIG.WATER_CHANNEL_Z_END, 4, CONFIG.WATER_DARK, CONFIG.WATER_REFLECT);
       // Traditional Vaulted Sabats (covered passageways bridging across the street)
       this.decorations.push({
         type: 'sabat',
@@ -696,21 +924,15 @@
     },
     generateForgottenCourtyard: function() {
       var rng = createRNG(0xC0000000);
-      // Courtyard ground
-      this.groundPolys.push({
-        type: 'courtyard_main',
-        points: [
-          Vec3.create(-CONFIG.COURTYARD_WIDTH/2, CONFIG.GROUND_Y, CONFIG.COURTYARD_Z_START),
-          Vec3.create(CONFIG.COURTYARD_WIDTH/2, CONFIG.GROUND_Y, CONFIG.COURTYARD_Z_START),
-          Vec3.create(CONFIG.COURTYARD_WIDTH/2, CONFIG.GROUND_Y, CONFIG.COURTYARD_Z_END),
-          Vec3.create(-CONFIG.COURTYARD_WIDTH/2, CONFIG.GROUND_Y, CONFIG.COURTYARD_Z_END)
-        ],
-        color: CONFIG.PLASTER_DARK,
-      });
+      // Courtyard ground (sliced for progressive section illumination)
+      this.addSlicedGround('courtyard_main', -CONFIG.COURTYARD_WIDTH/2, CONFIG.COURTYARD_WIDTH/2, CONFIG.GROUND_Y, CONFIG.COURTYARD_Z_START, CONFIG.COURTYARD_Z_END, 4, CONFIG.PLASTER_DARK);
       // Central water basin
       var basinX = 0, basinZ = (CONFIG.COURTYARD_Z_START + CONFIG.COURTYARD_Z_END) / 2;
       this.groundPolys.push({
         type: 'basin',
+        zMin: basinZ - 3,
+        zMax: basinZ + 3,
+        zMid: basinZ,
         points: [
           Vec3.create(basinX - 3, CONFIG.GROUND_Y + 0.02, basinZ - 3),
           Vec3.create(basinX + 3, CONFIG.GROUND_Y + 0.02, basinZ - 3),
@@ -729,16 +951,7 @@
         this.addBuilding(x, z, tmpl, side, rng);
       }
       // Passage entrance
-      this.groundPolys.push({
-        type: 'passage_entrance',
-        points: [
-          Vec3.create(-CONFIG.PASSAGE_WIDTH/2, CONFIG.GROUND_Y, CONFIG.PASSAGE_Z_START),
-          Vec3.create(CONFIG.PASSAGE_WIDTH/2, CONFIG.GROUND_Y, CONFIG.PASSAGE_Z_START),
-          Vec3.create(CONFIG.PASSAGE_WIDTH/2, CONFIG.GROUND_Y, CONFIG.PASSAGE_Z_START + 2),
-          Vec3.create(-CONFIG.PASSAGE_WIDTH/2, CONFIG.GROUND_Y, CONFIG.PASSAGE_Z_START + 2)
-        ],
-        color: CONFIG.MUTED_BLUE,
-      });
+      this.addSlicedGround('passage_entrance', -CONFIG.PASSAGE_WIDTH/2, CONFIG.PASSAGE_WIDTH/2, CONFIG.GROUND_Y, CONFIG.PASSAGE_Z_START, CONFIG.PASSAGE_Z_START + 2, 2, CONFIG.MUTED_BLUE);
       // Passage buildings
       for (var i = 0; i < 3; i++) {
         var tmpl = this.buildingTemplates[Math.floor(rng() * this.buildingTemplates.length)];
@@ -757,27 +970,9 @@
     generateHiddenPassage: function() {
       var rng = createRNG(0xC0000001);
       // Passage corridor
-      this.groundPolys.push({
-        type: 'passage',
-        points: [
-          Vec3.create(-CONFIG.PASSAGE_WIDTH/2, CONFIG.GROUND_Y, CONFIG.PASSAGE_Z_START),
-          Vec3.create(CONFIG.PASSAGE_WIDTH/2, CONFIG.GROUND_Y, CONFIG.PASSAGE_Z_START),
-          Vec3.create(CONFIG.PASSAGE_WIDTH/2, CONFIG.GROUND_Y, CONFIG.PASSAGE_Z_END),
-          Vec3.create(-CONFIG.PASSAGE_WIDTH/2, CONFIG.GROUND_Y, CONFIG.PASSAGE_Z_END)
-        ],
-        color: CONFIG.DEEP_INDIGO,
-      });
+      this.addSlicedGround('passage', -CONFIG.PASSAGE_WIDTH/2, CONFIG.PASSAGE_WIDTH/2, CONFIG.GROUND_Y, CONFIG.PASSAGE_Z_START, CONFIG.PASSAGE_Z_END, 4, CONFIG.DEEP_INDIGO);
       // Hidden chamber at the end
-      this.groundPolys.push({
-        type: 'chamber',
-        points: [
-          Vec3.create(-6, CONFIG.GROUND_Y, CONFIG.HIDDEN_CHAMBER_Z - 4),
-          Vec3.create(6, CONFIG.GROUND_Y, CONFIG.HIDDEN_CHAMBER_Z - 4),
-          Vec3.create(6, CONFIG.GROUND_Y, CONFIG.HIDDEN_CHAMBER_Z + 4),
-          Vec3.create(-6, CONFIG.GROUND_Y, CONFIG.HIDDEN_CHAMBER_Z + 4)
-        ],
-        color: CONFIG.DEEP_INDIGO,
-      });
+      this.addSlicedGround('chamber', -6, 6, CONFIG.GROUND_Y, CONFIG.HIDDEN_CHAMBER_Z - 4, CONFIG.HIDDEN_CHAMBER_Z + 4, 4, CONFIG.DEEP_INDIGO);
       // Passage walls
       for (var i = 0; i < 4; i++) {
         var tmpl = this.buildingTemplates[Math.floor(rng() * this.buildingTemplates.length)];
@@ -867,6 +1062,14 @@
           dec.lightGlow = 0.35;
         }
       }
+      if (this.sections) {
+        for (var si = 0; si < this.sections.length; si++) {
+          this.sections[si].everReached = false;
+          this.sections[si].lightLevel = 0;
+          this.sections[si].reveal = 0;
+        }
+        this.updateSections(0, true);
+      }
     },
     getAwakeningProgress: function() {
       if (!this.buildings || this.buildings.length === 0) return 0;
@@ -877,6 +1080,7 @@
       return Math.round((sum / this.buildings.length) * 100);
     },
     update: function(dt) {
+      this.updateSections(dt, false);
       var worm = (typeof GameState !== 'undefined') ? GameState.worm : null;
       var segs = (worm && worm.segments) ? worm.segments : [];
       var head = segs.length > 0 ? segs[0].pos : null;
@@ -1035,6 +1239,27 @@
       if (pos.z >= CONFIG.HIDDEN_CHAMBER_Z - 3.5 && pos.z <= CONFIG.HIDDEN_CHAMBER_Z + 3.5 && Math.abs(pos.x) <= 5.5) {
         pos.x = clamp(pos.x, -5.5 + p, 5.5 - p);
         return pos;
+      }
+      // Unsealed Sunken Sabil Grotto & Alchemist's Atelier allow interior exploration
+      if (typeof MedinaPuzzles !== 'undefined' && MedinaPuzzles.puzzles) {
+        var grotto = MedinaPuzzles.puzzles.aqueduct;
+        if (grotto && grotto.unlocked) {
+          var gb = grotto.grottoBounds;
+          if (pos.x >= gb.minX && pos.x <= gb.maxX && pos.z >= gb.minZ && pos.z <= gb.maxZ) {
+            pos.x = clamp(pos.x, gb.minX + p, gb.maxX - p);
+            pos.z = clamp(pos.z, gb.minZ + p, gb.maxZ - p);
+            return pos;
+          }
+        }
+        var atelier = MedinaPuzzles.puzzles.atelier;
+        if (atelier && atelier.unlocked) {
+          var ab = atelier.atelierBounds;
+          if (pos.x >= ab.minX && pos.x <= ab.maxX && pos.z >= ab.minZ && pos.z <= ab.maxZ) {
+            pos.x = clamp(pos.x, ab.minX + p, ab.maxX - p);
+            pos.z = clamp(pos.z, ab.minZ + p, ab.maxZ - p);
+            return pos;
+          }
+        }
       }
       for (var i = 0; i < this.buildings.length; i++) {
         var b = this.buildings[i];
@@ -1259,63 +1484,21 @@
     buildStaticGeometry: function() { this.renderBackground(this.bgCtx); },
     renderBackground: function(ctx) {
       var w = this.width, h = this.height;
+      // Deep nocturnal void so unlit distant Medina sections remain genuinely hidden in darkness
       var g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, CONFIG.NIGHT_SKY_TOP);
-      g.addColorStop(0.5, CONFIG.NIGHT_SKY_BOTTOM);
-      g.addColorStop(1, '#0e1424');
+      g.addColorStop(0, '#03050e');
+      g.addColorStop(0.55, '#050814');
+      g.addColorStop(1, '#04060f');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
 
-      // Distant Medina skyline silhouettes (terrace rooftops, domes, minaret)
-      var skyY = h * 0.23;
-      ctx.fillStyle = '#070b16';
-      ctx.beginPath();
-      ctx.moveTo(0, skyY);
-      var skySteps = [
-        { x: 0.00, y: 0 }, { x: 0.12, y: -18 }, { x: 0.22, y: -18 }, { x: 0.22, y: -8 },
-        { x: 0.35, y: -26 }, { x: 0.38, y: -48 }, { x: 0.40, y: -26 }, // minaret spire
-        { x: 0.48, y: -14 }, { x: 0.52, y: -30 }, { x: 0.58, y: -14 }, // koubba dome
-        { x: 0.68, y: -22 }, { x: 0.78, y: -12 }, { x: 0.88, y: -28 }, { x: 1.00, y: -10 }
-      ];
-      for (var s = 0; s < skySteps.length; s++) {
-        var pt = skySteps[s];
-        if (s === 6) {
-          // Dome curve
-          ctx.arc(w * 0.55, skyY - 14, w * 0.038, Math.PI, 0, false);
-        } else {
-          ctx.lineTo(w * pt.x, skyY + pt.y);
-        }
-      }
-      ctx.lineTo(w, h); ctx.lineTo(0, h);
-      ctx.closePath();
-      ctx.fill();
-
-      // Subtle moonlit silver rim on rooftop silhouettes
-      ctx.strokeStyle = 'rgba(85, 115, 165, 0.22)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (var s = 0; s < skySteps.length; s++) {
-        var pt = skySteps[s];
-        if (s === 0) ctx.moveTo(w * pt.x, skyY + pt.y);
-        else ctx.lineTo(w * pt.x, skyY + pt.y);
-      }
-      ctx.stroke();
-
-      // Soft moonlit horizon glow behind the alley
-      var glow = ctx.createRadialGradient(w * 0.5, skyY, 0, w * 0.5, skyY, Math.max(w, h) * 0.5);
-      glow.addColorStop(0, 'rgba(50, 72, 125, 0.24)');
-      glow.addColorStop(0.6, 'rgba(22, 34, 70, 0.08)');
-      glow.addColorStop(1, 'rgba(5, 8, 20, 0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, w, h);
-
-      // Subtle starry sky
+      // Faint upper-sky starlight (only high above the alley, no pre-lit distant horizon glow)
       var starRng = createRNG(0x57A9501);
-      for (var i = 0; i < 48; i++) {
+      for (var i = 0; i < 36; i++) {
         var sx = starRng() * w;
-        var sy = starRng() * h * 0.38;
-        var sr = 0.5 + starRng() * 1.0;
-        var sa = 0.2 + starRng() * 0.5;
+        var sy = starRng() * h * 0.24;
+        var sr = 0.45 + starRng() * 0.85;
+        var sa = 0.14 + starRng() * 0.36;
         ctx.fillStyle = 'rgba(245, 238, 215, ' + sa.toFixed(2) + ')';
         ctx.beginPath();
         ctx.arc(sx, sy, sr, 0, TAU);
@@ -1350,34 +1533,57 @@
       if (gameState.phase !== 'PLAYING' || (Input && Input.hasInteracted)) return;
       var age = Engine.time || 0;
       if (age > 9) return;
-      var fade = age < 1 ? age : (age > 6.5 ? Math.max(0, (9 - age) / 2.5) : 1);
+      var fade = age > 6.5 ? Math.max(0, (9 - age) / 2.5) : 1;
       if (fade <= 0.02) return;
       ctx.save();
-      ctx.globalAlpha = fade * 0.62;
+      ctx.globalAlpha = fade * 0.78;
       ctx.font = '13px sans-serif';
       ctx.fillStyle = '#fff3d6';
       ctx.textAlign = 'center';
+      ctx.shadowColor = 'rgba(3, 5, 14, 0.9)';
+      ctx.shadowBlur = 4;
       ctx.fillText('Drag to move the light  ·  Hold & release to pulse', this.width * 0.5, this.height * 0.88);
       ctx.restore();
     },
     renderWorld: function(ctx, gameState) {
       var groundQueue = [];
       var self = this;
+      var hasRev = (typeof World !== 'undefined' && typeof World.getPointReveal === 'function');
       for (var i = 0; i < World.groundPolys.length; i++) {
         var gp = World.groundPolys[i];
-        var customDraw = null;
-        if (gp.type === 'street') {
-          customDraw = function(ctxP, pts) { self.drawMedinaStreet(ctxP, pts); };
-        } else if (gp.type === 'courtyard_main') {
-          customDraw = function(ctxP, pts) { self.drawMedinaCourtyard(ctxP, pts); };
-        } else if (gp.type === 'basin') {
-          customDraw = function(ctxP, pts) { self.drawMedinaBasin(ctxP, pts); };
-        }
-        var poly = this.projectPolygon(gp.points, gp.color, 0, customDraw);
-        if (poly) {
-          var layerOrder = gp.type === 'alley_base' ? 0 : (gp.type === 'basin' ? 2 : 1);
-          groundQueue.push({ layer: layerOrder, depth: poly.avgDepth, draw: poly.draw });
-        }
+        var gpMidZ = (gp.zMid !== undefined) ? gp.zMid : 0;
+        var gpRev = hasRev ? World.getPointReveal(0, gpMidZ) : 1;
+        if (gpRev <= 0.015) continue;
+
+        (function(polySpec, rev, midZ) {
+          var shadedCol = lerpColor('#050814', polySpec.color, rev);
+          var customDraw = null;
+          if (polySpec.type === 'street') {
+            customDraw = function(ctxP, pts) { self.drawMedinaStreet(ctxP, pts, rev, midZ); };
+          } else if (polySpec.type === 'courtyard_main') {
+            customDraw = function(ctxP, pts) { self.drawMedinaCourtyard(ctxP, pts, rev); };
+          } else if (polySpec.type === 'basin') {
+            customDraw = function(ctxP, pts) { self.drawMedinaBasin(ctxP, pts, rev); };
+          } else {
+            var gEdgeAlpha = clamp((rev - 0.015) / 0.16, 0, 1);
+            customDraw = function(ctxP, pts) {
+              ctxP.save();
+              if (gEdgeAlpha < 0.99) ctxP.globalAlpha = gEdgeAlpha;
+              ctxP.fillStyle = shadedCol;
+              ctxP.beginPath();
+              ctxP.moveTo(pts[0].x, pts[0].y);
+              for (var k = 1; k < pts.length; k++) ctxP.lineTo(pts[k].x, pts[k].y);
+              ctxP.closePath();
+              ctxP.fill();
+              ctxP.restore();
+            };
+          }
+          var poly = self.projectPolygon(polySpec.points, shadedCol, 0, customDraw);
+          if (poly) {
+            var layerOrder = polySpec.type === 'alley_base' ? 0 : (polySpec.type === 'basin' ? 2 : 1);
+            groundQueue.push({ layer: layerOrder, depth: poly.avgDepth, draw: poly.draw });
+          }
+        })(gp, gpRev, gpMidZ);
       }
       groundQueue.sort(function(a, b) {
         if (a.layer !== b.layer) return a.layer - b.layer;
@@ -1387,10 +1593,15 @@
 
       for (var i = 0; i < World.waterChannels.length; i++) {
         var wc = World.waterChannels[i];
-        var wpoly = this.projectPolygon(wc.points, wc.color, 0.02, function(ctxW, pts) {
-          self.drawWaterCanal(ctxW, pts);
-        });
-        if (wpoly) wpoly.draw(ctx);
+        var wcMidZ = (wc.zMid !== undefined) ? wc.zMid : 0;
+        var wcRev = hasRev ? World.getPointReveal(0, wcMidZ) : 1;
+        if (wcRev <= 0.015) continue;
+        (function(channel, rev) {
+          var wpoly = self.projectPolygon(channel.points, channel.color, 0.02, function(ctxW, pts) {
+            self.drawWaterCanal(ctxW, pts, rev);
+          });
+          if (wpoly) wpoly.draw(ctx);
+        })(wc, wcRev);
       }
 
       var buildingPolys = [];
@@ -1410,27 +1621,44 @@
           var xOuter = dec.x + dir * (dec.depth || 0.55);
           var z0 = dec.z;
           var z1 = dec.z + (dec.width || 1.6);
+          var balRev = hasRev ? World.getPointReveal(dec.x, (z0 + z1) * 0.5) : 1;
+          if (balRev <= 0.08) continue;
+          var balAlpha = clamp((balRev - 0.08) / 0.22, 0, 1);
+          var slabCol = lerpColor('#050814', '#282f3f', balRev);
           var y0 = dec.y;
           var yRail = dec.y + 0.32;
-          var slab = this.projectPolygon([
-            Vec3.create(xInner, y0, z0), Vec3.create(xOuter, y0, z0),
-            Vec3.create(xOuter, y0, z1), Vec3.create(xInner, y0, z1)
-          ], '#282f3f', 0);
-          if (slab) buildingPolys.push({ avgDepth: slab.avgDepth - 0.02, draw: slab.draw, color: slab.color });
-          var rail = this.projectPolygon([
-            Vec3.create(xOuter, y0, z0), Vec3.create(xOuter, yRail, z0),
-            Vec3.create(xOuter, yRail, z1), Vec3.create(xOuter, y0, z1)
-          ], '#1a202c', 0, function(ctxR, pts) {
-            // Wrought-iron scrollwork balcony railing
-            ctxR.fillStyle = '#161c28';
-            ctxR.beginPath(); ctxR.moveTo(pts[0].x, pts[0].y);
-            for (var p = 1; p < pts.length; p++) ctxR.lineTo(pts[p].x, pts[p].y);
-            ctxR.closePath(); ctxR.fill();
-            ctxR.strokeStyle = 'rgba(120, 145, 195, 0.3)';
-            ctxR.lineWidth = 1;
-            ctxR.stroke();
-          });
-          if (rail) buildingPolys.push({ avgDepth: rail.avgDepth - 0.03, draw: rail.draw, color: rail.color });
+          (function(sCol, bRev, bAlp) {
+            var slab = self.projectPolygon([
+              Vec3.create(xInner, y0, z0), Vec3.create(xOuter, y0, z0),
+              Vec3.create(xOuter, y0, z1), Vec3.create(xInner, y0, z1)
+            ], sCol, 0, function(ctxSl, pts) {
+              ctxSl.save();
+              if (bAlp < 0.99) ctxSl.globalAlpha = bAlp;
+              ctxSl.fillStyle = sCol;
+              ctxSl.beginPath(); ctxSl.moveTo(pts[0].x, pts[0].y);
+              for (var p = 1; p < pts.length; p++) ctxSl.lineTo(pts[p].x, pts[p].y);
+              ctxSl.closePath(); ctxSl.fill();
+              ctxSl.restore();
+            });
+            if (slab) buildingPolys.push({ avgDepth: slab.avgDepth - 0.02, draw: slab.draw, color: sCol });
+            var railCol = lerpColor('#050814', '#161c28', bRev);
+            var rail = self.projectPolygon([
+              Vec3.create(xOuter, y0, z0), Vec3.create(xOuter, yRail, z0),
+              Vec3.create(xOuter, yRail, z1), Vec3.create(xOuter, y0, z1)
+            ], railCol, 0, function(ctxR, pts) {
+              ctxR.save();
+              if (bAlp < 0.99) ctxR.globalAlpha = bAlp;
+              ctxR.fillStyle = railCol;
+              ctxR.beginPath(); ctxR.moveTo(pts[0].x, pts[0].y);
+              for (var p = 1; p < pts.length; p++) ctxR.lineTo(pts[p].x, pts[p].y);
+              ctxR.closePath(); ctxR.fill();
+              ctxR.strokeStyle = 'rgba(120, 145, 195, ' + (0.3 * bRev).toFixed(2) + ')';
+              ctxR.lineWidth = 1;
+              ctxR.stroke();
+              ctxR.restore();
+            });
+            if (rail) buildingPolys.push({ avgDepth: rail.avgDepth - 0.03, draw: rail.draw, color: railCol });
+          })(slabCol, balRev, balAlpha);
         } else if (dec.type === 'sabat') {
           // Vaulted archway spanning across the street
           var sabatPolys = this.buildSabatPolys(dec);
@@ -1442,19 +1670,22 @@
       buildingPolys.sort(function(a, b) { return b.avgDepth - a.avgDepth; });
       for (var i = 0; i < buildingPolys.length; i++) buildingPolys[i].draw(ctx);
     },
-    drawMedinaStreet: function(ctx, pts) {
-      // Base dark limestone flagstone fill
-      ctx.fillStyle = '#141824';
+    drawMedinaStreet: function(ctx, pts, reveal, midZ) {
+      var rev = (reveal === undefined) ? 1 : clamp(reveal, 0, 1);
+      var edgeAlpha = clamp((rev - 0.015) / 0.16, 0, 1);
+      ctx.save();
+      if (edgeAlpha < 0.99) ctx.globalAlpha = edgeAlpha;
+      // Base dark limestone flagstone fill emerging smoothly from midnight darkness
+      ctx.fillStyle = lerpColor('#050814', '#141824', rev);
       ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
       for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
       ctx.closePath();
       ctx.fill();
 
-      // Pavement pattern overlay
-      if (this.textures && this.textures.street) {
-        ctx.save();
+      // Pavement pattern overlay revealed with light (skip pattern clip in very dim distant slices)
+      if (rev >= 0.16 && this.textures && this.textures.street && typeof ctx.clip === 'function') {
         ctx.clip();
-        ctx.globalAlpha = 0.45;
+        ctx.globalAlpha = edgeAlpha * 0.45 * rev;
         ctx.fillStyle = this.textures.street;
         ctx.fill();
 
@@ -1463,22 +1694,23 @@
         var troughW = Math.abs(pts[1].x - pts[0].x) * 0.28;
         var grad = ctx.createLinearGradient(midX - troughW, 0, midX + troughW, 0);
         grad.addColorStop(0, 'rgba(8, 12, 20, 0)');
-        grad.addColorStop(0.5, 'rgba(6, 9, 16, 0.55)');
+        grad.addColorStop(0.5, 'rgba(6, 9, 16, ' + (0.55 * rev).toFixed(2) + ')');
         grad.addColorStop(1, 'rgba(8, 12, 20, 0)');
-        ctx.globalAlpha = 1.0;
+        ctx.globalAlpha = edgeAlpha;
         ctx.fillStyle = grad;
         ctx.fill();
 
-        // Localized specular wet glint under the player's worm
+        // Localized specular wet glint under the player's worm (only on nearby slices)
         var worm = GameState.worm;
-        if (worm && worm.segments.length > 0) {
+        if (worm && worm.segments.length > 0 && rev > 0.2 &&
+            (midZ === undefined || Math.abs(midZ - worm.segments[0].pos.z) < 4.5)) {
           var headPos = worm.segments[0].pos;
           var hScr = Vec3.create();
           if (Camera.worldToScreen(headPos, hScr)) {
             var sRadius = Math.max(18, Camera.projectSize(1.8, hScr.w));
             var sGrad = ctx.createRadialGradient(hScr.x, hScr.y, 0, hScr.x, hScr.y, sRadius);
-            sGrad.addColorStop(0, 'rgba(212, 168, 72, 0.15)');
-            sGrad.addColorStop(0.5, 'rgba(47, 184, 176, 0.05)');
+            sGrad.addColorStop(0, 'rgba(212, 168, 72, ' + (0.16 * rev).toFixed(2) + ')');
+            sGrad.addColorStop(0.5, 'rgba(47, 184, 176, ' + (0.06 * rev).toFixed(2) + ')');
             sGrad.addColorStop(1, 'rgba(47, 184, 176, 0)');
             ctx.fillStyle = sGrad;
             ctx.beginPath();
@@ -1486,44 +1718,51 @@
             ctx.fill();
           }
         }
-        ctx.restore();
       }
+      ctx.restore();
     },
-    drawMedinaCourtyard: function(ctx, pts) {
-      ctx.fillStyle = '#1e2434';
+    drawMedinaCourtyard: function(ctx, pts, reveal) {
+      var rev = (reveal === undefined) ? 1 : clamp(reveal, 0, 1);
+      var edgeAlpha = clamp((rev - 0.015) / 0.16, 0, 1);
+      ctx.save();
+      if (edgeAlpha < 0.99) ctx.globalAlpha = edgeAlpha;
+      ctx.fillStyle = lerpColor('#050814', '#1e2434', rev);
       ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
       for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
       ctx.closePath();
       ctx.fill();
-      if (this.textures && this.textures.plaster) {
-        ctx.save();
+      if (rev >= 0.16 && this.textures && this.textures.plaster && typeof ctx.clip === 'function') {
         ctx.clip();
-        ctx.globalAlpha = 0.35;
+        ctx.globalAlpha = edgeAlpha * 0.35 * rev;
         ctx.fillStyle = this.textures.plaster;
         ctx.fill();
-        ctx.restore();
       }
+      ctx.restore();
     },
-    drawMedinaBasin: function(ctx, pts) {
+    drawMedinaBasin: function(ctx, pts, reveal) {
+      var rev = (reveal === undefined) ? 1 : clamp(reveal, 0, 1);
+      var edgeAlpha = clamp((rev - 0.015) / 0.16, 0, 1);
+      ctx.save();
+      if (edgeAlpha < 0.99) ctx.globalAlpha = edgeAlpha;
       // Marble basin water & carved rim
-      ctx.fillStyle = '#0a1422';
+      ctx.fillStyle = lerpColor('#050814', '#0a1422', rev);
       ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
       for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
       ctx.closePath();
       ctx.fill();
 
       // Stone rim bevel
-      ctx.strokeStyle = 'rgba(120, 145, 195, 0.35)';
+      ctx.strokeStyle = 'rgba(120, 145, 195, ' + (0.35 * rev).toFixed(2) + ')';
       ctx.lineWidth = 2;
       ctx.stroke();
 
       // Gentle nocturnal water ripple
-      if (pts.length >= 4) {
+      if (pts.length >= 4 && rev > 0.1) {
         var t = Engine.time || 0;
         var cx = (pts[0].x + pts[2].x) * 0.5, cy = (pts[0].y + pts[2].y) * 0.5;
         var rx = Math.abs(pts[1].x - pts[0].x) * 0.35;
         var ry = Math.abs(pts[2].y - pts[0].y) * 0.35;
-        ctx.strokeStyle = 'rgba(47, 184, 176, 0.25)';
+        ctx.strokeStyle = 'rgba(47, 184, 176, ' + (0.26 * rev).toFixed(2) + ')';
         ctx.lineWidth = 1;
         for (var r = 1; r <= 3; r++) {
           var waveT = (t * 0.8 + r * 0.33) % 1;
@@ -1532,30 +1771,40 @@
           ctx.stroke();
         }
       }
+      ctx.restore();
     },
-    drawWaterCanal: function(ctx, pts) {
+    drawWaterCanal: function(ctx, pts, reveal) {
       if (!pts || pts.length < 3) return;
-      ctx.fillStyle = CONFIG.WATER_DARK;
+      var rev = (reveal === undefined) ? 1 : clamp(reveal, 0, 1);
+      var edgeAlpha = clamp((rev - 0.015) / 0.16, 0, 1);
+      ctx.save();
+      if (edgeAlpha < 0.99) ctx.globalAlpha = edgeAlpha;
+      ctx.fillStyle = lerpColor('#050814', CONFIG.WATER_DARK, rev);
       ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
       for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
       ctx.closePath();
       ctx.fill();
       if (pts.length >= 4) {
-        ctx.strokeStyle = 'rgba(100, 130, 180, 0.25)';
+        ctx.strokeStyle = 'rgba(100, 130, 180, ' + (0.25 * rev).toFixed(2) + ')';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(pts[0].x, pts[0].y); ctx.lineTo(pts[3].x, pts[3].y);
         ctx.moveTo(pts[1].x, pts[1].y); ctx.lineTo(pts[2].x, pts[2].y);
         ctx.stroke();
       }
+      ctx.restore();
     },
     buildSabatPolys: function(dec) {
       var polys = [];
       var z0 = dec.z, z1 = dec.z + dec.width;
+      var sabRev = (typeof World !== 'undefined' && World.getPointReveal) ? World.getPointReveal(0, (z0 + z1) * 0.5) : 1;
+      if (sabRev <= 0.015) return polys;
+      var sabAlpha = clamp((sabRev - 0.015) / 0.16, 0, 1);
       var halfW = dec.span * 0.5;
       var archBaseY = dec.archY || 3.8;
       var topY = dec.height || 5.2;
       var self = this;
+      var faceCol = lerpColor('#050814', '#242b3c', sabRev);
 
       var drawFace = function(faceZ) {
         var quad = self.makeQuad(
@@ -1563,27 +1812,29 @@
           Vec3.create(halfW, archBaseY, faceZ),
           Vec3.create(halfW, topY, faceZ),
           Vec3.create(-halfW, topY, faceZ),
-          '#2a3144'
+          faceCol
         );
-        var proj = self.projectPolygon(quad.points, '#2a3144', 0, function(ctxS, pts) {
+        var proj = self.projectPolygon(quad.points, faceCol, 0, function(ctxS, pts) {
+          ctxS.save();
+          if (sabAlpha < 0.99) ctxS.globalAlpha = sabAlpha;
           // Base plaster
-          ctxS.fillStyle = '#242b3c';
+          ctxS.fillStyle = faceCol;
           ctxS.beginPath(); ctxS.moveTo(pts[0].x, pts[0].y);
           for (var p = 1; p < pts.length; p++) ctxS.lineTo(pts[p].x, pts[p].y);
           ctxS.closePath(); ctxS.fill();
 
           // Plaster texture overlay
-          if (self.textures && self.textures.plaster) {
+          if (self.textures && self.textures.plaster && typeof ctxS.clip === 'function') {
             ctxS.save();
             ctxS.clip();
-            ctxS.globalAlpha = 0.45;
+            ctxS.globalAlpha = sabAlpha * 0.45 * sabRev;
             ctxS.fillStyle = self.textures.plaster;
             ctxS.fill();
             ctxS.restore();
           }
 
           // Horseshoe arch trim along lower edge
-          ctxS.strokeStyle = 'rgba(140, 165, 215, 0.4)';
+          ctxS.strokeStyle = 'rgba(140, 165, 215, ' + (0.4 * sabRev).toFixed(2) + ')';
           ctxS.lineWidth = 2.2;
           ctxS.beginPath();
           ctxS.moveTo(pts[0].x, pts[0].y);
@@ -1592,8 +1843,7 @@
 
           // Decorative Sabat details in perspective
           if (pts.length >= 4) {
-            // Wooden corbel brackets on springlines
-            ctxS.fillStyle = '#181f2c';
+            ctxS.fillStyle = lerpColor('#050814', '#181f2c', sabRev);
             var spanPx = Math.abs(pts[1].x - pts[0].x);
             var corbelW = Math.max(3, spanPx * 0.08);
             ctxS.beginPath();
@@ -1614,9 +1864,9 @@
             var winW = spanPx * 0.22;
             var winH = Math.abs(pts[2].y - pts[1].y) * 0.38;
             if (winW > 6 && winH > 6) {
-              ctxS.fillStyle = '#090d18';
+              ctxS.fillStyle = lerpColor('#050814', '#090d18', sabRev);
               ctxS.fillRect(midX - winW/2, midY - winH/2, winW, winH);
-              ctxS.strokeStyle = 'rgba(235, 175, 75, 0.5)';
+              ctxS.strokeStyle = 'rgba(235, 175, 75, ' + (0.5 * sabRev).toFixed(2) + ')';
               ctxS.lineWidth = 1;
               ctxS.strokeRect(midX - winW/2, midY - winH/2, winW, winH);
             }
@@ -1628,32 +1878,33 @@
             var sway = dec.swayAngle || 0;
             var lBobX = lAnchorX + Math.sin(sway) * chainLen;
             var lBobY = lAnchorY + Math.cos(sway) * chainLen;
-            var sabGlow = clamp(dec.lightGlow || 0.35, 0.25, 1);
+            var sabGlow = clamp(dec.lightGlow || 0.35, 0.25, 1) * sabRev;
 
-            ctxS.strokeStyle = 'rgba(130, 110, 72, ' + (0.55 + sabGlow * 0.35).toFixed(2) + ')';
+            ctxS.strokeStyle = 'rgba(130, 110, 72, ' + ((0.55 + sabGlow * 0.35) * sabRev).toFixed(2) + ')';
             ctxS.lineWidth = 1.1;
             ctxS.beginPath(); ctxS.moveTo(lAnchorX, lAnchorY); ctxS.lineTo(lBobX, lBobY); ctxS.stroke();
 
             // Warm lantern halo
             var haloR = 8 + sabGlow * 18;
             var sabGrad = ctxS.createRadialGradient(lBobX, lBobY + 3, 0, lBobX, lBobY + 3, haloR);
-            sabGrad.addColorStop(0, 'rgba(255, 224, 145, ' + (0.28 + sabGlow * 0.45).toFixed(2) + ')');
+            sabGrad.addColorStop(0, 'rgba(255, 224, 145, ' + ((0.28 + sabGlow * 0.45) * sabRev).toFixed(2) + ')');
             sabGrad.addColorStop(1, 'rgba(255, 190, 90, 0)');
             ctxS.fillStyle = sabGrad;
             ctxS.beginPath(); ctxS.arc(lBobX, lBobY + 3, haloR, 0, TAU); ctxS.fill();
 
             // Lantern body & flame core
-            ctxS.fillStyle = lerpColor('#9a7228', '#e5b858', sabGlow);
+            ctxS.fillStyle = lerpColor('#050814', lerpColor('#9a7228', '#e5b858', sabGlow), sabRev);
             ctxS.beginPath();
             ctxS.arc(lBobX, lBobY + 3, 3.2 + sabGlow * 0.9, 0, TAU);
             ctxS.fill();
-            ctxS.fillStyle = '#fff8dc';
+            ctxS.fillStyle = 'rgba(255, 248, 220, ' + sabRev.toFixed(2) + ')';
             ctxS.beginPath();
             ctxS.arc(lBobX, lBobY + 3, 1.4 + sabGlow * 0.6, 0, TAU);
             ctxS.fill();
           }
+          ctxS.restore();
         });
-        if (proj) polys.push({ avgDepth: proj.avgDepth, draw: proj.draw, color: '#2a3144' });
+        if (proj) polys.push({ avgDepth: proj.avgDepth, draw: proj.draw, color: faceCol });
       };
 
       if (Camera.eye.z > z1) {
@@ -1663,20 +1914,24 @@
       }
 
       // Vault underside ceiling (creates atmospheric deep shadow beneath arch)
+      var vaultCol = lerpColor('#050814', '#090d18', sabRev);
       var vaultQuad = this.makeQuad(
         Vec3.create(-halfW, archBaseY, z0),
         Vec3.create(halfW, archBaseY, z0),
         Vec3.create(halfW, archBaseY, z1),
         Vec3.create(-halfW, archBaseY, z1),
-        '#0c101c'
+        vaultCol
       );
-      var vaultProj = this.projectPolygon(vaultQuad.points, '#0c101c', 0, function(ctxV, pts) {
-        ctxV.fillStyle = '#090d18';
+      var vaultProj = this.projectPolygon(vaultQuad.points, vaultCol, 0, function(ctxV, pts) {
+        ctxV.save();
+        if (sabAlpha < 0.99) ctxV.globalAlpha = sabAlpha;
+        ctxV.fillStyle = vaultCol;
         ctxV.beginPath(); ctxV.moveTo(pts[0].x, pts[0].y);
         for (var p = 1; p < pts.length; p++) ctxV.lineTo(pts[p].x, pts[p].y);
         ctxV.closePath(); ctxV.fill();
+        ctxV.restore();
       });
-      if (vaultProj) polys.push({ avgDepth: vaultProj.avgDepth, draw: vaultProj.draw, color: '#0c101c' });
+      if (vaultProj) polys.push({ avgDepth: vaultProj.avgDepth, draw: vaultProj.draw, color: vaultCol });
 
       return polys;
     },
@@ -1762,6 +2017,7 @@
       var self = this;
       var x = b.x, z = b.z, d = b.depth, h = b.height;
       var wallX = x + (b.side === -1 ? d : 0);
+      var hasRev = (typeof World !== 'undefined' && typeof World.getPointReveal === 'function');
       var bAwaken = clamp(b.awakening || 0, 0, 1);
       var bHeat = clamp(b.lightHeat || 0, 0, 1);
       var bShimmer = clamp(b.shimmer || 0, 0, 1);
@@ -1769,150 +2025,223 @@
       var wallColor = lerpColor(wallBase, '#3d4558', clamp(bAwaken * 0.32 + bHeat * 0.25, 0, 0.55));
       var endColor = lerpColor(wallColor, '#000000', 0.42);
       var showStreetWall = (b.side === -1) ? (Camera.eye.x >= wallX - 0.1) : (Camera.eye.x <= wallX + 0.1);
-      var wallAvgDepth = 0;
+      var bayCount = Math.max(1, Math.ceil(d / 2.2));
+      var bayLen = d / bayCount;
+      var litBays = [];
 
-      // Street-facing wall with rich aged plaster, foundation plinth, weathering & dynamic worm light wash
+      var getBayDepth = function(sampleZ) {
+        for (var bi = 0; bi < litBays.length; bi++) {
+          var lb = litBays[bi];
+          if (sampleZ >= lb.z0 - 0.05 && sampleZ <= lb.z1 + 0.05) return lb.avgDepth;
+        }
+        return 0;
+      };
+
+      // Street-facing wall sliced into fine architectural bays so each bay renders & illuminates smoothly as light reaches it
       if (showStreetWall) {
-        var swQuad = this.makeQuad(
-          Vec3.create(wallX, CONFIG.GROUND_Y, z),
-          Vec3.create(wallX, CONFIG.GROUND_Y, z + d),
-          Vec3.create(wallX, CONFIG.GROUND_Y + h, z + d),
-          Vec3.create(wallX, CONFIG.GROUND_Y + h, z),
-          wallColor
-        );
-        var swProj = this.projectPolygon(swQuad.points, swQuad.color, 0, function(ctxW, pts) {
-          if (!pts || pts.length < 3) return;
-          // 1. Base aged lime-wash plaster fill
-          ctxW.fillStyle = wallColor;
-          ctxW.beginPath(); ctxW.moveTo(pts[0].x, pts[0].y);
-          for (var p = 1; p < pts.length; p++) ctxW.lineTo(pts[p].x, pts[p].y);
-          ctxW.closePath(); ctxW.fill();
+        for (var bi = 0; bi < bayCount; bi++) {
+          var bz0 = z + bi * bayLen;
+          var bz1 = (bi === bayCount - 1) ? (z + d) : (z + (bi + 1) * bayLen);
+          var bayMidZ = (bz0 + bz1) * 0.5;
+          var bayRev = hasRev ? World.getPointReveal(wallX, bayMidZ) : 1;
+          if (bayRev <= 0.015) continue;
 
-          // 2. Micro-surface plaster mineral grain + localized worm light wash
-          if (self.textures && self.textures.plaster && typeof ctxW.clip === 'function') {
-            ctxW.save();
-            ctxW.clip();
-            ctxW.globalAlpha = 0.42;
-            ctxW.fillStyle = self.textures.plaster;
-            ctxW.fill();
+          (function(zA, zB, rev) {
+            var shadedWall = lerpColor('#050814', wallColor, rev);
+            var bayAlpha = clamp((rev - 0.015) / 0.16, 0, 1);
+            var swQuad = self.makeQuad(
+              Vec3.create(wallX, CONFIG.GROUND_Y, zA),
+              Vec3.create(wallX, CONFIG.GROUND_Y, zB),
+              Vec3.create(wallX, CONFIG.GROUND_Y + h, zB),
+              Vec3.create(wallX, CONFIG.GROUND_Y + h, zA),
+              shadedWall
+            );
+            var swProj = self.projectPolygon(swQuad.points, shadedWall, 0, function(ctxW, pts) {
+              if (!pts || pts.length < 3) return;
+              ctxW.save();
+              if (bayAlpha < 0.99) ctxW.globalAlpha = bayAlpha;
 
-            // 3. Vertical weathering gradient: dark damp rising foundation, moonlit top
-            var minY = pts[0].y, maxY = pts[0].y;
-            for (var py = 1; py < pts.length; py++) {
-              if (pts[py].y < minY) minY = pts[py].y;
-              if (pts[py].y > maxY) maxY = pts[py].y;
-            }
-            var vGrad = ctxW.createLinearGradient(0, maxY, 0, minY);
-            vGrad.addColorStop(0, 'rgba(6, 9, 16, 0.65)');   // ground moisture & dirt
-            vGrad.addColorStop(0.25, 'rgba(8, 12, 22, 0.28)');
-            vGrad.addColorStop(0.7, 'rgba(28, 38, 60, 0.04)');
-            vGrad.addColorStop(1, 'rgba(85, 110, 155, 0.14)'); // soft moonlit crest
-            ctxW.globalAlpha = 1.0;
-            ctxW.fillStyle = vGrad;
-            ctxW.fill();
+              // 1. Base aged lime-wash plaster fill
+              ctxW.fillStyle = shadedWall;
+              ctxW.beginPath(); ctxW.moveTo(pts[0].x, pts[0].y);
+              for (var p = 1; p < pts.length; p++) ctxW.lineTo(pts[p].x, pts[p].y);
+              ctxW.closePath(); ctxW.fill();
+              ctxW.strokeStyle = shadedWall;
+              ctxW.lineWidth = 0.8;
+              ctxW.stroke();
 
-            // 3b. Localized worm light bounce projected onto facade plaster
-            var wHead = (typeof GameState !== 'undefined' && GameState.worm && GameState.worm.segments.length) ? GameState.worm.segments[0].pos : null;
-            if (wHead && (bHeat > 0.04 || bShimmer > 0.04 || bAwaken > 0.08)) {
-              var wallSample = Vec3.create(wallX, 0.85, clamp(wHead.z, z + 0.3, z + d - 0.3));
-              var wallScr = Vec3.create();
-              if (Camera.worldToScreen(wallSample, wallScr)) {
-                var washR = Math.max(24, Camera.projectSize(3.4 + bHeat * 1.8 + bShimmer * 2.2, wallScr.w));
-                var washGrad = ctxW.createRadialGradient(wallScr.x, wallScr.y, 0, wallScr.x, wallScr.y, washR);
-                var warmA = clamp(bHeat * 0.28 + bShimmer * 0.24 + bAwaken * 0.08, 0, 0.45);
-                washGrad.addColorStop(0, 'rgba(235, 185, 92, ' + warmA.toFixed(2) + ')');
-                washGrad.addColorStop(0.55, 'rgba(47, 184, 176, ' + (warmA * 0.35).toFixed(2) + ')');
-                washGrad.addColorStop(1, 'rgba(235, 185, 92, 0)');
-                ctxW.fillStyle = washGrad;
-                ctxW.fillRect(0, minY - 4, Camera.width, (maxY - minY) + 8);
+              // 2. Micro-surface plaster mineral grain + localized worm light wash (skip expensive clip on dim distant bays)
+              if (rev >= 0.16 && self.textures && self.textures.plaster && typeof ctxW.clip === 'function') {
+                ctxW.clip();
+                ctxW.globalAlpha = bayAlpha * 0.42 * rev;
+                ctxW.fillStyle = self.textures.plaster;
+                ctxW.fill();
+
+                // 3. Vertical weathering gradient
+                var minY = pts[0].y, maxY = pts[0].y;
+                for (var py = 1; py < pts.length; py++) {
+                  if (pts[py].y < minY) minY = pts[py].y;
+                  if (pts[py].y > maxY) maxY = pts[py].y;
+                }
+                var vGrad = ctxW.createLinearGradient(0, maxY, 0, minY);
+                vGrad.addColorStop(0, 'rgba(6, 9, 16, 0.65)');
+                vGrad.addColorStop(0.25, 'rgba(8, 12, 22, 0.28)');
+                vGrad.addColorStop(0.7, 'rgba(28, 38, 60, 0.04)');
+                vGrad.addColorStop(1, 'rgba(85, 110, 155, ' + (0.14 * rev).toFixed(2) + ')');
+                ctxW.globalAlpha = bayAlpha;
+                ctxW.fillStyle = vGrad;
+                ctxW.fill();
+
+                // 3b. Localized worm light bounce projected onto facade plaster (tight bounding rect)
+                var wHead = (typeof GameState !== 'undefined' && GameState.worm && GameState.worm.segments.length) ? GameState.worm.segments[0].pos : null;
+                if (wHead && (bHeat > 0.04 || bShimmer > 0.04 || bAwaken > 0.08)) {
+                  var wallSample = Vec3.create(wallX, 0.85, clamp(wHead.z, zA + 0.15, zB - 0.15));
+                  var wallScr = Vec3.create();
+                  if (Camera.worldToScreen(wallSample, wallScr)) {
+                    var washR = Math.max(24, Camera.projectSize(3.4 + bHeat * 1.8 + bShimmer * 2.2, wallScr.w));
+                    var washGrad = ctxW.createRadialGradient(wallScr.x, wallScr.y, 0, wallScr.x, wallScr.y, washR);
+                    var warmA = clamp(bHeat * 0.28 + bShimmer * 0.24 + bAwaken * 0.08, 0, 0.45) * rev;
+                    washGrad.addColorStop(0, 'rgba(235, 185, 92, ' + warmA.toFixed(2) + ')');
+                    washGrad.addColorStop(0.55, 'rgba(47, 184, 176, ' + (warmA * 0.35).toFixed(2) + ')');
+                    washGrad.addColorStop(1, 'rgba(235, 185, 92, 0)');
+                    ctxW.fillStyle = washGrad;
+                    ctxW.fillRect(wallScr.x - washR, wallScr.y - washR, washR * 2, washR * 2);
+                  }
+                }
+
+                if (pts.length >= 4) {
+                  // 4. Horizontal masonry seams across facade in perspective
+                  ctxW.strokeStyle = bAwaken > 0.4
+                    ? 'rgba(212, 168, 72, ' + (0.18 * rev).toFixed(2) + ')'
+                    : 'rgba(8, 12, 20, ' + (0.35 * rev).toFixed(2) + ')';
+                  ctxW.lineWidth = 1;
+                  for (var row = 1; row <= 3; row++) {
+                    var tY = row / 4;
+                    ctxW.beginPath();
+                    ctxW.moveTo(pts[0].x + (pts[3].x - pts[0].x) * tY, pts[0].y + (pts[3].y - pts[0].y) * tY);
+                    ctxW.lineTo(pts[1].x + (pts[2].x - pts[1].x) * tY, pts[1].y + (pts[2].y - pts[1].y) * tY);
+                    ctxW.stroke();
+                  }
+
+                  // 5. Delicate plaster crack inside this bay
+                  if (b.cracks && b.cracks.length > 0) {
+                    var ck = b.cracks[0];
+                    var crackZ = z + d * ck.relZ;
+                    if (crackZ >= zA && crackZ <= zB) {
+                      var relBay = (crackZ - zA) / Math.max(0.01, zB - zA);
+                      var cY0 = pts[0].y + (pts[3].y - pts[0].y) * (ck.y0 / h);
+                      var cY1 = pts[0].y + (pts[3].y - pts[0].y) * (ck.y1 / h);
+                      var cX0 = pts[0].x + (pts[1].x - pts[0].x) * relBay;
+                      var cX1 = cX0 + (pts[1].x - pts[0].x) * ck.slant;
+                      ctxW.strokeStyle = bShimmer > 0.15
+                        ? 'rgba(225, 185, 95, ' + ((0.25 + bShimmer * 0.4) * rev).toFixed(2) + ')'
+                        : 'rgba(6, 9, 14, ' + (0.6 * rev).toFixed(2) + ')';
+                      ctxW.lineWidth = 1;
+                      ctxW.beginPath();
+                      ctxW.moveTo(cX0, cY0);
+                      ctxW.lineTo(cX0 + 3, (cY0 + cY1) * 0.5);
+                      ctxW.lineTo(cX1, cY1);
+                      ctxW.stroke();
+                    }
+                  }
+                }
               }
+              ctxW.restore();
+            });
+            if (swProj) {
+              litBays.push({ z0: zA, z1: zB, avgDepth: swProj.avgDepth, rev: rev });
+              polys.push({ avgDepth: swProj.avgDepth, draw: swProj.draw, color: shadedWall });
             }
-
-            if (pts.length >= 4) {
-              // 4. Horizontal masonry seams across facade in perspective
-              ctxW.strokeStyle = bAwaken > 0.4 ? 'rgba(212, 168, 72, 0.18)' : 'rgba(8, 12, 20, 0.35)';
-              ctxW.lineWidth = 1;
-              for (var row = 1; row <= 3; row++) {
-                var tY = row / 4;
-                ctxW.beginPath();
-                ctxW.moveTo(pts[0].x + (pts[3].x - pts[0].x) * tY, pts[0].y + (pts[3].y - pts[0].y) * tY);
-                ctxW.lineTo(pts[1].x + (pts[2].x - pts[1].x) * tY, pts[1].y + (pts[2].y - pts[1].y) * tY);
-                ctxW.stroke();
-              }
-
-              // 5. Delicate plaster crack (faintly catches gold resonance when shimmering)
-              if (b.cracks && b.cracks.length > 0) {
-                var ck = b.cracks[0];
-                var cY0 = pts[0].y + (pts[3].y - pts[0].y) * (ck.y0 / h);
-                var cY1 = pts[0].y + (pts[3].y - pts[0].y) * (ck.y1 / h);
-                var cX0 = pts[0].x + (pts[1].x - pts[0].x) * ck.relZ;
-                var cX1 = cX0 + (pts[1].x - pts[0].x) * ck.slant;
-                ctxW.strokeStyle = bShimmer > 0.15 ? 'rgba(225, 185, 95, ' + (0.25 + bShimmer * 0.4).toFixed(2) + ')' : 'rgba(6, 9, 14, 0.6)';
-                ctxW.lineWidth = 1;
-                ctxW.beginPath();
-                ctxW.moveTo(cX0, cY0);
-                ctxW.lineTo(cX0 + 3, (cY0 + cY1) * 0.5);
-                ctxW.lineTo(cX1, cY1);
-                ctxW.stroke();
-              }
-            }
-
-            ctxW.restore();
-          }
-        });
-        if (swProj) {
-          wallAvgDepth = swProj.avgDepth;
-          polys.push({ avgDepth: swProj.avgDepth, draw: swProj.draw, color: swQuad.color });
+          })(bz0, bz1, bayRev);
         }
       }
 
       // Camera-facing near end wall (z + d)
       if (Camera.eye.z > z + d) {
-        var neQuad = this.makeQuad(
-          Vec3.create(x, CONFIG.GROUND_Y, z + d),
-          Vec3.create(x + d, CONFIG.GROUND_Y, z + d),
-          Vec3.create(x + d, CONFIG.GROUND_Y + h, z + d),
-          Vec3.create(x, CONFIG.GROUND_Y + h, z + d),
-          endColor
-        );
-        var neProj = this.projectPolygon(neQuad.points, neQuad.color, 0, function(ctxE, pts) {
-          ctxE.fillStyle = endColor;
-          ctxE.beginPath(); ctxE.moveTo(pts[0].x, pts[0].y);
-          for (var p = 1; p < pts.length; p++) ctxE.lineTo(pts[p].x, pts[p].y);
-          ctxE.closePath(); ctxE.fill();
-        });
-        if (neProj) polys.push({ avgDepth: neProj.avgDepth, draw: neProj.draw, color: neQuad.color });
+        var neRev = hasRev ? World.getPointReveal(wallX, z + d) : 1;
+        if (neRev > 0.015) {
+          var neCol = lerpColor('#050814', endColor, neRev);
+          var neAlpha = clamp((neRev - 0.015) / 0.16, 0, 1);
+          var neQuad = this.makeQuad(
+            Vec3.create(x, CONFIG.GROUND_Y, z + d),
+            Vec3.create(x + d, CONFIG.GROUND_Y, z + d),
+            Vec3.create(x + d, CONFIG.GROUND_Y + h, z + d),
+            Vec3.create(x, CONFIG.GROUND_Y + h, z + d),
+            neCol
+          );
+          var neProj = this.projectPolygon(neQuad.points, neCol, 0, function(ctxE, pts) {
+            ctxE.save();
+            if (neAlpha < 0.99) ctxE.globalAlpha = neAlpha;
+            ctxE.fillStyle = neCol;
+            ctxE.beginPath(); ctxE.moveTo(pts[0].x, pts[0].y);
+            for (var p = 1; p < pts.length; p++) ctxE.lineTo(pts[p].x, pts[p].y);
+            ctxE.closePath(); ctxE.fill();
+            ctxE.restore();
+          });
+          if (neProj) polys.push({ avgDepth: neProj.avgDepth, draw: neProj.draw, color: neCol });
+        }
       }
 
       // Far end wall (z) only when camera is behind it
       if (Camera.eye.z < z) {
-        var feQuad = this.makeQuad(
-          Vec3.create(x, CONFIG.GROUND_Y, z),
-          Vec3.create(x + d, CONFIG.GROUND_Y, z),
-          Vec3.create(x + d, CONFIG.GROUND_Y + h, z),
-          Vec3.create(x, CONFIG.GROUND_Y + h, z),
-          endColor
-        );
-        var feProj = this.projectPolygon(feQuad.points, feQuad.color, 0);
-        if (feProj) polys.push({ avgDepth: feProj.avgDepth, draw: feProj.draw, color: feQuad.color });
+        var feRev = hasRev ? World.getPointReveal(wallX, z) : 1;
+        if (feRev > 0.015) {
+          var feCol = lerpColor('#050814', endColor, feRev);
+          var feAlpha = clamp((feRev - 0.015) / 0.16, 0, 1);
+          var feQuad = this.makeQuad(
+            Vec3.create(x, CONFIG.GROUND_Y, z),
+            Vec3.create(x + d, CONFIG.GROUND_Y, z),
+            Vec3.create(x + d, CONFIG.GROUND_Y + h, z),
+            Vec3.create(x, CONFIG.GROUND_Y + h, z),
+            feCol
+          );
+          var feProj = this.projectPolygon(feQuad.points, feCol, 0, function(ctxFE, pts) {
+            ctxFE.save();
+            if (feAlpha < 0.99) ctxFE.globalAlpha = feAlpha;
+            ctxFE.fillStyle = feCol;
+            ctxFE.beginPath(); ctxFE.moveTo(pts[0].x, pts[0].y);
+            for (var p = 1; p < pts.length; p++) ctxFE.lineTo(pts[p].x, pts[p].y);
+            ctxFE.closePath(); ctxFE.fill();
+            ctxFE.restore();
+          });
+          if (feProj) polys.push({ avgDepth: feProj.avgDepth, draw: feProj.draw, color: feCol });
+        }
       }
 
-      // Roof only when camera is above building height
+      // Roof bays only when camera is above building height and bay is revealed
       if (Camera.eye.y > CONFIG.GROUND_Y + h) {
-        var roofColor = lerpColor(b.color, '#000000', 0.55);
-        var rQuad = this.makeQuad(
-          Vec3.create(x, CONFIG.GROUND_Y + h, z),
-          Vec3.create(x + d, CONFIG.GROUND_Y + h, z),
-          Vec3.create(x + d, CONFIG.GROUND_Y + h, z + d),
-          Vec3.create(x, CONFIG.GROUND_Y + h, z + d),
-          roofColor
-        );
-        var rProj = this.projectPolygon(rQuad.points, rQuad.color, 0);
-        if (rProj) polys.push({ avgDepth: rProj.avgDepth, draw: rProj.draw, color: rQuad.color });
+        var roofBase = lerpColor(b.color, '#000000', 0.55);
+        for (var rbi = 0; rbi < bayCount; rbi++) {
+          var rz0 = z + rbi * bayLen;
+          var rz1 = (rbi === bayCount - 1) ? (z + d) : (z + (rbi + 1) * bayLen);
+          var rRev = hasRev ? World.getPointReveal(x + d * 0.5, (rz0 + rz1) * 0.5) : 1;
+          if (rRev <= 0.015) continue;
+          (function(ra, rb, rv) {
+            var rCol = lerpColor('#050814', roofBase, rv);
+            var rAlp = clamp((rv - 0.015) / 0.16, 0, 1);
+            var rQuad = self.makeQuad(
+              Vec3.create(x, CONFIG.GROUND_Y + h, ra),
+              Vec3.create(x + d, CONFIG.GROUND_Y + h, ra),
+              Vec3.create(x + d, CONFIG.GROUND_Y + h, rb),
+              Vec3.create(x, CONFIG.GROUND_Y + h, rb),
+              rCol
+            );
+            var rProj = self.projectPolygon(rQuad.points, rCol, 0, function(ctxR, pts) {
+              ctxR.save();
+              if (rAlp < 0.99) ctxR.globalAlpha = rAlp;
+              ctxR.fillStyle = rCol;
+              ctxR.beginPath(); ctxR.moveTo(pts[0].x, pts[0].y);
+              for (var p = 1; p < pts.length; p++) ctxR.lineTo(pts[p].x, pts[p].y);
+              ctxR.closePath(); ctxR.fill();
+              ctxR.restore();
+            });
+            if (rProj) polys.push({ avgDepth: rProj.avgDepth, draw: rProj.draw, color: rCol });
+          })(rz0, rz1, rRev);
+        }
       }
 
-      // Authentic Tunisian Windows & Horseshoe Arched Doors along street wall
-      if (showStreetWall) {
+      // Authentic Tunisian Windows & Horseshoe Arched Doors along revealed bays
+      if (showStreetWall && litBays.length > 0) {
         var win = b.windows;
         var winH = (h / (win.rows + 1)) * 0.45;
         var slotZ = (d * 0.76) / Math.max(1, win.cols);
@@ -1928,13 +2257,17 @@
           var wy = CONFIG.GROUND_Y + h * ((row + 0.8) / (win.rows + 1));
           for (var col = 0; col < win.cols; col++) {
             var wz = z + d * 0.12 + col * slotZ;
-            var dWin = headPos ? Math.hypot(winXOffset - headPos.x, wz + winZLen * 0.5 - headPos.z) : 99;
+            var wMidZ = wz + winZLen * 0.5;
+            var wRev = hasRev ? World.getPointReveal(winXOffset, wMidZ) : 1;
+            var winIdxNow = winIdx++;
+            if (wRev <= 0.015) continue;
+
+            var dWin = headPos ? Math.hypot(winXOffset - headPos.x, wMidZ - headPos.z) : 99;
             var directGlow = dWin < 5.0 ? clamp(1 - dWin / 5.0, 0, 1) : 0;
-            var winThresh = (b.windowThresholds && b.windowThresholds[winIdx] !== undefined) ? b.windowThresholds[winIdx] : 0.35;
+            var winThresh = (b.windowThresholds && b.windowThresholds[winIdxNow] !== undefined) ? b.windowThresholds[winIdxNow] : 0.35;
             var wokenGlow = clamp((bAwaken * 1.1 + bHeat * 0.85 - winThresh * 0.55), 0, 1);
             var winGlow = clamp(Math.max(directGlow, wokenGlow) + bShimmer * 0.35, 0, 1);
-            winIdx++;
-            var wColor = lerpColor(b.windowColor, CONFIG.WINDOW_LIT, winGlow);
+            var wColor = lerpColor('#050814', lerpColor(b.windowColor, CONFIG.WINDOW_LIT, winGlow), wRev);
 
             var wQuad = this.makeQuad(
               Vec3.create(winXOffset, wy, wz),
@@ -1943,11 +2276,14 @@
               Vec3.create(winXOffset, wy, wz + winZLen),
               wColor
             );
-            (function(winColorNow, glowAmt, shimmerAmt) {
+            (function(winColorNow, glowAmt, shimmerAmt, rev, sampleZ) {
+              var wEdge = clamp((rev - 0.015) / 0.16, 0, 1);
               var wProj = self.projectPolygon(wQuad.points, winColorNow, 0, function(ctxWn, pts) {
                 if (!pts || pts.length < 3) return;
+                ctxWn.save();
+                if (wEdge < 0.99) ctxWn.globalAlpha = wEdge;
                 // Stone sill & recess
-                ctxWn.fillStyle = '#06080e';
+                ctxWn.fillStyle = lerpColor('#050814', '#06080e', rev);
                 ctxWn.beginPath(); ctxWn.moveTo(pts[0].x, pts[0].y);
                 for (var p = 1; p < pts.length; p++) ctxWn.lineTo(pts[p].x, pts[p].y);
                 ctxWn.closePath(); ctxWn.fill();
@@ -1955,18 +2291,19 @@
                 // Warm interior candlelight through mashrabiya louvers
                 if (glowAmt > 0.04) {
                   var flicker = 0.88 + 0.12 * Math.sin((Engine.time || 0) * 3.2 + pts[0].x * 0.1);
-                  ctxWn.fillStyle = 'rgba(245, 175, 68, ' + (glowAmt * 0.78 * flicker).toFixed(2) + ')';
+                  ctxWn.fillStyle = 'rgba(245, 175, 68, ' + (glowAmt * 0.78 * flicker * rev).toFixed(2) + ')';
                   ctxWn.fill();
                 }
 
                 // Curved wrought-iron grille (reja) perimeter frame
-                ctxWn.strokeStyle = glowAmt > 0.25 ? 'rgba(212, 168, 72, ' + (0.35 + glowAmt * 0.45).toFixed(2) + ')' : 'rgba(110, 135, 180, 0.45)';
+                ctxWn.strokeStyle = glowAmt > 0.25
+                  ? 'rgba(212, 168, 72, ' + ((0.35 + glowAmt * 0.45) * rev).toFixed(2) + ')'
+                  : 'rgba(110, 135, 180, ' + (0.45 * rev).toFixed(2) + ')';
                 ctxWn.lineWidth = 1.2 + shimmerAmt * 0.8;
                 ctxWn.stroke();
 
                 if (pts.length >= 4) {
-                  // Horizontal wooden shutter slats
-                  ctxWn.strokeStyle = 'rgba(8, 12, 18, 0.75)';
+                  ctxWn.strokeStyle = 'rgba(8, 12, 18, ' + (0.75 * rev).toFixed(2) + ')';
                   ctxWn.lineWidth = 1;
                   for (var s = 1; s <= 3; s++) {
                     var tS = s / 4;
@@ -1976,8 +2313,7 @@
                     ctxWn.stroke();
                   }
 
-                  // Vertical security bars in perspective
-                  ctxWn.strokeStyle = 'rgba(110, 135, 180, 0.35)';
+                  ctxWn.strokeStyle = 'rgba(110, 135, 180, ' + (0.35 * rev).toFixed(2) + ')';
                   ctxWn.lineWidth = 0.8;
                   for (var vb = 1; vb <= 2; vb++) {
                     var tV = vb / 3;
@@ -1987,12 +2323,14 @@
                     ctxWn.stroke();
                   }
                 }
+                ctxWn.restore();
               });
               if (wProj) {
-                var winDepth = wallAvgDepth > 0 ? wallAvgDepth - 0.01 : wProj.avgDepth - 0.01;
+                var encDepth = getBayDepth(sampleZ);
+                var winDepth = encDepth > 0 ? encDepth - 0.01 : wProj.avgDepth - 0.01;
                 polys.push({ avgDepth: winDepth, draw: wProj.draw, color: winColorNow });
               }
-            })(wColor, winGlow, bShimmer);
+            })(wColor, winGlow, bShimmer, wRev, wMidZ);
           }
         }
 
@@ -2000,151 +2338,165 @@
         var doorZ = z + d * (b.doorZRel || 0.42);
         var doorH = Math.min(3.2, h * 0.35);
         var doorW = Math.min(2.2, winZLen * 1.35);
-        var dDoor = headPos ? Math.hypot(winXOffset - headPos.x, doorZ + doorW * 0.5 - headPos.z) : 99;
-        var doorProximity = clamp(Math.max(dDoor < 4.5 ? 1 - dDoor / 4.5 : 0, bAwaken * 0.7 + bHeat * 0.8), 0, 1);
-        var doorBaseColor = lerpColor(b.doorColor || CONFIG.TUNIS_BLUE, '#2d79a8', bAwaken * 0.35 + bHeat * 0.25);
+        var doorMidZ = doorZ + doorW * 0.5;
+        var doorRev = hasRev ? World.getPointReveal(winXOffset, doorMidZ) : 1;
+        if (doorRev > 0.015) {
+          var dDoor = headPos ? Math.hypot(winXOffset - headPos.x, doorMidZ - headPos.z) : 99;
+          var doorProximity = clamp(Math.max(dDoor < 4.5 ? 1 - dDoor / 4.5 : 0, bAwaken * 0.7 + bHeat * 0.8), 0, 1);
+          var doorBaseColor = lerpColor('#050814', lerpColor(b.doorColor || CONFIG.TUNIS_BLUE, '#2d79a8', bAwaken * 0.35 + bHeat * 0.25), doorRev);
 
-        var doorQuad = this.makeQuad(
-          Vec3.create(winXOffset, CONFIG.GROUND_Y, doorZ),
-          Vec3.create(winXOffset, CONFIG.GROUND_Y, doorZ + doorW),
-          Vec3.create(winXOffset, CONFIG.GROUND_Y + doorH, doorZ + doorW),
-          Vec3.create(winXOffset, CONFIG.GROUND_Y + doorH, doorZ),
-          doorBaseColor
-        );
-        (function(dCol, dProx, dAwaken) {
-          var doorProj = self.projectPolygon(doorQuad.points, dCol, 0, function(ctxD, pts) {
-            if (!pts || pts.length < 3) return;
-            // Door base wood
-            ctxD.fillStyle = dCol;
-            ctxD.beginPath(); ctxD.moveTo(pts[0].x, pts[0].y);
-            for (var p = 1; p < pts.length; p++) ctxD.lineTo(pts[p].x, pts[p].y);
-            ctxD.closePath(); ctxD.fill();
-
-            // Wood grain overlay
-            if (self.textures && self.textures.wood && typeof ctxD.clip === 'function') {
+          var doorQuad = this.makeQuad(
+            Vec3.create(winXOffset, CONFIG.GROUND_Y, doorZ),
+            Vec3.create(winXOffset, CONFIG.GROUND_Y, doorZ + doorW),
+            Vec3.create(winXOffset, CONFIG.GROUND_Y + doorH, doorZ + doorW),
+            Vec3.create(winXOffset, CONFIG.GROUND_Y + doorH, doorZ),
+            doorBaseColor
+          );
+          (function(dCol, dProx, dAwaken, rev, sampleZ) {
+            var dEdge = clamp((rev - 0.015) / 0.16, 0, 1);
+            var doorProj = self.projectPolygon(doorQuad.points, dCol, 0, function(ctxD, pts) {
+              if (!pts || pts.length < 3) return;
               ctxD.save();
-              ctxD.clip();
-              ctxD.globalAlpha = 0.5;
-              ctxD.fillStyle = self.textures.wood;
-              ctxD.fill();
-              ctxD.restore();
-            }
+              if (dEdge < 0.99) ctxD.globalAlpha = dEdge;
+              // Door base wood
+              ctxD.fillStyle = dCol;
+              ctxD.beginPath(); ctxD.moveTo(pts[0].x, pts[0].y);
+              for (var p = 1; p < pts.length; p++) ctxD.lineTo(pts[p].x, pts[p].y);
+              ctxD.closePath(); ctxD.fill();
 
-            if (pts.length >= 4) {
-              // Warm doorway undercut glow spilling beneath awakened doors
-              if (dAwaken > 0.2 || dProx > 0.25) {
-                var underA = clamp(dAwaken * 0.5 + dProx * 0.45, 0, 0.85);
-                ctxD.strokeStyle = 'rgba(255, 208, 110, ' + underA.toFixed(2) + ')';
-                ctxD.lineWidth = 2.4;
-                ctxD.beginPath(); ctxD.moveTo(pts[0].x, pts[0].y); ctxD.lineTo(pts[1].x, pts[1].y); ctxD.stroke();
+              // Wood grain overlay
+              if (rev >= 0.18 && self.textures && self.textures.wood && typeof ctxD.clip === 'function') {
+                ctxD.save();
+                ctxD.clip();
+                ctxD.globalAlpha = dEdge * 0.5 * rev;
+                ctxD.fillStyle = self.textures.wood;
+                ctxD.fill();
+                ctxD.restore();
               }
 
-              // Arched Horseshoe Stone Frame (Voussoirs)
-              ctxD.strokeStyle = dProx > 0.25 ? 'rgba(212, 168, 72, ' + (0.35 + dProx * 0.45).toFixed(2) + ')' : 'rgba(100, 125, 175, 0.4)';
-              ctxD.lineWidth = 2.5;
-              ctxD.beginPath();
-              ctxD.moveTo(pts[0].x, pts[0].y);
-              ctxD.lineTo(pts[3].x, pts[3].y);
-              ctxD.lineTo(pts[2].x, pts[2].y);
-              ctxD.lineTo(pts[1].x, pts[1].y);
-              ctxD.stroke();
-
-              // Central vertical division between double leaves
-              var midTopX = (pts[2].x + pts[3].x) * 0.5, midTopY = (pts[2].y + pts[3].y) * 0.5;
-              var midBotX = (pts[0].x + pts[1].x) * 0.5, midBotY = (pts[0].y + pts[1].y) * 0.5;
-              ctxD.strokeStyle = 'rgba(6, 10, 18, 0.85)';
-              ctxD.lineWidth = 1.8;
-              ctxD.beginPath(); ctxD.moveTo(midBotX, midBotY); ctxD.lineTo(midTopX, midTopY); ctxD.stroke();
-
-              // Perspective bilinear interpolation helper across the door quad
-              var interpDoor = function(u, v) {
-                var botX = pts[0].x + (pts[1].x - pts[0].x) * u;
-                var botY = pts[0].y + (pts[1].y - pts[0].y) * u;
-                var topX = pts[3].x + (pts[2].x - pts[3].x) * u;
-                var topY = pts[3].y + (pts[2].y - pts[3].y) * u;
-                return { x: botX + (topX - botX) * v, y: botY + (topY - botY) * v };
-              };
-
-              var doorH_px = Math.max(10, Math.hypot(pts[3].x - pts[0].x, pts[3].y - pts[0].y));
-              var studR = Math.max(1.2, Math.min(4.5, doorH_px * 0.022));
-
-              // Traditional Iron Studs (Clavos) Pattern
-              var studAlpha = 0.65 + dProx * 0.35;
-              ctxD.fillStyle = dProx > 0.2 ? 'rgba(255, 225, 150, ' + studAlpha.toFixed(2) + ')' : 'rgba(18, 22, 32, ' + studAlpha.toFixed(2) + ')';
-
-              // Left & Right leaf rosette circles (stud nail stars)
-              var rosettes = [interpDoor(0.28, 0.58), interpDoor(0.72, 0.58)];
-              for (var rz = 0; rz < rosettes.length; rz++) {
-                var rc = rosettes[rz];
-                ctxD.beginPath(); ctxD.arc(rc.x, rc.y, studR * 1.5, 0, TAU); ctxD.fill();
-                for (var s = 0; s < 6; s++) {
-                  var sAng = s * Math.PI / 3;
-                  var sDist = studR * 3.2;
-                  ctxD.beginPath();
-                  ctxD.arc(rc.x + Math.cos(sAng) * sDist, rc.y + Math.sin(sAng) * sDist, studR, 0, TAU);
-                  ctxD.fill();
+              if (pts.length >= 4) {
+                if (dAwaken > 0.2 || dProx > 0.25) {
+                  var underA = clamp(dAwaken * 0.5 + dProx * 0.45, 0, 0.85) * rev;
+                  ctxD.strokeStyle = 'rgba(255, 208, 110, ' + underA.toFixed(2) + ')';
+                  ctxD.lineWidth = 2.4;
+                  ctxD.beginPath(); ctxD.moveTo(pts[0].x, pts[0].y); ctxD.lineTo(pts[1].x, pts[1].y); ctxD.stroke();
                 }
-              }
 
-              // Outer perimeter studs
-              for (var ps = 1; ps <= 5; ps++) {
-                var pV = ps / 6;
-                var pLeft = interpDoor(0.12, pV);
-                var pRight = interpDoor(0.88, pV);
-                ctxD.beginPath(); ctxD.arc(pLeft.x, pLeft.y, studR * 0.8, 0, TAU); ctxD.fill();
-                ctxD.beginPath(); ctxD.arc(pRight.x, pRight.y, studR * 0.8, 0, TAU); ctxD.fill();
-              }
+                ctxD.strokeStyle = dProx > 0.25
+                  ? 'rgba(212, 168, 72, ' + ((0.35 + dProx * 0.45) * rev).toFixed(2) + ')'
+                  : 'rgba(100, 125, 175, ' + (0.4 * rev).toFixed(2) + ')';
+                ctxD.lineWidth = 2.5;
+                ctxD.beginPath();
+                ctxD.moveTo(pts[0].x, pts[0].y);
+                ctxD.lineTo(pts[3].x, pts[3].y);
+                ctxD.lineTo(pts[2].x, pts[2].y);
+                ctxD.lineTo(pts[1].x, pts[1].y);
+                ctxD.stroke();
 
-              // Curved wrought-iron ring knocker (khomsa) on right leaf
-              var knockerPos = interpDoor(0.72, 0.38);
-              ctxD.strokeStyle = 'rgba(210, 180, 120, ' + (0.5 + dProx * 0.5) + ')';
-              ctxD.lineWidth = 1.5;
-              ctxD.beginPath();
-              ctxD.arc(knockerPos.x, knockerPos.y, studR * 2.4, 0, TAU);
-              ctxD.stroke();
+                var midTopX = (pts[2].x + pts[3].x) * 0.5, midTopY = (pts[2].y + pts[3].y) * 0.5;
+                var midBotX = (pts[0].x + pts[1].x) * 0.5, midBotY = (pts[0].y + pts[1].y) * 0.5;
+                ctxD.strokeStyle = 'rgba(6, 10, 18, ' + (0.85 * rev).toFixed(2) + ')';
+                ctxD.lineWidth = 1.8;
+                ctxD.beginPath(); ctxD.moveTo(midBotX, midBotY); ctxD.lineTo(midTopX, midTopY); ctxD.stroke();
+
+                var interpDoor = function(u, v) {
+                  var botX = pts[0].x + (pts[1].x - pts[0].x) * u;
+                  var botY = pts[0].y + (pts[1].y - pts[0].y) * u;
+                  var topX = pts[3].x + (pts[2].x - pts[3].x) * u;
+                  var topY = pts[3].y + (pts[2].y - pts[3].y) * u;
+                  return { x: botX + (topX - botX) * v, y: botY + (topY - botY) * v };
+                };
+
+                var doorH_px = Math.max(10, Math.hypot(pts[3].x - pts[0].x, pts[3].y - pts[0].y));
+                var studR = Math.max(1.2, Math.min(4.5, doorH_px * 0.022));
+
+                var studAlpha = (0.65 + dProx * 0.35) * rev;
+                ctxD.fillStyle = dProx > 0.2 ? 'rgba(255, 225, 150, ' + studAlpha.toFixed(2) + ')' : 'rgba(18, 22, 32, ' + studAlpha.toFixed(2) + ')';
+
+                var rosettes = [interpDoor(0.28, 0.58), interpDoor(0.72, 0.58)];
+                for (var rz = 0; rz < rosettes.length; rz++) {
+                  var rc = rosettes[rz];
+                  ctxD.beginPath(); ctxD.arc(rc.x, rc.y, studR * 1.5, 0, TAU); ctxD.fill();
+                  for (var s = 0; s < 6; s++) {
+                    var sAng = s * Math.PI / 3;
+                    var sDist = studR * 3.2;
+                    ctxD.beginPath();
+                    ctxD.arc(rc.x + Math.cos(sAng) * sDist, rc.y + Math.sin(sAng) * sDist, studR, 0, TAU);
+                    ctxD.fill();
+                  }
+                }
+
+                for (var ps = 1; ps <= 5; ps++) {
+                  var pV = ps / 6;
+                  var pLeft = interpDoor(0.12, pV);
+                  var pRight = interpDoor(0.88, pV);
+                  ctxD.beginPath(); ctxD.arc(pLeft.x, pLeft.y, studR * 0.8, 0, TAU); ctxD.fill();
+                  ctxD.beginPath(); ctxD.arc(pRight.x, pRight.y, studR * 0.8, 0, TAU); ctxD.fill();
+                }
+
+                var knockerPos = interpDoor(0.72, 0.38);
+                ctxD.strokeStyle = 'rgba(210, 180, 120, ' + ((0.5 + dProx * 0.5) * rev).toFixed(2) + ')';
+                ctxD.lineWidth = 1.5;
+                ctxD.beginPath();
+                ctxD.arc(knockerPos.x, knockerPos.y, studR * 2.4, 0, TAU);
+                ctxD.stroke();
+              }
+              ctxD.restore();
+            });
+            if (doorProj) {
+              var encDepthD = getBayDepth(sampleZ);
+              var doorDepth = encDepthD > 0 ? encDepthD - 0.012 : doorProj.avgDepth - 0.015;
+              polys.push({ avgDepth: doorDepth, draw: doorProj.draw, color: dCol });
             }
-          });
-          if (doorProj) {
-            var doorDepth = wallAvgDepth > 0 ? wallAvgDepth - 0.012 : doorProj.avgDepth - 0.015;
-            polys.push({ avgDepth: doorDepth, draw: doorProj.draw, color: dCol });
-          }
-        })(doorBaseColor, doorProximity, bAwaken);
+          })(doorBaseColor, doorProximity, bAwaken, doorRev, doorMidZ);
+        }
 
-        // 3. Ceramic Tile Frieze (Qallaline) Band above ground level
+        // 3. Ceramic Tile Frieze (Qallaline) Band per illuminated bay
         var friezeY = CONFIG.GROUND_Y + h * 0.38;
-        var friezeQuad = this.makeQuad(
-          Vec3.create(winXOffset, friezeY, z + d * 0.05),
-          Vec3.create(winXOffset, friezeY, z + d * 0.95),
-          Vec3.create(winXOffset, friezeY + 0.14, z + d * 0.95),
-          Vec3.create(winXOffset, friezeY + 0.14, z + d * 0.05)
-        );
         var friezeGloss = clamp(bHeat * 0.8 + bShimmer + bAwaken * 0.45, 0, 1);
-        (function(fGloss) {
-          var friezeProj = self.projectPolygon(friezeQuad.points, '#269e98', 0, function(ctxF, pts) {
-            if (!pts || pts.length < 3) return;
-            ctxF.fillStyle = lerpColor('#208b88', '#4be2d5', fGloss * 0.45);
-            ctxF.beginPath(); ctxF.moveTo(pts[0].x, pts[0].y);
-            for (var p = 1; p < pts.length; p++) ctxF.lineTo(pts[p].x, pts[p].y);
-            ctxF.closePath(); ctxF.fill();
-
-            if (self.textures && self.textures.zellij && typeof ctxF.clip === 'function') {
+        for (var fb = 0; fb < litBays.length; fb++) {
+          var lb = litBays[fb];
+          var fz0 = Math.max(z + d * 0.05, lb.z0);
+          var fz1 = Math.min(z + d * 0.95, lb.z1);
+          if (fz1 <= fz0 + 0.1) continue;
+          var fRev = lb.rev;
+          var fCol = lerpColor('#050814', lerpColor('#208b88', '#4be2d5', friezeGloss * 0.45), fRev);
+          var friezeQuad = this.makeQuad(
+            Vec3.create(winXOffset, friezeY, fz0),
+            Vec3.create(winXOffset, friezeY, fz1),
+            Vec3.create(winXOffset, friezeY + 0.14, fz1),
+            Vec3.create(winXOffset, friezeY + 0.14, fz0)
+          );
+          (function(fColorNow, fGloss, rev, bayD) {
+            var fEdge = clamp((rev - 0.015) / 0.16, 0, 1);
+            var friezeProj = self.projectPolygon(friezeQuad.points, fColorNow, 0, function(ctxF, pts) {
+              if (!pts || pts.length < 3) return;
               ctxF.save();
-              ctxF.clip();
-              ctxF.globalAlpha = 0.55 + fGloss * 0.3;
-              ctxF.fillStyle = self.textures.zellij;
-              ctxF.fill();
+              if (fEdge < 0.99) ctxF.globalAlpha = fEdge;
+              ctxF.fillStyle = fColorNow;
+              ctxF.beginPath(); ctxF.moveTo(pts[0].x, pts[0].y);
+              for (var p = 1; p < pts.length; p++) ctxF.lineTo(pts[p].x, pts[p].y);
+              ctxF.closePath(); ctxF.fill();
+
+              if (self.textures && self.textures.zellij && typeof ctxF.clip === 'function') {
+                ctxF.save();
+                ctxF.clip();
+                ctxF.globalAlpha = fEdge * (0.55 + fGloss * 0.3) * rev;
+                ctxF.fillStyle = self.textures.zellij;
+                ctxF.fill();
+                ctxF.restore();
+              }
+              ctxF.strokeStyle = 'rgba(255, 243, 214, ' + ((0.22 + fGloss * 0.55) * rev).toFixed(2) + ')';
+              ctxF.lineWidth = 1 + fGloss * 0.9;
+              ctxF.stroke();
               ctxF.restore();
+            });
+            if (friezeProj) {
+              var friezeDepth = bayD > 0 ? bayD - 0.018 : friezeProj.avgDepth - 0.02;
+              polys.push({ avgDepth: friezeDepth, draw: friezeProj.draw, color: fColorNow });
             }
-            // Enamel gloss border highlight responds to light proximity and pulse shimmer
-            ctxF.strokeStyle = 'rgba(255, 243, 214, ' + (0.22 + fGloss * 0.55).toFixed(2) + ')';
-            ctxF.lineWidth = 1 + fGloss * 0.9;
-            ctxF.stroke();
-          });
-          if (friezeProj) {
-            var friezeDepth = wallAvgDepth > 0 ? wallAvgDepth - 0.018 : friezeProj.avgDepth - 0.02;
-            polys.push({ avgDepth: friezeDepth, draw: friezeProj.draw, color: '#269e98' });
-          }
-        })(friezeGloss);
+          })(fCol, friezeGloss, fRev, lb.avgDepth);
+        }
       }
       return polys;
     },
@@ -2173,10 +2525,13 @@
         }
       }
 
-      // 2. Restrained warm amber lanterns with organic flame flicker
+      // 2. Restrained warm amber lanterns with organic flame flicker (only when section is reached)
+      var hasRev = (typeof World !== 'undefined' && typeof World.getPointReveal === 'function');
       for (var i = 0; i < World.lights.length; i++) {
         var l = World.lights[i];
         if (l.dormant) continue;
+        var lRev = hasRev ? World.getPointReveal(l.pos.x, l.pos.z) : 1;
+        if (lRev <= 0.03) continue;
         var screen = Vec3.create();
         if (Camera.worldToScreen(l.pos, screen)) {
           var radius = Math.max(14, Camera.projectSize(l.radius * 0.75, screen.w));
@@ -2184,8 +2539,8 @@
           var flick = 0.92 + 0.08 * Math.sin(Engine.time * flickSpeed + i * 1.7) + 0.03 * Math.cos(Engine.time * 4.9);
           var grad = ctx.createRadialGradient(screen.x, screen.y, 0, screen.x, screen.y, radius);
           var r = parseInt(l.color.slice(1,3),16), g = parseInt(l.color.slice(3,5),16), b = parseInt(l.color.slice(5,7),16);
-          grad.addColorStop(0, 'rgba('+r+','+g+','+b+',' + (0.24 * flick).toFixed(2) + ')');
-          grad.addColorStop(0.4, 'rgba('+r+','+g+','+b+',' + (0.07 * flick).toFixed(2) + ')');
+          grad.addColorStop(0, 'rgba('+r+','+g+','+b+',' + (0.24 * flick * lRev).toFixed(2) + ')');
+          grad.addColorStop(0.4, 'rgba('+r+','+g+','+b+',' + (0.07 * flick * lRev).toFixed(2) + ')');
           grad.addColorStop(1, 'rgba('+r+','+g+','+b+',0)');
           ctx.globalCompositeOperation = 'lighter';
           ctx.fillStyle = grad;
@@ -2201,13 +2556,15 @@
         for (var bi = 0; bi < MedinaBraziers.list.length; bi++) {
           var br = MedinaBraziers.list[bi];
           if (!br.lit && br.flare <= 0.1) continue;
+          var brRev = hasRev ? World.getPointReveal(br.pos.x, br.pos.z) : 1;
+          if (brRev <= 0.03) continue;
           var bScr = Vec3.create();
           if (Camera.worldToScreen(br.pos, bScr)) {
             var bRad = Math.max(18, Camera.projectSize(3.6 * (0.85 + br.flare * 0.35), bScr.w));
             var bFlick = 0.9 + 0.1 * Math.sin(Engine.time * 7.5 + bi * 2.1);
             var bGrad = ctx.createRadialGradient(bScr.x, bScr.y, 0, bScr.x, bScr.y, bRad);
-            bGrad.addColorStop(0, 'rgba(255, 198, 102, ' + (0.28 * bFlick).toFixed(2) + ')');
-            bGrad.addColorStop(0.45, 'rgba(235, 130, 52, ' + (0.10 * bFlick).toFixed(2) + ')');
+            bGrad.addColorStop(0, 'rgba(255, 198, 102, ' + (0.28 * bFlick * brRev).toFixed(2) + ')');
+            bGrad.addColorStop(0.45, 'rgba(235, 130, 52, ' + (0.10 * bFlick * brRev).toFixed(2) + ')');
             bGrad.addColorStop(1, 'rgba(235, 130, 52, 0)');
             ctx.globalCompositeOperation = 'lighter';
             ctx.fillStyle = bGrad;
@@ -2224,10 +2581,12 @@
         for (var fi = 0; fi < FountainJets.list.length; fi++) {
           var fj = FountainJets.list[fi];
           if (fj.surge <= 0.35) continue;
+          var fjRev = hasRev ? World.getPointReveal(fj.pos.x, fj.pos.z) : 1;
+          if (fjRev <= 0.03) continue;
           var fScr = Vec3.create();
           if (Camera.worldToScreen(fj.pos, fScr)) {
             var fRad = Math.max(16, Camera.projectSize(2.8 * fj.surge, fScr.w));
-            var fAlpha = clamp((fj.surge - 0.35) * 0.32, 0, 0.24);
+            var fAlpha = clamp((fj.surge - 0.35) * 0.32 * fjRev, 0, 0.24);
             var fGrad = ctx.createRadialGradient(fScr.x, fScr.y, 0, fScr.x, fScr.y, fRad);
             fGrad.addColorStop(0, 'rgba(130, 232, 224, ' + fAlpha.toFixed(2) + ')');
             fGrad.addColorStop(0.5, 'rgba(47, 184, 176, ' + (fAlpha * 0.35).toFixed(2) + ')');
@@ -3297,6 +3656,9 @@
     },
     renderSingleCan: function(ctx, c) {
       if (Math.abs(c.pos.z - Camera.eye.z) > 42) return;
+      var rev = (typeof World !== 'undefined' && World.getPointReveal) ? World.getPointReveal(c.pos.x, c.pos.z) : 1;
+      if (rev <= 0.08) return;
+      var revAlpha = clamp((rev - 0.08) / 0.24, 0, 1);
       var screen = Vec3.create();
       if (!Camera.worldToScreen(c.pos, screen)) return;
       var radius = Camera.projectSize(c.radius, screen.w);
@@ -3305,6 +3667,7 @@
 
       var rollShift = Math.sin(c.rollOffset) * radius * 0.3;
       ctx.save();
+      if (revAlpha < 0.99) ctx.globalAlpha = revAlpha;
       ctx.translate(screen.x + rollShift + c.wobble * 5, screen.y);
 
       ctx.fillStyle = 'rgba(4, 6, 14, 0.45)';
@@ -3450,6 +3813,9 @@
     },
     render: function(ctx, renderer) {
       if (!Camera) return;
+      var rev = (typeof World !== 'undefined' && World.getPointReveal) ? World.getPointReveal(this.pos.x, this.pos.z) : 1;
+      if (rev <= 0.02) return;
+      var revAlpha = clamp((rev - 0.02) / 0.18, 0, 1);
       var screen = Vec3.create();
       if (!Camera.worldToScreen(this.pos, screen)) return;
 
@@ -3472,6 +3838,7 @@
       if (!isFinite(approxW) || !isFinite(approxH) || approxW < 2 || approxH < 2) return;
 
       ctx.save();
+      if (revAlpha < 0.99) ctx.globalAlpha = revAlpha;
 
       // Window panes in 3D wall perspective
       var paneColor = this.state === 'LIT'
@@ -3666,6 +4033,9 @@
     },
     renderSingleBell: function(ctx, b, anchorWallX) {
       if (Math.abs(b.pos.z - Camera.eye.z) > 42) return;
+      var rev = (typeof World !== 'undefined' && World.getPointReveal) ? World.getPointReveal(b.pos.x, b.pos.z) : 1;
+      if (rev <= 0.08) return;
+      var revAlpha = clamp((rev - 0.08) / 0.24, 0, 1);
       var screen = Vec3.create();
       if (!Camera.worldToScreen(b.pos, screen)) return;
       var r = Camera.projectSize(b.radius, screen.w);
@@ -3678,6 +4048,7 @@
       if (Camera.worldToScreen(Vec3.create(anchorWallX, b.pos.y + b.radius * 1.18, b.pos.z), wallAnchor) &&
           Camera.worldToScreen(Vec3.create(b.pos.x, b.pos.y + b.radius * 1.18, b.pos.z), armTip)) {
         ctx.save();
+        if (revAlpha < 0.99) ctx.globalAlpha = revAlpha;
         ctx.strokeStyle = '#252936';
         ctx.lineWidth = Math.max(1.2, r * 0.14);
         ctx.lineCap = 'round';
@@ -3697,6 +4068,7 @@
       }
 
       ctx.save();
+      if (revAlpha < 0.99) ctx.globalAlpha = revAlpha;
       ctx.translate(screen.x, screen.y);
       ctx.rotate(b.swing);
 
@@ -3814,6 +4186,9 @@
     },
     render: function(ctx, renderer) {
       if (!Camera) return;
+      var rev = (typeof World !== 'undefined' && World.getPointReveal) ? World.getPointReveal(this.pos.x, this.pos.z) : 1;
+      if (rev <= 0.02) return;
+      var revAlpha = clamp((rev - 0.02) / 0.18, 0, 1);
       var worm = GameState.worm;
       var nearAlpha = 0;
       if (worm && worm.segments.length > 0 && this.state === 'HIDDEN') {
@@ -3834,8 +4209,8 @@
       ctx.save();
       ctx.translate(screen.x, screen.y);
 
-      var alpha = Math.max(this.revealProgress, nearAlpha);
-      if (this.pulseFlash > 0) alpha = Math.max(alpha, this.pulseFlash);
+      var alpha = Math.max(this.revealProgress, nearAlpha) * revAlpha;
+      if (this.pulseFlash > 0) alpha = Math.max(alpha, this.pulseFlash * revAlpha);
 
       // Golden ratio spiral (Fibonacci)
       ctx.strokeStyle = 'rgba(255,243,214,' + (alpha * 0.8) + ')';
@@ -3950,30 +4325,40 @@
     },
     render: function(ctx, renderer) {
       if (!Camera) return;
+      var hasRev = (typeof World !== 'undefined' && typeof World.getPointReveal === 'function');
 
-      // Subtle moonlit highlight along center of water channel
-      var shimmerPoly = {
-        points: [
-          Vec3.create(-CONFIG.WATER_WIDTH * 0.14, CONFIG.GROUND_Y + 0.025, CONFIG.WATER_CHANNEL_Z_START),
-          Vec3.create(CONFIG.WATER_WIDTH * 0.14, CONFIG.GROUND_Y + 0.025, CONFIG.WATER_CHANNEL_Z_START),
-          Vec3.create(CONFIG.WATER_WIDTH * 0.14, CONFIG.GROUND_Y + 0.025, CONFIG.WATER_CHANNEL_Z_END),
-          Vec3.create(-CONFIG.WATER_WIDTH * 0.14, CONFIG.GROUND_Y + 0.025, CONFIG.WATER_CHANNEL_Z_END)
-        ],
-        color: 'rgba(47, 184, 176, 0.18)'
-      };
-      var sPoly = renderer.projectPolygon(shimmerPoly.points, shimmerPoly.color, 0.025);
-      if (sPoly) sPoly.draw(ctx);
+      // Subtle moonlit highlight along center of water channel, sliced by section light
+      var stepW = 4;
+      for (var wz = CONFIG.WATER_CHANNEL_Z_START; wz < CONFIG.WATER_CHANNEL_Z_END - 0.001; wz += stepW) {
+        var wzn = Math.min(CONFIG.WATER_CHANNEL_Z_END, wz + stepW);
+        var wRev = hasRev ? World.getPointReveal(0, (wz + wzn) * 0.5) : 1;
+        if (wRev <= 0.02) continue;
+        var wAlpha = (0.18 * clamp((wRev - 0.02) / 0.22, 0, 1)).toFixed(3);
+        var shimmerPoly = {
+          points: [
+            Vec3.create(-CONFIG.WATER_WIDTH * 0.14, CONFIG.GROUND_Y + 0.025, wz),
+            Vec3.create(CONFIG.WATER_WIDTH * 0.14, CONFIG.GROUND_Y + 0.025, wz),
+            Vec3.create(CONFIG.WATER_WIDTH * 0.14, CONFIG.GROUND_Y + 0.025, wzn),
+            Vec3.create(-CONFIG.WATER_WIDTH * 0.14, CONFIG.GROUND_Y + 0.025, wzn)
+          ],
+          color: 'rgba(47, 184, 176, ' + wAlpha + ')'
+        };
+        var sPoly = renderer.projectPolygon(shimmerPoly.points, shimmerPoly.color, 0.025);
+        if (sPoly) sPoly.draw(ctx);
+      }
 
-      // Draw ripples
+      // Draw ripples (only in lit sections)
       for (var i = 0; i < this.ripples.length; i++) {
         var r = this.ripples[i];
+        var rRev = hasRev ? World.getPointReveal(r.x, r.z) : 1;
+        if (rRev <= 0.02) continue;
         var screen = Vec3.create();
         if (!Camera.worldToScreen(Vec3.create(r.x, CONFIG.GROUND_Y + 0.02, r.z), screen)) continue;
 
         var screenRadius = Camera.projectSize(r.radius * 0.5, screen.w);
         if (screenRadius < 1) continue;
 
-        var lifeRatio = r.life / 2;
+        var lifeRatio = (r.life / 2) * clamp((rRev - 0.02) / 0.18, 0, 1);
         ctx.strokeStyle = 'rgba(47, 184, 176,' + (r.intensity * lifeRatio * 0.5) + ')';
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -4153,8 +4538,11 @@
     },
     render: function(ctx, renderer) {
       if (!Camera) return;
+      var hasRev = (typeof World !== 'undefined' && typeof World.getPointReveal === 'function');
       for (var i = 0; i < this.list.length; i++) {
         var m = this.list[i];
+        var rev = hasRev ? World.getPointReveal(m.pos.x, m.pos.z) : 1;
+        if (rev <= 0.02) continue;
         var screen = Vec3.create();
         if (!Camera.worldToScreen(m.pos, screen)) continue;
 
@@ -4162,8 +4550,10 @@
         if (size < 1) continue;
 
         var wingSpread = Math.sin(m.flutterPhase) * 0.5 + 0.5;
+        var revAlpha = clamp((rev - 0.02) / 0.2, 0, 1);
 
         ctx.save();
+        if (revAlpha < 0.99) ctx.globalAlpha = revAlpha;
         ctx.translate(screen.x, screen.y);
         ctx.rotate(Math.atan2(m.velocity.z || 0.1, m.velocity.x || 0.1));
 
@@ -4347,15 +4737,19 @@
     },
     render: function(ctx, renderer) {
       if (!Camera) return;
+      var hasRev = (typeof World !== 'undefined' && typeof World.getPointReveal === 'function');
       for (var i = 0; i < this.list.length; i++) {
         var b = this.list[i];
+        var rev = hasRev ? World.getPointReveal(b.pos.x, b.pos.z) : 1;
+        if (rev <= 0.02) continue;
+        var revAlpha = clamp((rev - 0.02) / 0.2, 0, 1);
         var screen = Vec3.create();
         if (!Camera.worldToScreen(b.pos, screen)) continue;
 
         if (b.openProgress < 0.05) {
           var budR = Camera.projectSize(0.18, screen.w);
           if (budR >= 1) {
-            ctx.fillStyle = 'rgba(255,216,160,0.22)';
+            ctx.fillStyle = 'rgba(255,216,160,' + (0.22 * revAlpha).toFixed(3) + ')';
             ctx.beginPath();
             ctx.arc(screen.x, screen.y, budR, 0, TAU);
             ctx.fill();
@@ -4364,6 +4758,7 @@
           var size = Camera.projectSize(b.openProgress * 0.7, screen.w);
           if (size >= 1) {
             ctx.save();
+            if (revAlpha < 0.99) ctx.globalAlpha = revAlpha;
             ctx.translate(screen.x, screen.y);
 
             // Petals (golden angle arrangement)
@@ -4398,11 +4793,13 @@
         // Render luminous bloom particles / spores
         for (var k = 0; k < b.particles.length; k++) {
           var pt = b.particles[k];
+          var pRev = hasRev ? World.getPointReveal(pt.pos.x, pt.pos.z) : 1;
+          if (pRev <= 0.02) continue;
           var ptScreen = Vec3.create();
           if (!Camera.worldToScreen(pt.pos, ptScreen)) continue;
           var ptR = Camera.projectSize(pt.size, ptScreen.w);
           if (!isFinite(ptR) || ptR < 0.5) continue;
-          var alpha = clamp(pt.life / pt.maxLife, 0, 1);
+          var alpha = clamp(pt.life / pt.maxLife, 0, 1) * clamp((pRev - 0.02) / 0.2, 0, 1);
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
           ctx.fillStyle = 'rgba(255, 235, 170, ' + (alpha * 0.8).toFixed(2) + ')';
@@ -4499,9 +4896,12 @@
     },
     render: function(ctx, renderer) {
       if (!Camera) return;
+      var hasRev = (typeof World !== 'undefined' && typeof World.getPointReveal === 'function');
       for (var i = 0; i < this.list.length; i++) {
         var p = this.list[i];
         if (p.growth < 0.08) continue;
+        var rev = hasRev ? World.getPointReveal(p.baseX, p.baseZ) : 1;
+        if (rev <= 0.02) continue;
 
         var screen = Vec3.create();
         var basePos = Vec3.create(p.baseX, p.growth * p.height * 0.5, p.baseZ);
@@ -4511,6 +4911,8 @@
         if (height < 2) continue;
 
         ctx.save();
+        var revAlpha = clamp((rev - 0.02) / 0.2, 0, 1);
+        if (revAlpha < 0.99) ctx.globalAlpha = revAlpha;
         ctx.translate(screen.x, screen.y);
 
         // Stem
@@ -4592,15 +4994,18 @@
     },
     render: function(ctx, renderer) {
       if (!Camera) return;
+      var hasRev = (typeof World !== 'undefined' && typeof World.getPointReveal === 'function');
       for (var i = 0; i < this.entries.length; i++) {
         var e = this.entries[i];
         if (e.age > CONFIG.MEMORY_DURATION * 0.8) continue;
+        var rev = hasRev ? World.getPointReveal(e.x, e.z) : 1;
+        if (rev <= 0.02) continue;
 
         var screen = Vec3.create();
         if (!Camera.worldToScreen(Vec3.create(e.x, 0.1, e.z), screen)) continue;
 
         var fade = Math.max(0, 1 - e.age / CONFIG.MEMORY_DURATION);
-        var intensity = e.intensity * fade * 0.3;
+        var intensity = e.intensity * fade * 0.3 * clamp((rev - 0.02) / 0.2, 0, 1);
         if (intensity < CONFIG.MEMORY_VISIBILITY_THRESHOLD) continue;
 
         var radius = Camera.projectSize(1.2, screen.w);
@@ -4689,15 +5094,18 @@
     },
     render: function(ctx, renderer) {
       if (!Camera) return;
+      var hasRev = (typeof World !== 'undefined' && typeof World.getPointReveal === 'function');
       for (var i = 0; i < this.list.length; i++) {
         var g = this.list[i];
+        var rev = hasRev ? World.getPointReveal(g.pos.x, g.pos.z) : 1;
+        if (rev <= 0.02) continue;
         var screen = Vec3.create();
         if (!Camera.worldToScreen(g.pos, screen)) continue;
 
         var r = Camera.projectSize(CONFIG.PASSAGE_LIGHT_RADIUS * Math.max(0.25, g.activationProgress), screen.w);
         if (r < 1) continue;
 
-        var alpha = g.dormant ? 0.2 : 0.5 + g.activationProgress * 0.5;
+        var alpha = (g.dormant ? 0.2 : 0.5 + g.activationProgress * 0.5) * clamp((rev - 0.02) / 0.2, 0, 1);
 
         ctx.save();
         ctx.translate(screen.x, screen.y);
@@ -4814,14 +5222,18 @@
     },
     render: function(ctx, renderer) {
       if (!Camera) return;
+      var hasRev = (typeof World !== 'undefined' && typeof World.getPointReveal === 'function');
       for (var i = 0; i < this.list.length; i++) {
         var s = this.list[i];
+        var rev = hasRev ? World.getPointReveal(s.pos.x, s.pos.z) : 1;
+        if (rev <= 0.02) continue;
         var screen = Vec3.create();
         if (!Camera.worldToScreen(s.pos, screen)) continue;
         var size = Camera.projectSize(s.size, screen.w);
         if (!isFinite(size) || size < 1) continue;
         var lifeRatio = s.life / s.maxLife;
         ctx.save();
+        ctx.globalAlpha = clamp((rev - 0.02) / 0.2, 0, 1);
         ctx.globalCompositeOperation = 'lighter';
         var grad = ctx.createRadialGradient(screen.x, screen.y, 0, screen.x, screen.y, size * 2);
         grad.addColorStop(0, s.color + 'FF');
@@ -4913,16 +5325,19 @@
     },
     render: function(ctx, renderer) {
       if (!CONFIG.ENABLE_DUST || !Camera) return;
+      var hasRev = (typeof World !== 'undefined' && typeof World.getPointReveal === 'function');
       var fireflyMood = (typeof NewNightManager !== 'undefined' && NewNightManager.nightMood === 'Firefly Tide');
       for (var i = 0; i < this.list.length; i++) {
         var d = this.list[i];
+        var rev = hasRev ? World.getPointReveal(d.pos.x, d.pos.z) : 1;
+        if (rev <= 0.02) continue;
         var screen = Vec3.create();
         if (!Camera.worldToScreen(d.pos, screen)) continue;
         var r = Camera.projectSize(d.size * (fireflyMood ? 1.35 : 1), screen.w);
         if (!isFinite(r) || r < 0.5) continue;
-        var alpha = fireflyMood
+        var alpha = (fireflyMood
           ? 0.22 + d.glow * 0.55 + 0.14 * Math.sin(d.phase * 1.9)
-          : 0.12 + d.glow * 0.45 + 0.06 * Math.sin(d.phase);
+          : 0.12 + d.glow * 0.45 + 0.06 * Math.sin(d.phase)) * clamp((rev - 0.02) / 0.22, 0, 1);
         if (alpha <= 0.02) continue;
         ctx.fillStyle = (fireflyMood ? 'rgba(255, 222, 130, ' : 'rgba(255, 243, 214, ') + clamp(alpha, 0, 0.8).toFixed(2) + ')';
         ctx.beginPath();
@@ -5187,14 +5602,18 @@
     render: function(ctx, renderer) {
       if (!Camera || !Renderer) return;
       var tNow = Engine.time || 0;
+      var hasRev = (typeof World !== 'undefined' && typeof World.getPointReveal === 'function');
       for (var i = 0; i < this.list.length; i++) {
         var b = this.list[i];
         if (Math.abs(b.z - Camera.eye.z) > 29) continue;
+        var rev = hasRev ? World.getPointReveal(b.x, b.z) : 1;
+        if (rev <= 0.08) continue;
+        var revAlpha = clamp((rev - 0.08) / 0.24, 0, 1);
 
         var jitterX = b.vib > 0.02 ? Math.sin(tNow * 68 + i * 1.9) * b.vib * 0.024 : 0;
         var jitterZ = b.vib > 0.02 ? Math.cos(tNow * 61 + i * 2.3) * b.vib * 0.024 : 0;
         var glowAmt = clamp(Math.max(b.awaken * 0.75, b.vib, b.lift * 4), 0, 1);
-        var stoneCol = lerpColor(b.toneCol, '#8c724b', glowAmt * 0.65);
+        var stoneCol = lerpColor('#050814', lerpColor(b.toneCol, '#8c724b', glowAmt * 0.65), 0.25 + 0.75 * rev);
 
         if (b.kind === 'wallBrick') {
           var jut = b.lift * 0.75;
@@ -5208,7 +5627,7 @@
           var wProj = Renderer.projectPolygon(wQuad, stoneCol, 0, function(ctxB, pts) {
             if (!pts || pts.length < 3) return;
             ctxB.save();
-            ctxB.globalAlpha = 0.42 + glowAmt * 0.55;
+            ctxB.globalAlpha = (0.42 + glowAmt * 0.55) * revAlpha;
             ctxB.fillStyle = stoneCol;
             ctxB.beginPath(); ctxB.moveTo(pts[0].x, pts[0].y);
             for (var p = 1; p < pts.length; p++) ctxB.lineTo(pts[p].x, pts[p].y);
@@ -5240,7 +5659,7 @@
           var sbProj = Renderer.projectPolygon(sbQuad, stoneCol, 0, function(ctxSB, pts) {
             if (!pts || pts.length < 3) return;
             ctxSB.save();
-            ctxSB.globalAlpha = 0.44 + glowAmt * 0.52;
+            ctxSB.globalAlpha = (0.44 + glowAmt * 0.52) * revAlpha;
             ctxSB.fillStyle = stoneCol;
             ctxSB.beginPath(); ctxSB.moveTo(pts[0].x, pts[0].y);
             for (var p = 1; p < pts.length; p++) ctxSB.lineTo(pts[p].x, pts[p].y);
@@ -5268,8 +5687,8 @@
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
             var sg = ctx.createRadialGradient(seamScr.x, seamScr.y, 0, seamScr.x, seamScr.y, seamR);
-            sg.addColorStop(0, 'rgba(212, 168, 72, ' + (glowAmt * 0.32).toFixed(2) + ')');
-            sg.addColorStop(0.6, 'rgba(47, 184, 176, ' + (glowAmt * 0.12).toFixed(2) + ')');
+            sg.addColorStop(0, 'rgba(212, 168, 72, ' + (glowAmt * 0.32 * revAlpha).toFixed(2) + ')');
+            sg.addColorStop(0.6, 'rgba(47, 184, 176, ' + (glowAmt * 0.12 * revAlpha).toFixed(2) + ')');
             sg.addColorStop(1, 'rgba(212, 168, 72, 0)');
             ctx.fillStyle = sg;
             ctx.beginPath(); ctx.arc(seamScr.x, seamScr.y, seamR, 0, TAU); ctx.fill();
@@ -5284,7 +5703,17 @@
             Vec3.create(sx + hw, topY, sz + hd),
             Vec3.create(sx - hw, topY, sz + hd)
           ];
-          var sideProj = Renderer.projectPolygon(sideQuad, '#111622', 0);
+          var sideCol = lerpColor('#050814', '#111622', rev);
+          var sideProj = Renderer.projectPolygon(sideQuad, sideCol, 0, function(ctxSd, pts) {
+            if (!pts || pts.length < 3) return;
+            ctxSd.save();
+            if (revAlpha < 0.99) ctxSd.globalAlpha = revAlpha;
+            ctxSd.fillStyle = sideCol;
+            ctxSd.beginPath(); ctxSd.moveTo(pts[0].x, pts[0].y);
+            for (var p = 1; p < pts.length; p++) ctxSd.lineTo(pts[p].x, pts[p].y);
+            ctxSd.closePath(); ctxSd.fill();
+            ctxSd.restore();
+          });
           if (sideProj) sideProj.draw(ctx);
         }
 
@@ -5297,7 +5726,7 @@
         var topProj = Renderer.projectPolygon(topQuad, stoneCol, 0, function(ctxS, pts) {
           if (!pts || pts.length < 3) return;
           ctxS.save();
-          ctxS.globalAlpha = 0.42 + glowAmt * 0.56;
+          ctxS.globalAlpha = (0.42 + glowAmt * 0.56) * revAlpha;
           ctxS.fillStyle = stoneCol;
           ctxS.beginPath(); ctxS.moveTo(pts[0].x, pts[0].y);
           for (var p = 1; p < pts.length; p++) ctxS.lineTo(pts[p].x, pts[p].y);
@@ -5396,10 +5825,13 @@
     },
     render: function(ctx) {
       if (!Camera) return;
+      var hasRev = (typeof World !== 'undefined' && typeof World.getPointReveal === 'function');
       var worm = GameState.worm;
       var head = worm && worm.segments.length ? worm.segments[0].pos : null;
       for (var i = 0; i < this.list.length; i++) {
         var m = this.list[i];
+        var rev = hasRev ? World.getPointReveal(m.x, m.z) : 1;
+        if (rev <= 0.02) continue;
         var dist = head ? Math.hypot(head.x - m.x, head.z - m.z) : 99;
         var vis = m.lit ? 1 : Math.max(m.progress, dist < 8 ? (1 - dist / 8) * 0.25 : 0);
         if (vis <= 0.04) continue;
@@ -5409,6 +5841,8 @@
         if (!isFinite(sz) || sz < 4) continue;
 
         ctx.save();
+        var revAlpha = clamp((rev - 0.02) / 0.2, 0, 1);
+        if (revAlpha < 0.99) ctx.globalAlpha = revAlpha;
         ctx.translate(sCenter.x, sCenter.y);
         ctx.strokeStyle = m.lit ? m.color : 'rgba(255,243,214,' + clamp(vis * 0.85, 0.1, 0.85).toFixed(2) + ')';
         ctx.lineWidth = m.lit ? 2.4 : 1.5;
@@ -5581,15 +6015,20 @@
     },
     render: function(ctx) {
       if (!Camera) return;
+      var hasRev = (typeof World !== 'undefined' && typeof World.getPointReveal === 'function');
       for (var i = 0; i < this.list.length; i++) {
         var l = this.list[i];
+        var rev = hasRev ? World.getPointReveal(l.pos.x, l.pos.z) : 1;
+        if (rev <= 0.08) continue;
         var scr = Vec3.create();
         if (!Camera.worldToScreen(l.pos, scr)) continue;
         var r = Camera.projectSize(0.22, scr.w);
         if (!isFinite(r) || r < 1.2) continue;
         ctx.save();
-        ctx.fillStyle = l.lit ? CONFIG.WINDOW_LIT : '#282c3c';
-        ctx.strokeStyle = '#d4a848';
+        var revAlpha = clamp((rev - 0.08) / 0.24, 0, 1);
+        if (revAlpha < 0.99) ctx.globalAlpha = revAlpha;
+        ctx.fillStyle = l.lit ? CONFIG.WINDOW_LIT : lerpColor('#050814', '#282c3c', rev);
+        ctx.strokeStyle = l.lit ? '#d4a848' : lerpColor('#050814', '#6b5732', rev);
         ctx.lineWidth = Math.max(1, r * 0.16);
         ctx.beginPath();
         ctx.roundRect ? ctx.roundRect(scr.x - r * 0.7, scr.y - r, r * 1.4, r * 2, r * 0.35) : ctx.rect(scr.x - r * 0.7, scr.y - r, r * 1.4, r * 2);
@@ -5661,7 +6100,9 @@
     },
     render: function(ctx) {
       if (!Camera || (!this.locked && this.dissolve >= 1)) return;
-      var alpha = this.locked ? (0.42 + this.bumpFlash * 0.45) : (1 - this.dissolve) * 0.5;
+      var rev = (typeof World !== 'undefined' && World.getPointReveal) ? World.getPointReveal(this.pos.x, this.pos.z) : 1;
+      if (rev <= 0.02) return;
+      var alpha = (this.locked ? (0.42 + this.bumpFlash * 0.45) : (1 - this.dissolve) * 0.5) * clamp((rev - 0.02) / 0.2, 0, 1);
       var pL = Vec3.create(), pR = Vec3.create(), pTop = Vec3.create();
       if (!Camera.worldToScreen(Vec3.create(-1.8, 0.2, this.pos.z), pL) ||
           !Camera.worldToScreen(Vec3.create(1.8, 0.2, this.pos.z), pR) ||
@@ -5735,11 +6176,15 @@
     },
     render: function(ctx) {
       if (!this.unlocked || !Camera) return;
+      var rev = (typeof World !== 'undefined' && World.getPointReveal) ? World.getPointReveal(this.pos.x, this.pos.z) : 1;
+      if (rev <= 0.02) return;
       var scr = Vec3.create();
       if (!Camera.worldToScreen(this.pos, scr)) return;
       var r = Camera.projectSize(1.1, scr.w);
       if (!isFinite(r) || r < 2) return;
       ctx.save();
+      var revAlpha = clamp((rev - 0.02) / 0.2, 0, 1);
+      if (revAlpha < 0.99) ctx.globalAlpha = revAlpha;
       ctx.globalCompositeOperation = 'lighter';
       var grad = ctx.createRadialGradient(scr.x, scr.y, 0, scr.x, scr.y, r * 2.8);
       grad.addColorStop(0, 'rgba(255,243,214,0.65)');
@@ -5914,15 +6359,20 @@
     },
     render: function(ctx) {
       if (!Camera) return;
+      var hasRev = (typeof World !== 'undefined' && typeof World.getPointReveal === 'function');
       for (var i = 0; i < this.list.length; i++) {
         var b = this.list[i];
         if (Math.abs(b.pos.z - Camera.eye.z) > 42) continue;
+        var rev = hasRev ? World.getPointReveal(b.pos.x, b.pos.z) : 1;
+        if (rev <= 0.08) continue;
+        var revAlpha = clamp((rev - 0.08) / 0.24, 0, 1);
         var scr = Vec3.create();
         if (!Camera.worldToScreen(b.pos, scr)) continue;
         var r = Camera.projectSize(0.38, scr.w);
         if (!isFinite(r) || r < 1.5) continue;
 
         ctx.save();
+        if (revAlpha < 0.99) ctx.globalAlpha = revAlpha;
         ctx.translate(scr.x, scr.y);
 
         // Ground shadow
@@ -5985,7 +6435,7 @@
           var em = b.embers[e];
           var eScr = Vec3.create();
           if (!Camera.worldToScreen(em, eScr)) continue;
-          var eAlpha = clamp(em.life / em.maxLife, 0, 1);
+          var eAlpha = clamp(em.life / em.maxLife, 0, 1) * revAlpha;
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
           ctx.fillStyle = 'rgba(255, 195, 95, ' + (eAlpha * 0.85).toFixed(2) + ')';
@@ -6114,9 +6564,13 @@
     },
     render: function(ctx) {
       if (!Camera || !Renderer) return;
+      var hasRev = (typeof World !== 'undefined' && typeof World.getPointReveal === 'function');
       for (var i = 0; i < this.list.length; i++) {
         var d = this.list[i];
         if (Math.abs(d.pos.z - Camera.eye.z) > 40) continue;
+        var rev = hasRev ? World.getPointReveal(d.pos.x, d.pos.z) : 1;
+        if (rev <= 0.08) continue;
+        var revAlpha = clamp((rev - 0.08) / 0.24, 0, 1);
 
         // Warm interior threshold light spill across cobblestones when knocked
         if (d.spillGlow > 0.05) {
@@ -6136,11 +6590,11 @@
             var farY = pts.length >= 4 ? (pts[2].y + pts[3].y) * 0.5 : pts[2].y;
             if (isFinite(cx) && isFinite(cy) && isFinite(farX) && isFinite(farY)) {
               var sg = ctxSp.createLinearGradient(cx, cy, farX, farY);
-              sg.addColorStop(0, 'rgba(255, 206, 108, ' + (d.spillGlow * 0.34).toFixed(2) + ')');
+              sg.addColorStop(0, 'rgba(255, 206, 108, ' + (d.spillGlow * 0.34 * revAlpha).toFixed(2) + ')');
               sg.addColorStop(1, 'rgba(255, 185, 80, 0)');
               ctxSp.fillStyle = sg;
             } else {
-              ctxSp.fillStyle = 'rgba(255, 206, 108, ' + (d.spillGlow * 0.22).toFixed(2) + ')';
+              ctxSp.fillStyle = 'rgba(255, 206, 108, ' + (d.spillGlow * 0.22 * revAlpha).toFixed(2) + ')';
             }
             ctxSp.beginPath(); ctxSp.moveTo(pts[0].x, pts[0].y);
             for (var p = 1; p < pts.length; p++) ctxSp.lineTo(pts[p].x, pts[p].y);
@@ -6156,6 +6610,7 @@
         var r = Camera.projectSize(0.16, scr.w);
         if (!isFinite(r) || r < 1.4) continue;
         ctx.save();
+        if (revAlpha < 0.99) ctx.globalAlpha = revAlpha;
         ctx.translate(scr.x, scr.y);
         ctx.fillStyle = d.knocked ? '#f2dfb4' : '#9c7d44';
         ctx.beginPath(); ctx.arc(0, -r * 0.35, Math.max(1.8, r * 0.38), 0, TAU); ctx.fill();
@@ -6269,15 +6724,20 @@
     },
     render: function(ctx) {
       if (!Camera) return;
+      var hasRev = (typeof World !== 'undefined' && typeof World.getPointReveal === 'function');
       for (var i = 0; i < this.list.length; i++) {
         var f = this.list[i];
         if (Math.abs(f.pos.z - Camera.eye.z) > 42) continue;
+        var rev = hasRev ? World.getPointReveal(f.pos.x, f.pos.z) : 1;
+        if (rev <= 0.08) continue;
         var scr = Vec3.create();
         if (!Camera.worldToScreen(f.pos, scr)) continue;
         var r = Camera.projectSize(f.kind === 'shadirwan' ? 0.55 : 0.24, scr.w);
         if (!isFinite(r) || r < 1.2) continue;
 
         ctx.save();
+        var revAlpha = clamp((rev - 0.02) / 0.18, 0, 1);
+        if (revAlpha < 0.99) ctx.globalAlpha = revAlpha;
         if (f.kind === 'shadirwan') {
           // Carved octagonal marble fountain pedestal & upper chalice
           ctx.fillStyle = '#313a4f';
@@ -6314,6 +6774,1074 @@
   Objects.register('medinaBraziers', MedinaBraziers);
   Objects.register('doorKnockers', DoorKnockers);
   Objects.register('fountainJets', FountainJets);
+
+  /* ============================================================
+     MEDINA PUZZLE MECHANISMS — Atmospheric Environmental Puzzles
+     Inspired by The Witness, Chants of Sennaar, Myst, & The Talos Principle
+     ============================================================ */
+  var MedinaPuzzles = {
+    id: 'medinaPuzzles',
+    initialized: false,
+    puzzles: {
+      aqueduct: {
+        id: 'aqueduct',
+        name: 'Keystone Aqueduct & Sunken Sabil Grotto',
+        pos: Vec3.create(3.8, 0.4, -17.5),
+        grottoBounds: { minX: 3.1, maxX: 6.8, minZ: -20.2, maxZ: -14.8 },
+        keystonesRequired: 3,
+        keystonesAwakened: 0,
+        keystonesMap: {},
+        unlocked: false,
+        sluiceOpen: 0,
+        waterFlow: 0,
+        waterParticles: [],
+        grottoRevealed: 0,
+        gateRumbleTimer: 0,
+        glowPulse: 0
+      },
+      sabatBeam: {
+        id: 'sabatBeam',
+        name: 'Andalusian Chime Lock & Sabat Beam',
+        pos: Vec3.create(0, 3.8, 9.2),
+        lanternY: 3.8,
+        targetLanternY: 3.8,
+        unlocked: false,
+        recentChimes: [],
+        beamIntensity: 0,
+        mandalaAngle: 0,
+        mandalaGlow: 0,
+        lockFlash: 0
+      },
+      atelier: {
+        id: 'atelier',
+        name: "Mirrored Mashrabiya Lens & Alchemist's Atelier",
+        pos: Vec3.create(-3.4, 1.2, 0.5),
+        atelierBounds: { minX: -6.8, maxX: -3.0, minZ: -1.6, maxZ: 2.6 },
+        windowLit: false,
+        doorKnocked: false,
+        windowCharge: 0,
+        knockerCharge: 0,
+        unlocked: false,
+        reflectionBeam: 0,
+        rosetteAngle: 0,
+        rosetteSpeed: 0,
+        doorSlide: 0,
+        interiorGlow: 0,
+        clockworkTickCd: 0
+      },
+      astrolabe: {
+        id: 'astrolabe',
+        name: 'Shadirwan Astrolabe & Sunken Stone Bridge',
+        pos: Vec3.create(0, 0.05, 37.5),
+        nodes: [
+          { id: 'north', name: 'Al-Shamal (North)', x: 0,    z: 40.5, active: false, surge: 0, flash: 0 },
+          { id: 'south', name: 'Al-Janub (South)',  x: 0,    z: 34.5, active: false, surge: 0, flash: 0 },
+          { id: 'east',  name: 'Al-Sharq (East)',   x: 3.0,  z: 37.5, active: false, surge: 0, flash: 0 },
+          { id: 'west',  name: 'Al-Gharb (West)',   x: -3.0, z: 37.5, active: false, surge: 0, flash: 0 }
+        ],
+        steps: [
+          { x: 0, z: 34.8, lift: 0, w: 1.1, d: 0.8 },
+          { x: 0, z: 36.1, lift: 0, w: 1.2, d: 0.8 },
+          { x: 0, z: 37.5, lift: 0, w: 1.4, d: 0.9 },
+          { x: 0, z: 38.9, lift: 0, w: 1.2, d: 0.8 },
+          { x: 0, z: 40.2, lift: 0, w: 1.1, d: 0.8 }
+        ],
+        unlocked: false,
+        bridgeRise: 0,
+        concentricRipple: 0,
+        astrolabeRingAngle: 0,
+        waterFoam: []
+      }
+    },
+    conduits: [],
+    floatingSpores: [],
+
+    init: function() {
+      if (this.initialized) return;
+      this.initialized = true;
+      this.initConduits();
+      this.initSpores();
+      console.log('[MedinaPuzzles] Initialized 4 mystery puzzle mechanisms');
+    },
+
+    initConduits: function() {
+      // Runic energy conduit paths connecting triggers through wall/paver mortar seams to mechanisms
+      this.conduits = [
+        // 1. Upper alley wall & paver keystones to Aqueduct Sluice Arch
+        {
+          id: 'conduit_aqueduct_wall',
+          puzzle: 'aqueduct',
+          color: '#2fb8b0',
+          charge: 0,
+          pulses: [],
+          pts: [
+            Vec3.create(3.3, 1.8, -23.0),
+            Vec3.create(3.3, 0.9, -20.5),
+            Vec3.create(3.4, 0.3, -19.0),
+            Vec3.create(3.6, 1.4, -17.5)
+          ]
+        },
+        {
+          id: 'conduit_aqueduct_rim',
+          puzzle: 'aqueduct',
+          color: '#2fb8b0',
+          charge: 0,
+          pulses: [],
+          pts: [
+            Vec3.create(1.8, 0.04, -22.0),
+            Vec3.create(2.6, 0.04, -19.5),
+            Vec3.create(3.3, 0.04, -17.5)
+          ]
+        },
+        // 2. Central alley street bells to Sabat Arch apex
+        {
+          id: 'conduit_sabat_east',
+          puzzle: 'sabatBeam',
+          color: '#e8c872',
+          charge: 0,
+          pulses: [],
+          pts: [
+            Vec3.create(2.72, 2.38, -1.5),
+            Vec3.create(2.8, 3.4, 4.0),
+            Vec3.create(2.7, 3.8, 8.8),
+            Vec3.create(0.0, 3.9, 9.2)
+          ]
+        },
+        {
+          id: 'conduit_sabat_west',
+          puzzle: 'sabatBeam',
+          color: '#e8c872',
+          charge: 0,
+          pulses: [],
+          pts: [
+            Vec3.create(-2.72, 2.42, 12.2),
+            Vec3.create(-2.6, 3.4, 10.5),
+            Vec3.create(0.0, 3.9, 9.2)
+          ]
+        },
+        // 3. Mashrabiya Window across street to Alchemist's Atelier portal
+        {
+          id: 'conduit_atelier_cross',
+          puzzle: 'atelier',
+          color: '#82e8e0',
+          charge: 0,
+          pulses: [],
+          pts: [
+            Vec3.create(2.4, 1.4, 0.0),
+            Vec3.create(1.5, 0.03, 0.1),
+            Vec3.create(-1.5, 0.03, 0.3),
+            Vec3.create(-3.2, 1.2, 0.5)
+          ]
+        },
+        // 4. Courtyard fountain cardinal ring conduits
+        {
+          id: 'conduit_astrolabe_ring',
+          puzzle: 'astrolabe',
+          color: '#2fb8b0',
+          charge: 0,
+          pulses: [],
+          pts: [
+            Vec3.create(0, 0.04, 34.5),
+            Vec3.create(3.0, 0.04, 37.5),
+            Vec3.create(0, 0.04, 40.5),
+            Vec3.create(-3.0, 0.04, 37.5),
+            Vec3.create(0, 0.04, 34.5)
+          ]
+        }
+      ];
+    },
+
+    initSpores: function() {
+      this.floatingSpores = [];
+      var rng = (typeof createRNG === 'function') ? createRNG(0x5904E01) : Math.random;
+      for (var i = 0; i < 28; i++) {
+        this.floatingSpores.push({
+          x: (rng() - 0.5) * 8.0,
+          y: 0.3 + rng() * 2.8,
+          z: -25 + rng() * 68,
+          vx: (rng() - 0.5) * 0.12,
+          vy: 0.05 + rng() * 0.14,
+          vz: (rng() - 0.5) * 0.12,
+          r: 0.04 + rng() * 0.06,
+          hue: rng() < 0.5 ? '#82e8e0' : '#ffe8a0',
+          phase: rng() * TAU
+        });
+      }
+    },
+
+    reset: function() {
+      // 1. Reset Aqueduct
+      var aq = this.puzzles.aqueduct;
+      aq.keystonesAwakened = 0;
+      aq.keystonesMap = {};
+      aq.unlocked = false;
+      aq.sluiceOpen = 0;
+      aq.waterFlow = 0;
+      aq.waterParticles = [];
+      aq.grottoRevealed = 0;
+      aq.gateRumbleTimer = 0;
+      aq.glowPulse = 0;
+
+      // 2. Reset Sabat Beam
+      var sb = this.puzzles.sabatBeam;
+      sb.unlocked = false;
+      sb.lanternY = 3.8;
+      sb.targetLanternY = 3.8;
+      sb.recentChimes = [];
+      sb.beamIntensity = 0;
+      sb.mandalaAngle = 0;
+      sb.mandalaGlow = 0;
+      sb.lockFlash = 0;
+
+      // 3. Reset Atelier
+      var at = this.puzzles.atelier;
+      at.windowLit = false;
+      at.doorKnocked = false;
+      at.windowCharge = 0;
+      at.knockerCharge = 0;
+      at.unlocked = false;
+      at.reflectionBeam = 0;
+      at.rosetteAngle = 0;
+      at.rosetteSpeed = 0;
+      at.doorSlide = 0;
+      at.interiorGlow = 0;
+      at.clockworkTickCd = 0;
+
+      // 4. Reset Astrolabe
+      var as = this.puzzles.astrolabe;
+      as.unlocked = false;
+      as.bridgeRise = 0;
+      as.concentricRipple = 0;
+      as.astrolabeRingAngle = 0;
+      as.waterFoam = [];
+      for (var n = 0; n < as.nodes.length; n++) {
+        as.nodes[n].active = false;
+        as.nodes[n].surge = 0;
+        as.nodes[n].flash = 0;
+      }
+      for (var s = 0; s < as.steps.length; s++) {
+        as.steps[s].lift = 0;
+      }
+
+      this.initConduits();
+      this.initSpores();
+    },
+
+    sendConduitPulse: function(conduitId, speed) {
+      for (var i = 0; i < this.conduits.length; i++) {
+        var c = this.conduits[i];
+        if (c.id === conduitId || !conduitId) {
+          c.pulses.push({ t: 0, speed: speed || 1.4 });
+          c.charge = 1.0;
+        }
+      }
+    },
+
+    // --- PUZZLE 1: KEYSTONE AQUEDUCT ---
+    onKeystoneTriggered: function(keystoneId, pos) {
+      var aq = this.puzzles.aqueduct;
+      if (aq.unlocked) return;
+      if (!aq.keystonesMap[keystoneId]) {
+        aq.keystonesMap[keystoneId] = true;
+        aq.keystonesAwakened++;
+        this.sendConduitPulse('conduit_aqueduct_wall', 1.8);
+        this.sendConduitPulse('conduit_aqueduct_rim', 1.6);
+        if (typeof triggerHaptic === 'function') triggerHaptic([12, 18]);
+        if (typeof Audio !== 'undefined' && Audio.playTone) {
+          Audio.playTone(293.66 + aq.keystonesAwakened * 73, 0.55, 'triangle', 0.12);
+        }
+        if (typeof Sparks !== 'undefined' && Sparks.spawn && pos) {
+          Sparks.spawn(pos.x, pos.z, 3, 1.4);
+        }
+      }
+      if (aq.keystonesAwakened >= aq.keystonesRequired && !aq.unlocked) {
+        this.unlockAqueduct();
+      }
+    },
+
+    unlockAqueduct: function() {
+      var aq = this.puzzles.aqueduct;
+      if (aq.unlocked) return;
+      aq.unlocked = true;
+      aq.gateRumbleTimer = 2.5;
+      if (typeof triggerHaptic === 'function') triggerHaptic([20, 30, 40, 20]);
+      if (typeof Audio !== 'undefined' && Audio.playTone) {
+        Audio.playTone(196.00, 1.6, 'triangle', 0.18);
+        Audio.playTone(293.66, 1.4, 'sine', 0.14, 0.2);
+        Audio.playTone(440.00, 1.6, 'sine', 0.12, 0.4);
+        Audio.playTone(587.33, 2.0, 'sine', 0.10, 0.6);
+      }
+      if (typeof Sparks !== 'undefined' && Sparks.spawn) {
+        Sparks.spawn(aq.pos.x, aq.pos.z, 14, 2.8);
+      }
+      if (typeof DiscoveryManager !== 'undefined' && DiscoveryManager.recordAwakening) {
+        DiscoveryManager.recordAwakening('puzzle_aqueduct_unsealed', 'keystoneAqueduct', {
+          position: { x: aq.pos.x, z: aq.pos.z }
+        });
+      }
+    },
+
+    // --- PUZZLE 2: ANDALUSIAN CHIME LOCK ---
+    onBellChime: function(bellId, freq) {
+      var sb = this.puzzles.sabatBeam;
+      var now = (typeof Engine !== 'undefined') ? (Engine.time || 0) : 0;
+      sb.recentChimes.push({ bellId: bellId, freq: freq || 440, time: now });
+      sb.recentChimes = sb.recentChimes.filter(function(ch) { return now - ch.time < 6.0; });
+
+      this.sendConduitPulse('conduit_sabat_east', 1.6);
+      this.sendConduitPulse('conduit_sabat_west', 1.6);
+
+      // Check if 2 or more distinct bells chimed in resonance
+      var uniqueBells = {};
+      for (var i = 0; i < sb.recentChimes.length; i++) {
+        uniqueBells[sb.recentChimes[i].bellId] = true;
+      }
+      var count = Object.keys(uniqueBells).length;
+      if (count >= 2 && !sb.unlocked) {
+        this.unlockSabatBeam();
+      }
+    },
+
+    unlockSabatBeam: function() {
+      var sb = this.puzzles.sabatBeam;
+      if (sb.unlocked) return;
+      sb.unlocked = true;
+      sb.targetLanternY = 2.4;
+      sb.lockFlash = 1.0;
+      if (typeof triggerHaptic === 'function') triggerHaptic([25, 25, 35]);
+      if (typeof Audio !== 'undefined') {
+        if (Audio.playCityChime) {
+          Audio.playCityChime(587.33, 0.14);
+          Audio.playCityChime(783.99, 0.12);
+        }
+        if (Audio.playTone) {
+          Audio.playTone(392.00, 2.5, 'sine', 0.15, 0.1);
+          Audio.playTone(523.25, 2.5, 'sine', 0.12, 0.2);
+        }
+      }
+      if (typeof Sparks !== 'undefined' && Sparks.spawn) {
+        Sparks.spawn(sb.pos.x, sb.pos.z, 12, 2.5);
+      }
+      if (typeof DiscoveryManager !== 'undefined' && DiscoveryManager.recordCelebration) {
+        DiscoveryManager.recordCelebration('puzzle_sabat_beam_aligned', 'sabatBeam', {
+          position: { x: sb.pos.x, z: sb.pos.z }
+        });
+      }
+    },
+
+    // --- PUZZLE 3: MIRRORED MASHRABIYA & ALCHEMIST'S ATELIER ---
+    triggerReflectionCharge: function(src, strength) {
+      var at = this.puzzles.atelier;
+      if (src === 'window') {
+        at.windowLit = true;
+        at.windowCharge = Math.min(1, at.windowCharge + (strength || 0.8));
+      } else if (src === 'knocker') {
+        at.doorKnocked = true;
+        at.knockerCharge = Math.min(1, at.knockerCharge + (strength || 0.8));
+      }
+      this.sendConduitPulse('conduit_atelier_cross', 2.2);
+      if (at.windowCharge > 0.3 && at.knockerCharge > 0.3 && !at.unlocked) {
+        this.unlockAtelier();
+      }
+    },
+
+    unlockAtelier: function() {
+      var at = this.puzzles.atelier;
+      if (at.unlocked) return;
+      at.unlocked = true;
+      at.rosetteSpeed = 10.5;
+      if (typeof triggerHaptic === 'function') triggerHaptic([15, 30, 45]);
+      if (typeof Audio !== 'undefined' && Audio.playTone) {
+        Audio.playTone(880.00, 0.45, 'triangle', 0.10);
+        Audio.playTone(1174.66, 0.65, 'sine', 0.08, 0.1);
+        Audio.playTone(220.00, 1.8, 'triangle', 0.15, 0.15);
+      }
+      if (typeof Sparks !== 'undefined' && Sparks.spawn) {
+        Sparks.spawn(at.pos.x, at.pos.z, 10, 2.2);
+      }
+      if (typeof DiscoveryManager !== 'undefined' && DiscoveryManager.recordUnraveling) {
+        DiscoveryManager.recordUnraveling('puzzle_atelier_unlocked', 'alchemistAtelier', {
+          position: { x: at.pos.x, z: at.pos.z }
+        });
+      }
+    },
+
+    // --- PUZZLE 4: SHADIRWAN ASTROLABE & SUNKEN STONE BRIDGE ---
+    onAstrolabeNodeTriggered: function(nodeId) {
+      var as = this.puzzles.astrolabe;
+      var activeCount = 0;
+      for (var i = 0; i < as.nodes.length; i++) {
+        var nd = as.nodes[i];
+        if (nd.id === nodeId) {
+          nd.active = true;
+          nd.surge = 1.0;
+          nd.flash = 1.0;
+          if (typeof Audio !== 'undefined' && Audio.playTone) {
+            Audio.playTone(432 + i * 54, 0.8, 'sine', 0.11);
+          }
+          if (typeof Sparks !== 'undefined' && Sparks.spawn) {
+            Sparks.spawn(nd.x, nd.z, 4, 1.5);
+          }
+        }
+        if (nd.active) activeCount++;
+      }
+      this.sendConduitPulse('conduit_astrolabe_ring', 1.8);
+      if (activeCount >= 2 && !as.unlocked) {
+        this.unlockAstrolabe();
+      }
+    },
+
+    unlockAstrolabe: function() {
+      var as = this.puzzles.astrolabe;
+      if (as.unlocked) return;
+      as.unlocked = true;
+      if (typeof triggerHaptic === 'function') triggerHaptic([20, 30, 40]);
+      if (typeof Audio !== 'undefined' && Audio.playTone) {
+        Audio.playTone(432.00, 2.0, 'sine', 0.16);
+        Audio.playTone(648.00, 2.2, 'sine', 0.14, 0.25);
+        Audio.playTone(864.00, 2.5, 'sine', 0.10, 0.5);
+      }
+      if (typeof Sparks !== 'undefined' && Sparks.spawn) {
+        Sparks.spawn(as.pos.x, as.pos.z, 16, 3.2);
+      }
+      if (typeof DiscoveryManager !== 'undefined' && DiscoveryManager.recordAwakening) {
+        DiscoveryManager.recordAwakening('puzzle_astrolabe_raised', 'shadirwanAstrolabe', {
+          position: { x: as.pos.x, z: as.pos.z }
+        });
+      }
+    },
+
+    onResonance: function(event) {
+      if (!event || event.type !== 'PULSE' || !event.data || !event.data.pos) return;
+      var p = event.data.pos;
+      var str = (event.data.strength !== undefined) ? event.data.strength : 0.8;
+
+      // 1. Aqueduct keystones resonance
+      var dAq = Math.hypot(p.x - this.puzzles.aqueduct.pos.x, p.z - this.puzzles.aqueduct.pos.z);
+      if (p.z <= -14 && p.z >= -26 && (dAq < 12.0 || str >= 0.35)) {
+        this.onKeystoneTriggered('keystone_resonance_' + Math.floor(Math.abs(p.z)), p);
+      }
+
+      // 2. Andalusian Chime resonance
+      var dSabat = Math.hypot(p.x - this.puzzles.sabatBeam.pos.x, p.z - this.puzzles.sabatBeam.pos.z);
+      if (dSabat < 12.0) {
+        if (typeof Bell !== 'undefined') {
+          if (Bell.awakened) this.onBellChime('main_bell', 440);
+          if (Bell.extras) {
+            for (var bi = 0; bi < Bell.extras.length; bi++) {
+              if (Bell.extras[bi].awakened) this.onBellChime(Bell.extras[bi].id, Bell.extras[bi].freq);
+            }
+          }
+        }
+      }
+
+      // 3. Mashrabiya & Atelier resonance
+      var dWin = Math.hypot(p.x - 2.4, p.z - 0.0);
+      var dDoor = Math.hypot(p.x - (-3.2), p.z - 0.5);
+      if (dWin < 8.0) this.triggerReflectionCharge('window', str);
+      if (dDoor < 8.0) this.triggerReflectionCharge('knocker', str);
+
+      // 4. Shadirwan Astrolabe resonance
+      var dBasin = Math.hypot(p.x - 0, p.z - 37.5);
+      if (dBasin < 9.5) {
+        for (var ni = 0; ni < this.puzzles.astrolabe.nodes.length; ni++) {
+          var nd = this.puzzles.astrolabe.nodes[ni];
+          var dNode = Math.hypot(p.x - nd.x, p.z - nd.z);
+          if (dNode < 7.5) this.onAstrolabeNodeTriggered(nd.id);
+        }
+      }
+    },
+
+    update: function(dt) {
+      var worm = (typeof GameState !== 'undefined') ? GameState.worm : null;
+      var head = (worm && worm.segments && worm.segments.length > 0) ? worm.segments[0].pos : null;
+      var speed = worm ? (worm.glideSpeed || 0) : 0;
+
+      // Update Conduits
+      for (var ci = 0; ci < this.conduits.length; ci++) {
+        var c = this.conduits[ci];
+        if (c.charge > 0) c.charge = Math.max(0, c.charge - dt * 0.45);
+        for (var pi = c.pulses.length - 1; pi >= 0; pi--) {
+          var pls = c.pulses[pi];
+          pls.t += dt * pls.speed;
+          if (pls.t >= 1.0) c.pulses.splice(pi, 1);
+        }
+      }
+
+      // Update Spores
+      for (var si = 0; si < this.floatingSpores.length; si++) {
+        var sp = this.floatingSpores[si];
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.z += sp.vz * dt;
+        sp.phase += dt * 1.8;
+        if (sp.y > 3.6) { sp.y = 0.2; sp.x = (Math.random() - 0.5) * 6.5; }
+        if (head) {
+          var dH = Math.hypot(head.x - sp.x, head.z - sp.z);
+          if (dH < 2.0) { sp.vx += (sp.x - head.x) * dt * 0.6; }
+        }
+      }
+
+      // 1. Aqueduct State Update
+      var aq = this.puzzles.aqueduct;
+      if (!aq.unlocked && typeof LivingBricks !== 'undefined' && LivingBricks.list) {
+        for (var bi = 0; bi < LivingBricks.list.length; bi++) {
+          var lb = LivingBricks.list[bi];
+          if (lb.z <= -14 && lb.z >= -26 && lb.awaken >= 0.45) {
+            this.onKeystoneTriggered(lb.id, { x: lb.x, z: lb.z });
+          }
+        }
+      }
+      if (aq.unlocked) {
+        aq.sluiceOpen = Math.min(1, aq.sluiceOpen + dt * 0.95);
+        aq.waterFlow = Math.min(1, aq.waterFlow + dt * 1.25);
+        aq.grottoRevealed = Math.min(1, aq.grottoRevealed + dt * 0.85);
+        aq.glowPulse = (aq.glowPulse + dt * 2.2) % TAU;
+
+        // Cascade water droplets from sluice into sabil basin
+        if (aq.waterFlow > 0.2 && aq.waterParticles.length < 32) {
+          aq.waterParticles.push({
+            x: 3.55 + (Math.random() - 0.5) * 0.45,
+            y: 1.85,
+            z: -17.5 + (Math.random() - 0.5) * 0.35,
+            vx: (Math.random() - 0.5) * 0.25,
+            vy: -1.8 - Math.random() * 0.8,
+            vz: (Math.random() - 0.5) * 0.25,
+            life: 0.85
+          });
+        }
+      }
+      for (var wp = aq.waterParticles.length - 1; wp >= 0; wp--) {
+        var wdrop = aq.waterParticles[wp];
+        wdrop.life -= dt;
+        wdrop.y += wdrop.vy * dt;
+        wdrop.x += wdrop.vx * dt;
+        wdrop.z += wdrop.vz * dt;
+        if (wdrop.life <= 0 || wdrop.y <= 0.05) aq.waterParticles.splice(wp, 1);
+      }
+
+      // 2. Sabat Beam State Update
+      var sb = this.puzzles.sabatBeam;
+      if (!sb.unlocked && typeof Bell !== 'undefined') {
+        var awakeBells = (Bell.awakened ? 1 : 0) + (Bell.awakenedExtrasCount ? Bell.awakenedExtrasCount() : 0);
+        if (awakeBells >= 2) this.unlockSabatBeam();
+      }
+      if (sb.unlocked) {
+        sb.lanternY += (sb.targetLanternY - sb.lanternY) * Math.min(1, dt * 2.2);
+        sb.beamIntensity = Math.min(1, sb.beamIntensity + dt * 0.9);
+        sb.mandalaGlow = Math.min(1, sb.mandalaGlow + dt * 1.1);
+        sb.mandalaAngle += dt * 0.42;
+        if (sb.lockFlash > 0) sb.lockFlash = Math.max(0, sb.lockFlash - dt * 2.0);
+      }
+
+      // 3. Atelier State Update
+      var at = this.puzzles.atelier;
+      if (!at.unlocked) {
+        if (typeof InteractiveWindow !== 'undefined' && InteractiveWindow.state === 'LIT') {
+          at.windowLit = true;
+          at.windowCharge = Math.min(1, at.windowCharge + dt * 0.35);
+        }
+        if (typeof DoorKnockers !== 'undefined' && DoorKnockers.list && DoorKnockers.list.length > 1) {
+          if (DoorKnockers.list[1].knocked) {
+            at.doorKnocked = true;
+            at.knockerCharge = Math.min(1, at.knockerCharge + dt * 0.45);
+          }
+        }
+        if (at.windowCharge > 0.4 && at.knockerCharge > 0.4) {
+          this.unlockAtelier();
+        }
+      }
+      if (at.unlocked) {
+        at.rosetteAngle += at.rosetteSpeed * dt;
+        at.rosetteSpeed = Math.max(0.4, at.rosetteSpeed - dt * 2.2);
+        at.doorSlide = Math.min(1, at.doorSlide + dt * 1.4);
+        at.interiorGlow = Math.min(1, at.interiorGlow + dt * 1.5);
+        at.reflectionBeam = Math.min(1, at.reflectionBeam + dt * 1.2);
+      }
+
+      // 4. Astrolabe State Update
+      var as = this.puzzles.astrolabe;
+      if (!as.unlocked && typeof FountainJets !== 'undefined' && FountainJets.list) {
+        if (FountainJets.list[0] && FountainJets.list[0].awakened) {
+          this.onAstrolabeNodeTriggered('north');
+          this.onAstrolabeNodeTriggered('south');
+        }
+      }
+      // Check head stepping on astrolabe nodes
+      if (head && !as.unlocked) {
+        for (var ni = 0; ni < as.nodes.length; ni++) {
+          var an = as.nodes[ni];
+          var distN = Math.hypot(head.x - an.x, head.z - an.z);
+          if (distN < 2.0 && speed > 0.3) {
+            this.onAstrolabeNodeTriggered(an.id);
+          }
+        }
+      }
+      for (var ani = 0; ani < as.nodes.length; ani++) {
+        var node = as.nodes[ani];
+        if (node.surge > 0) node.surge = Math.max(0, node.surge - dt * 0.8);
+        if (node.flash > 0) node.flash = Math.max(0, node.flash - dt * 2.5);
+      }
+      if (as.unlocked) {
+        as.bridgeRise = Math.min(1, as.bridgeRise + dt * 1.15);
+        as.concentricRipple = (as.concentricRipple + dt * 1.4) % 1.0;
+        as.astrolabeRingAngle += dt * 0.35;
+        for (var sti = 0; sti < as.steps.length; sti++) {
+          as.steps[sti].lift = as.bridgeRise * 0.28;
+        }
+      }
+    },
+
+    getPointLight: function(x, z, headZ) {
+      var light = 0;
+      var nearMaxZ = 20;
+
+      // 1. Sunken Grotto Light
+      var aq = this.puzzles.aqueduct;
+      if (aq.grottoRevealed > 0.05 && Math.abs(aq.pos.z - headZ) <= nearMaxZ) {
+        var gb = aq.grottoBounds;
+        if (x >= gb.minX && x <= gb.maxX && z >= gb.minZ && z <= gb.maxZ) {
+          light = Math.max(light, 0.78 * aq.grottoRevealed);
+        } else {
+          var dSluice = Math.hypot(x - aq.pos.x, z - aq.pos.z);
+          if (dSluice < 4.8) {
+            light = Math.max(light, (1 - dSluice / 4.8) * 0.48 * aq.grottoRevealed);
+          }
+        }
+      }
+
+      // 2. Sabat God Ray Light
+      var sb = this.puzzles.sabatBeam;
+      if (sb.beamIntensity > 0.05 && Math.abs(sb.pos.z - headZ) <= nearMaxZ) {
+        var dBeam = Math.hypot(x - 0, z - 9.2);
+        if (dBeam < 3.2) {
+          light = Math.max(light, (1 - dBeam / 3.2) * 0.82 * sb.beamIntensity);
+        }
+      }
+
+      // 3. Alchemist Atelier Light
+      var at = this.puzzles.atelier;
+      if (at.interiorGlow > 0.05 && Math.abs(at.pos.z - headZ) <= nearMaxZ) {
+        var ab = at.atelierBounds;
+        if (x >= ab.minX && x <= ab.maxX && z >= ab.minZ && z <= ab.maxZ) {
+          light = Math.max(light, 0.82 * at.interiorGlow);
+        } else {
+          var dPort = Math.hypot(x - at.pos.x, z - at.pos.z);
+          if (dPort < 4.2) {
+            light = Math.max(light, (1 - dPort / 4.2) * 0.52 * at.interiorGlow);
+          }
+        }
+      }
+
+      // 4. Astrolabe Bridge Light
+      var as = this.puzzles.astrolabe;
+      if (as.bridgeRise > 0.05 && Math.abs(as.pos.z - headZ) <= nearMaxZ) {
+        if (Math.abs(x) < 1.8 && z >= 34.2 && z <= 40.8) {
+          light = Math.max(light, 0.72 * as.bridgeRise);
+        }
+      }
+
+      return clamp(light, 0, 1);
+    },
+
+    render: function(ctx, renderer) {
+      if (!Camera || !ctx) return;
+      var hasRev = (typeof World !== 'undefined' && typeof World.getPointReveal === 'function');
+
+      // 1. Draw Energy Conduits
+      for (var ci = 0; ci < this.conduits.length; ci++) {
+        var c = this.conduits[ci];
+        var midZ = c.pts[0].z;
+        if (Math.abs(midZ - Camera.eye.z) > 42) continue;
+        var rev = hasRev ? World.getPointReveal(c.pts[0].x, midZ) : 1;
+        if (rev <= 0.04) continue;
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        var screenPts = [];
+        for (var p = 0; p < c.pts.length; p++) {
+          var scr = Vec3.create();
+          if (Camera.worldToScreen(c.pts[p], scr)) screenPts.push(scr);
+        }
+
+        if (screenPts.length >= 2) {
+          // Base dormant mortar groove
+          ctx.strokeStyle = 'rgba(25, 34, 52, ' + (0.35 * rev).toFixed(2) + ')';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(screenPts[0].x, screenPts[0].y);
+          for (var sp = 1; sp < screenPts.length; sp++) ctx.lineTo(screenPts[sp].x, screenPts[sp].y);
+          ctx.stroke();
+
+          // Charged runic glow line
+          if (c.charge > 0.05) {
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.strokeStyle = c.color;
+            ctx.globalAlpha = clamp(c.charge * rev * 0.75, 0, 0.9);
+            ctx.lineWidth = 2.4;
+            ctx.stroke();
+
+            // Runic travelling sparks
+            for (var pi = 0; pi < c.pulses.length; pi++) {
+              var prog = c.pulses[pi].t;
+              var segIndex = Math.min(screenPts.length - 2, Math.floor(prog * (screenPts.length - 1)));
+              var subT = (prog * (screenPts.length - 1)) - segIndex;
+              var p0 = screenPts[segIndex];
+              var p1 = screenPts[segIndex + 1];
+              var sparkX = p0.x + (p1.x - p0.x) * subT;
+              var sparkY = p0.y + (p1.y - p0.y) * subT;
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath();
+              ctx.arc(sparkX, sparkY, 3.2, 0, TAU);
+              ctx.fill();
+            }
+          }
+        }
+        ctx.restore();
+      }
+
+      // 2. Draw Sunken Sabil Grotto & Aqueduct
+      var aq = this.puzzles.aqueduct;
+      if (Math.abs(aq.pos.z - Camera.eye.z) <= 42) {
+        var aqRev = hasRev ? World.getPointReveal(aq.pos.x, aq.pos.z) : 1;
+        if (aqRev > 0.03) {
+          var archScr = Vec3.create();
+          if (Camera.worldToScreen(aq.pos, archScr)) {
+            var rArch = Camera.projectSize(1.8, archScr.w);
+            ctx.save();
+            ctx.globalAlpha = clamp((aqRev - 0.02) / 0.18, 0, 1);
+
+            // Carved Horseshoe Arch Portal & Sluice Slab
+            ctx.fillStyle = aq.unlocked ? '#1b2234' : '#141824';
+            ctx.strokeStyle = aq.unlocked ? 'rgba(47, 184, 176, 0.75)' : 'rgba(120, 140, 180, 0.45)';
+            ctx.lineWidth = Math.max(1.8, rArch * 0.12);
+            ctx.beginPath();
+            ctx.arc(archScr.x, archScr.y - rArch * 0.6, rArch * 0.85, Math.PI, 0);
+            ctx.lineTo(archScr.x + rArch * 0.85, archScr.y + rArch * 0.8);
+            ctx.lineTo(archScr.x - rArch * 0.85, archScr.y + rArch * 0.8);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Portcullis bars (dissolve/raise as sluiceOpen increases)
+            if (aq.sluiceOpen < 0.95) {
+              var barAlpha = (1 - aq.sluiceOpen) * 0.85;
+              ctx.strokeStyle = 'rgba(180, 160, 120, ' + barAlpha.toFixed(2) + ')';
+              ctx.lineWidth = 1.6;
+              var barCount = 5;
+              for (var b = -2; b <= 2; b++) {
+                var bx = archScr.x + (b / 3) * (rArch * 0.7);
+                ctx.beginPath();
+                ctx.moveTo(bx, archScr.y - rArch * 0.4);
+                ctx.lineTo(bx, archScr.y + rArch * 0.8 - aq.sluiceOpen * rArch * 1.1);
+                ctx.stroke();
+              }
+            }
+
+            // Grotto Interior Shimmer & Sacred Lotus Lily
+            if (aq.grottoRevealed > 0.08) {
+              ctx.globalCompositeOperation = 'lighter';
+              var gRad = rArch * (1.1 + Math.sin(aq.glowPulse) * 0.12);
+              var gGrad = ctx.createRadialGradient(archScr.x, archScr.y + rArch * 0.2, 0, archScr.x, archScr.y + rArch * 0.2, gRad);
+              gGrad.addColorStop(0, 'rgba(47, 184, 176, ' + (aq.grottoRevealed * 0.42).toFixed(2) + ')');
+              gGrad.addColorStop(0.6, 'rgba(31, 224, 208, ' + (aq.grottoRevealed * 0.14).toFixed(2) + ')');
+              gGrad.addColorStop(1, 'rgba(31, 224, 208, 0)');
+              ctx.fillStyle = gGrad;
+              ctx.beginPath();
+              ctx.arc(archScr.x, archScr.y + rArch * 0.2, gRad, 0, TAU);
+              ctx.fill();
+
+              // Sacred Glowing Lotus Petals
+              ctx.fillStyle = 'rgba(255, 243, 214, ' + (aq.grottoRevealed * 0.85).toFixed(2) + ')';
+              ctx.beginPath();
+              ctx.arc(archScr.x, archScr.y + rArch * 0.25, Math.max(2.2, rArch * 0.22), 0, TAU);
+              ctx.fill();
+            }
+
+            // Cascading Water Drops
+            ctx.fillStyle = 'rgba(130, 232, 224, 0.75)';
+            for (var wp = 0; wp < aq.waterParticles.length; wp++) {
+              var wpart = aq.waterParticles[wp];
+              var pScr = Vec3.create();
+              if (Camera.worldToScreen(wpart, pScr)) {
+                ctx.beginPath();
+                ctx.arc(pScr.x, pScr.y, Math.max(1.2, rArch * 0.06), 0, TAU);
+                ctx.fill();
+              }
+            }
+            ctx.restore();
+          }
+        }
+      }
+
+      // 3. Draw Andalusian Chime Lock & Volumetric Sabat Light Beam
+      var sb = this.puzzles.sabatBeam;
+      if (Math.abs(sb.pos.z - Camera.eye.z) <= 42) {
+        var sbRev = hasRev ? World.getPointReveal(sb.pos.x, sb.pos.z) : 1;
+        if (sbRev > 0.03) {
+          ctx.save();
+          var sbAlpha = clamp((sbRev - 0.02) / 0.18, 0, 1);
+          ctx.globalAlpha = sbAlpha;
+
+          // Pierced Brass Sabat Lantern
+          var lanternPos = Vec3.create(sb.pos.x, sb.lanternY, sb.pos.z);
+          var lScr = Vec3.create();
+          if (Camera.worldToScreen(lanternPos, lScr)) {
+            var lSize = Camera.projectSize(0.38, lScr.w);
+
+            // Suspension brass counterweight chain
+            var vaultTop = Vec3.create(sb.pos.x, 4.2, sb.pos.z);
+            var vScr = Vec3.create();
+            if (Camera.worldToScreen(vaultTop, vScr)) {
+              ctx.strokeStyle = 'rgba(212, 168, 72, 0.65)';
+              ctx.lineWidth = 1.2;
+              ctx.beginPath();
+              ctx.moveTo(vScr.x, vScr.y);
+              ctx.lineTo(lScr.x, lScr.y - lSize * 0.6);
+              ctx.stroke();
+            }
+
+            // Lantern Hexagonal Brass Body
+            ctx.fillStyle = sb.unlocked ? '#e8c872' : '#8c6b28';
+            ctx.beginPath();
+            ctx.arc(lScr.x, lScr.y, Math.max(2.4, lSize * 0.65), 0, TAU);
+            ctx.fill();
+            ctx.strokeStyle = '#fff0c4';
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          }
+
+          // Volumetric God Ray / Crepuscular Beam
+          if (sb.beamIntensity > 0.08) {
+            var floorPos = Vec3.create(sb.pos.x, CONFIG.GROUND_Y + 0.02, sb.pos.z);
+            var fScr = Vec3.create();
+            if (Camera.worldToScreen(floorPos, fScr) && Camera.worldToScreen(lanternPos, lScr)) {
+              var beamW = Camera.projectSize(1.6, fScr.w);
+              ctx.globalCompositeOperation = 'lighter';
+
+              // Angled crepuscular light cone
+              var beamGrad = ctx.createLinearGradient(lScr.x, lScr.y, fScr.x, fScr.y);
+              beamGrad.addColorStop(0, 'rgba(255, 232, 140, ' + (0.45 * sb.beamIntensity * sbAlpha).toFixed(2) + ')');
+              beamGrad.addColorStop(0.5, 'rgba(235, 185, 80, ' + (0.22 * sb.beamIntensity * sbAlpha).toFixed(2) + ')');
+              beamGrad.addColorStop(1, 'rgba(212, 168, 72, 0)');
+              ctx.fillStyle = beamGrad;
+              ctx.beginPath();
+              ctx.moveTo(lScr.x - 4, lScr.y);
+              ctx.lineTo(lScr.x + 4, lScr.y);
+              ctx.lineTo(fScr.x + beamW, fScr.y);
+              ctx.lineTo(fScr.x - beamW, fScr.y);
+              ctx.closePath();
+              ctx.fill();
+
+              // Projected Zellij 8-Pointed Star Mandala on cobblestones
+              if (sb.mandalaGlow > 0.1) {
+                ctx.save();
+                ctx.translate(fScr.x, fScr.y);
+                ctx.rotate(sb.mandalaAngle);
+                ctx.strokeStyle = 'rgba(255, 243, 214, ' + (0.65 * sb.mandalaGlow * sbAlpha).toFixed(2) + ')';
+                ctx.lineWidth = 1.5;
+                var mR = beamW * 0.75;
+                ctx.beginPath();
+                ctx.rect(-mR * 0.7, -mR * 0.7, mR * 1.4, mR * 1.4);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.rotate(Math.PI / 4);
+                ctx.rect(-mR * 0.7, -mR * 0.7, mR * 1.4, mR * 1.4);
+                ctx.stroke();
+                ctx.restore();
+              }
+            }
+          }
+          ctx.restore();
+        }
+      }
+
+      // 4. Draw Mashrabiya Lens & Alchemist's Atelier
+      var at = this.puzzles.atelier;
+      if (Math.abs(at.pos.z - Camera.eye.z) <= 42) {
+        var atRev = hasRev ? World.getPointReveal(at.pos.x, at.pos.z) : 1;
+        if (atRev > 0.03) {
+          ctx.save();
+          var atAlpha = clamp((atRev - 0.02) / 0.18, 0, 1);
+          ctx.globalAlpha = atAlpha;
+
+          // Cross-street reflection light beam
+          if (at.reflectionBeam > 0.08) {
+            var winPos = Vec3.create(2.4, 1.4, 0.0);
+            var doorPos = Vec3.create(-3.2, 1.4, 0.5);
+            var wScr = Vec3.create(), dScr = Vec3.create();
+            if (Camera.worldToScreen(winPos, wScr) && Camera.worldToScreen(doorPos, dScr)) {
+              ctx.globalCompositeOperation = 'lighter';
+              ctx.strokeStyle = 'rgba(130, 232, 224, ' + (0.55 * at.reflectionBeam * atAlpha).toFixed(2) + ')';
+              ctx.lineWidth = 2.4;
+              ctx.beginPath();
+              ctx.moveTo(wScr.x, wScr.y);
+              ctx.lineTo(dScr.x, dScr.y);
+              ctx.stroke();
+            }
+          }
+
+          // Rotating Brass Star Rosette Gear above Cedar Door
+          var rosettePos = Vec3.create(-3.3, 2.3, 0.5);
+          var rScr = Vec3.create();
+          if (Camera.worldToScreen(rosettePos, rScr)) {
+            var rSize = Camera.projectSize(0.32, rScr.w);
+            ctx.save();
+            ctx.translate(rScr.x, rScr.y);
+            ctx.rotate(at.rosetteAngle);
+            ctx.strokeStyle = at.unlocked ? '#ffe082' : '#a08040';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            for (var spk = 0; spk < 12; spk++) {
+              var aSpk = (spk / 12) * TAU;
+              ctx.moveTo(0, 0);
+              ctx.lineTo(Math.cos(aSpk) * rSize, Math.sin(aSpk) * rSize);
+            }
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0, 0, rSize * 0.45, 0, TAU);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Sliding Cedar Double Doors
+          var doorCenter = Vec3.create(-3.3, 1.0, 0.5);
+          var dcScr = Vec3.create();
+          if (Camera.worldToScreen(doorCenter, dcScr)) {
+            var dW = Camera.projectSize(1.2, dcScr.w);
+            var dH = Camera.projectSize(1.8, dcScr.w);
+            var slideOff = at.doorSlide * dW * 0.45;
+
+            // Interior warm alchemical glow behind the doors
+            if (at.interiorGlow > 0.08) {
+              ctx.globalCompositeOperation = 'lighter';
+              var intGrad = ctx.createRadialGradient(dcScr.x, dcScr.y, 0, dcScr.x, dcScr.y, dW * 1.4);
+              intGrad.addColorStop(0, 'rgba(255, 198, 92, ' + (0.55 * at.interiorGlow * atAlpha).toFixed(2) + ')');
+              intGrad.addColorStop(0.6, 'rgba(196, 120, 48, ' + (0.25 * at.interiorGlow * atAlpha).toFixed(2) + ')');
+              intGrad.addColorStop(1, 'rgba(196, 120, 48, 0)');
+              ctx.fillStyle = intGrad;
+              ctx.fillRect(dcScr.x - dW * 0.6, dcScr.y - dH * 0.6, dW * 1.2, dH * 1.2);
+            }
+
+            // Left and right cedar door leaves sliding apart
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.fillStyle = '#3a2717';
+            ctx.strokeStyle = '#5c4128';
+            ctx.lineWidth = 1.4;
+            // Left leaf
+            ctx.fillRect(dcScr.x - dW * 0.5 - slideOff, dcScr.y - dH * 0.5, dW * 0.48, dH);
+            ctx.strokeRect(dcScr.x - dW * 0.5 - slideOff, dcScr.y - dH * 0.5, dW * 0.48, dH);
+            // Right leaf
+            ctx.fillRect(dcScr.x + 2 + slideOff, dcScr.y - dH * 0.5, dW * 0.48, dH);
+            ctx.strokeRect(dcScr.x + 2 + slideOff, dcScr.y - dH * 0.5, dW * 0.48, dH);
+          }
+          ctx.restore();
+        }
+      }
+
+      // 5. Draw Shadirwan Astrolabe & Sunken Stone Bridge
+      var as = this.puzzles.astrolabe;
+      if (Math.abs(as.pos.z - Camera.eye.z) <= 42) {
+        var asRev = hasRev ? World.getPointReveal(as.pos.x, as.pos.z) : 1;
+        if (asRev > 0.03) {
+          ctx.save();
+          var asAlpha = clamp((asRev - 0.02) / 0.18, 0, 1);
+          ctx.globalAlpha = asAlpha;
+
+          // 4 Cardinal Astrolabe Rim Nodes
+          for (var ni = 0; ni < as.nodes.length; ni++) {
+            var nd = as.nodes[ni];
+            var nScr = Vec3.create();
+            if (Camera.worldToScreen(Vec3.create(nd.x, CONFIG.GROUND_Y + 0.03, nd.z), nScr)) {
+              var nRad = Camera.projectSize(0.35, nScr.w);
+              ctx.fillStyle = nd.active ? '#2fb8b0' : '#222c3e';
+              ctx.strokeStyle = nd.active ? '#82e8e0' : 'rgba(212, 168, 72, 0.45)';
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.arc(nScr.x, nScr.y, Math.max(2.5, nRad * 0.8), 0, TAU);
+              ctx.fill();
+              ctx.stroke();
+
+              if (nd.surge > 0.1) {
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.strokeStyle = 'rgba(130, 232, 224, ' + (nd.surge * 0.65).toFixed(2) + ')';
+                ctx.beginPath();
+                ctx.arc(nScr.x, nScr.y, nRad * (1 + (1 - nd.surge) * 1.5), 0, TAU);
+                ctx.stroke();
+              }
+            }
+          }
+
+          // Concentric Golden Astrolabe Ripples in basin water
+          var fontScr = Vec3.create();
+          if (Camera.worldToScreen(Vec3.create(0, CONFIG.GROUND_Y + 0.02, 37.5), fontScr)) {
+            var bR = Camera.projectSize(2.8, fontScr.w);
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.strokeStyle = 'rgba(212, 168, 72, ' + (0.35 * asAlpha).toFixed(2) + ')';
+            ctx.lineWidth = 1.2;
+            for (var rRing = 1; rRing <= 3; rRing++) {
+              var ripT = (as.concentricRipple + rRing * 0.33) % 1.0;
+              ctx.beginPath();
+              ctx.ellipse(fontScr.x, fontScr.y, bR * ripT, bR * 0.42 * ripT, 0, 0, TAU);
+              ctx.stroke();
+            }
+          }
+
+          // 5 Elevated Carved Stone Bridge Steps
+          if (as.bridgeRise > 0.05) {
+            for (var st = 0; st < as.steps.length; st++) {
+              var step = as.steps[st];
+              var stepY = CONFIG.GROUND_Y - 0.22 + step.lift;
+              var stScr = Vec3.create();
+              if (Camera.worldToScreen(Vec3.create(step.x, stepY, step.z), stScr)) {
+                var sW = Camera.projectSize(step.w, stScr.w);
+                var sD = Camera.projectSize(step.d, stScr.w);
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.fillStyle = '#2d374d';
+                ctx.strokeStyle = 'rgba(130, 232, 224, 0.75)';
+                ctx.lineWidth = 1.4;
+                ctx.beginPath();
+                ctx.ellipse(stScr.x, stScr.y, sW * 0.5, sD * 0.32, 0, 0, TAU);
+                ctx.fill();
+                ctx.stroke();
+
+                // Luminous blooming water lily alongside step
+                ctx.fillStyle = 'rgba(255, 243, 214, 0.85)';
+                ctx.beginPath();
+                ctx.arc(stScr.x - sW * 0.42, stScr.y, Math.max(1.5, sW * 0.12), 0, TAU);
+                ctx.arc(stScr.x + sW * 0.42, stScr.y, Math.max(1.5, sW * 0.12), 0, TAU);
+                ctx.fill();
+              }
+            }
+          }
+          ctx.restore();
+        }
+      }
+
+      // 6. Draw Ambient Mysterious Floating Spores
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (var spi = 0; spi < this.floatingSpores.length; spi++) {
+        var sp = this.floatingSpores[spi];
+        if (Math.abs(sp.z - Camera.eye.z) > 38) continue;
+        var sRev = hasRev ? World.getPointReveal(sp.x, sp.z) : 1;
+        if (sRev <= 0.05) continue;
+        var spScr = Vec3.create();
+        if (Camera.worldToScreen(sp, spScr)) {
+          var pulseGlow = 0.5 + 0.5 * Math.sin(sp.phase);
+          ctx.fillStyle = sp.hue;
+          ctx.globalAlpha = clamp(sRev * pulseGlow * 0.65, 0, 0.85);
+          ctx.beginPath();
+          ctx.arc(spScr.x, spScr.y, Math.max(1.2, Camera.projectSize(sp.r, spScr.w)), 0, TAU);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+  };
+
+  Objects.register('medinaPuzzles', MedinaPuzzles);
 
   /* ============================================================
      RESONANCE CONNECTIONS — Extended Chain
@@ -7220,6 +8748,7 @@
       if (typeof MedinaBraziers !== 'undefined') MedinaBraziers.reset();
       if (typeof DoorKnockers !== 'undefined') DoorKnockers.reset();
       if (typeof FountainJets !== 'undefined') FountainJets.reset();
+      if (typeof MedinaPuzzles !== 'undefined') MedinaPuzzles.reset();
       if (document.body && document.body.dataset) document.body.dataset.state = 'playing';
 
       // Apply variation to world
@@ -7234,6 +8763,7 @@
       Camera.updateMatrices();
 
       Worm.init();
+      if (typeof World !== 'undefined' && World.resetAwakening) World.resetAwakening();
 
       console.log('[NewNightManager] New night started, seed:', this.seed, 'mood:', this.nightMood);
     },
@@ -8251,6 +9781,7 @@
     if (typeof MedinaBraziers !== 'undefined') MedinaBraziers.reset();
     if (typeof DoorKnockers !== 'undefined') DoorKnockers.reset();
     if (typeof FountainJets !== 'undefined') FountainJets.reset();
+    if (typeof MedinaPuzzles !== 'undefined') MedinaPuzzles.reset();
     if (Resonance.reset) Resonance.reset();
     DiscoveryManager.init(); EndingManager.init(); NightArtwork.init(); ShareManager.init(); NewNightManager.init();
     if (typeof LivingBricks !== 'undefined') LivingBricks.reset();
@@ -8262,6 +9793,7 @@
     Camera.shakeAmp = 0;
     Camera.updateMatrices();
     Worm.init();
+    if (typeof World !== 'undefined' && World.resetAwakening) World.resetAwakening();
     // Resync renderer
     Renderer.resize();
     console.log('[Engine] Full reset complete');
@@ -8278,16 +9810,18 @@
     // Expose test hooks after Capacitor bridge is ready
     window.onWormPulse = onWormPulse;
     window.onResonanceEvent = onResonanceEvent;
+    window.MedinaPuzzles = MedinaPuzzles;
 
     GameState.init();
     var lastLoopTime = performance.now();
     function loop(now) {
       recordInit('loopScheduled');
+      if (!Engine.paused) {
+        var dt = Math.min(Math.max(0.001, (now - lastLoopTime) / 1000), CONFIG.MAX_DT);
+        lastLoopTime = now;
+        GameState.update(dt);
+      }
       requestAnimationFrame(loop);
-      if (Engine.paused) return;
-      var dt = Math.min(Math.max(0.001, (now - lastLoopTime) / 1000), CONFIG.MAX_DT);
-      lastLoopTime = now;
-      GameState.update(dt);
     }
     requestAnimationFrame(loop);
     recordInit('resizeListener');
