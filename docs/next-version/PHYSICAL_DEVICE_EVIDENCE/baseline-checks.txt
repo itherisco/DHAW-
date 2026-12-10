@@ -1,0 +1,32 @@
+Baseline checks (2026-12-09, /home/bss/Work/DHAW-, next-version/living-medina-p0 @ c6e7d66)
+
+Repository state (preserved, not cleaned):
+ M eslint.config.mjs   (minimal lint-globals fix made during this validation so existing lint command can pass; see note below)
+ M index.html
+ M test-harness.js
+ M test-runner.js
+ M www/index.html
+ ?? docs/next-version/COURTYARD_THAT_LISTENS_* (pre-existing untracked reports/evidence)
+ ?? docs/next-version/PHYSICAL_DEVICE_EVIDENCE/ (this validation)
+
+Source sync:
+- index.html and www/index.html SHA256 identical: ba705f33e232d3237434fd4539bc98cf03dc0af8b577171f6895756a5390690f
+- diff -q index.html www/index.html => SYNC_OK
+- build-equivalent copy (`node -e "fs.copyFileSync('index.html','www/index.html')"`) OK
+- `node ./node_modules/@capacitor/cli/bin/capacitor sync android` => OK (Sync finished in 0.286s)
+
+Automated tests:
+- Command: /usr/bin/node test-runner.js
+- Result: PASS 140/140 (existing+new courtyard suite)
+
+Lint:
+- Command: /usr/bin/node ./node_modules/eslint/bin/eslint.js server.js test-harness.js test-runner.js
+- Initial result: FAIL (exit 1). 136 no-undef errors in test-harness.js for Courtyard That Listens test globals (Resonance/WaterChannel/CourtyardFountain/ListeningWall/HiddenSymbol/MetalCan/InteractiveWindow/Bell/GameState/Input) not declared in eslint.config.mjs.
+- Minimal safe fix (no gameplay/source change): added those readonly globals to eslint.config.mjs test-harness globals.
+- Re-run result: PASS (exit 0).
+- Tests after fix: PASS 140/140.
+
+Environment notes:
+- Node v26.12.0 (/home/bss/.local/share/mise/shims/node). npm/npx mise shims present but npm shim unusable in shell per prior reports; node/direct binaries used.
+- Android SDK: /home/bss/android-sdk (build-tools 36.0.0 present). Java: /home/bss/.local/share/mise/installs/java/21.0.13.1+2.0.LTS.
+- Existing stale debug APK present: android/app/build/outputs/apk/debug/app-debug.apk (Dec 8 21:16, 4.6M, SHA256 56cdb67f48b02c934772addaca9841848f7dfadafbb16a750e43f224f7e43e6b, versionCode 1 versionName 1.0). Not rebuilt/installed during this blocked session.

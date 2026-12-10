@@ -1,0 +1,7 @@
+    versionCode=1 minSdk=26 targetSdk=36
+    versionName=1.0
+    lastUpdateTime=2026-12-09 00:50:30
+    signatures=PackageSignatures{b95b932 version:2, signatures:[fa9fbb1f], past signatures:[]}
+    pkgFlags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ALLOW_BACKUP ]
+      firstInstallTime=2026-12-05 18:03:54
+      firstInstallTime=2026-12-05 18:03:54

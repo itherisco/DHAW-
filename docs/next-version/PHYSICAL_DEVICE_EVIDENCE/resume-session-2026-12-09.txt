@@ -1,0 +1,43 @@
+Resume physical-device validation session (2026-12-09 18:54+01:00)
+Repo: /home/bss/Work/DHAW-
+Branch: next-version/living-medina-p0
+HEAD: c6e7d66a583bd849f099658256406a3cb8779908
+
+Pre-checks:
+- git status --short preserved (dirty pre-existing): M docs/next-version/PHYSICAL_DEVICE_OBJECT_INTERACTION_MATRIX.md, M eslint.config.mjs, M index.html, M test-harness.js, M test-runner.js, M www/index.html + untracked docs/evidence.
+- eslint.config.mjs diff (validation-only, pre-existing from earlier validation): added readonly globals for courtyard test harness (Resonance, WaterChannel, CourtyardFountain, ListeningWall, HiddenSymbol, MetalCan, InteractiveWindow, Bell, GameState, Input). No gameplay/source/test behavior change.
+- APK hash verified: 0af6f99e70754590132fa2049fc1361f5960fada241e311cfc55f12c7e77bfb2  android/app/build/outputs/apk/debug/app-debug.apk (matches expected).
+
+Device connection:
+- adb devices -l initially showed only emulator-5554.
+- SM-P610 mDNS advertised: 192.168.100.12:38927 and 192.168.100.12:39633 (name=SM-P610).
+- adb connect 192.168.100.12:38927 => connection refused.
+- adb connect 192.168.100.12:39633 => connected.
+- Physical device confirmed (no emulator used for validation):
+  model=SM-P610, brand=samsung, device=gta4xlwifi
+  Android release=13, SDK=33
+  Physical size=1200x2000, density=240
+
+Install (no uninstall/clear/downgrade/wipe):
+- Preinstall package: com.dhaw.game versionCode=1 versionName=1.0 minSdk=26 targetSdk=36 firstInstallTime=2026-12-05 18:03:54 lastUpdateTime=2026-12-09 00:50:30 signature=fa9fbb1f (debuggable).
+- adb install -r android/app/build/outputs/apk/debug/app-debug.apk => Success (install-r.txt).
+- Postinstall package: same package/version/signature, firstInstallTime preserved 2026-12-05 18:03:54, lastUpdateTime=2026-12-09 18:57:29.
+- Installed base.apk pulled and byte-identical to built APK (same SHA256 0af6f99e70754590132fa2049fc1361f5960fada241e311cfc55f12c7e77bfb2); internal index.html SHA256 ba705f33e232d3237434fd4539bc98cf03dc0af8b577171f6895756a5390690f.
+
+Launch:
+- adb logcat cleared, then adb shell am start -W -n com.dhaw.game/.MainActivity => Status ok, LaunchState COLD, TotalTime 2131ms (launch.txt).
+- dumpsys confirms topResumedActivity com.dhaw.game/.MainActivity.
+- Logcat: DiscoveryManager initialized, SaveManager "No save data found", ShareManager native sharing available, NewNightManager initialized, [Dhaw Engine] Booting... Stage 3. No FATAL/AndroidRuntime crash from Dhaw.
+
+Observed anomaly (no physical touch input performed by tester/automation):
+- Logcat shows automatic events shortly after boot: lantern_lit discoveries, "[Worm] Secret spiral activated!" (18:59:19.761), then PULSE from worm and discovery cascade (moth_approached, plant_grown, bell_rung, water_memory, water_activated, wall_listened, WALL_LISTEN from listeningWall, triple_echo, symbol_revealed, gate_unsealed) within ~18ms window; later additional pulses including PULSE from courtyardFountain. Also "Blocked call to navigator.vibrate..." (vibrate blocked before user tap). This means app state mutated without natural user touch input; physical gameplay validation cannot be considered clean from this launch.
+- Screenshots captured: launch-initial.png, after-launch-auto-events.png, current-screen.png (all different hashes).
+
+Perf snapshot (idle/after auto-events, not gameplay benchmark):
+- gfxinfo framestats: Total frames rendered 25860, Janky 82.09%, 50th 36ms, 90th 69ms, 95th 73ms, 99th 85ms, 99th GPU 4950ms (needs interpretation; captured after unattended run).
+- meminfo: TOTAL PSS ~220-251MB range across snapshots, TOTAL RSS ~270-336MB.
+- battery: level 25%, temp 27.5C.
+
+Blocker:
+- Physical touch gameplay cannot be performed by this agent without ADB input injection/state manipulation, which is disallowed by instructions. User must perform natural touch interactions while agent captures evidence.
+- Additionally, auto-triggered events on launch confound clean validation; needs investigation before trusting gameplay state.

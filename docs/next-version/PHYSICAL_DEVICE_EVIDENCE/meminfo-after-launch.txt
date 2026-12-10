@@ -1,0 +1,40 @@
+Applications Memory Usage (in Kilobytes):
+Uptime: 193067504 Realtime: 316927331
+
+** MEMINFO in pid 18063 [com.dhaw.game] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap    15808    15756        0     8377    16792    34340    31532     2807
+  Dalvik Heap     5907     5880        0      212     6492    10643     4499     6144
+ Dalvik Other    10637     2040        0      120    19408                           
+        Stack     1012     1012        0      940     1020                           
+       Ashmem     5146      176        0        0    10564                           
+    Other dev       24       16        4        0      376                           
+     .so mmap    21239      612    17556      135    48868                           
+    .jar mmap     4859        0      812        0    39232                           
+    .apk mmap    30476      140    12692      364    51260                           
+    .ttf mmap      552        0      468        0      636                           
+    .dex mmap     1406     1340        0     8684     2132                           
+    .oat mmap       54        0        0        0     1784                           
+    .art mmap     4833     4172        0     6100    13344                           
+   Other mmap     1127       96      380        0     2452                           
+   EGL mtrack     9523     9523        0        0     9523                           
+    GL mtrack   105364   105364        0        0   105364                           
+ Other mtrack        3        3        0        0        3                           
+      Unknown     6234     6164       56     1733     6592                           
+        TOTAL   250869   152294    31968    26665   335842    44983    36031     8951
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    10052                          19836
+         Native Heap:    15756                          16792
+                Code:    33624                         161108
+               Stack:     1012                           1020
+            Graphics:   114887                         114887
+       Private Other:     8931
+              System:    66607
+             Unknown:                                   22199
+ 
+           TOTAL PSS:   250869            TOTAL RSS:   335842       TOTAL SWAP PSS:    26665

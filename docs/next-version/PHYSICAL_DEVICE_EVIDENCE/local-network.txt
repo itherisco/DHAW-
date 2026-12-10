@@ -1,0 +1,13 @@
+==adb-usb==
+Bus 001 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub
+Bus 001 Device 002: ID 8087:0024 Intel Corp. Integrated Rate Matching Hub
+Bus 001 Device 004: ID 5986:02d2 Bison Electronics Inc. ThinkPad Integrated Camera
+Bus 001 Device 006: ID 03f0:094a HP, Inc Optical Mouse [672662-001]
+Bus 002 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub
+Bus 003 Device 001: ID 1d6b:0002 Linux Foundation 2.0 root hub
+Bus 003 Device 002: ID 8087:0024 Intel Corp. Integrated Rate Matching Hub
+Bus 004 Device 001: ID 1d6b:0003 Linux Foundation 3.0 root hub
+==ip-neigh==
+192.168.100.1 dev wlp3s0 lladdr c4:12:ec:b2:87:6c REACHABLE 
+192.168.100.12 dev wlp3s0 lladdr 3a:42:00:f9:12:3c DELAY 
+fe80::1 dev wlp3s0 lladdr c4:12:ec:b2:87:6c router STALE 

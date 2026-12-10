@@ -1,0 +1,20 @@
+==mem==
+  Native Heap     8292     8268        0    15817     9224    34436    31498     2937
+  Dalvik Heap     6099     5992        0     1795     6956    10644     4500     6144
+   EGL mtrack     9523     9523        0        0     9523                           
+    GL mtrack   106512   106512        0        0   106512                           
+      Unknown     4810     4800        0     2901     5164                           
+         Native Heap:     8268                           9224
+             Unknown:                                   13263
+           TOTAL PSS:   208490            TOTAL RSS:   256722       TOTAL SWAP PSS:    37464
+==gfx==
+Total frames rendered: 43113
+Janky frames: 36543 (84.76%)
+Janky frames (legacy): 36619 (84.94%)
+50th percentile: 36ms
+90th percentile: 69ms
+95th percentile: 73ms
+99th percentile: 85ms
+50th gpu percentile: 20ms
+90th gpu percentile: 4950ms
+95th gpu percentile: 4950ms

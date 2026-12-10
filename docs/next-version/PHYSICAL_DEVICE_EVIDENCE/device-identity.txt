@@ -1,0 +1,25 @@
+==device==
+List of devices attached
+192.168.100.12:39633   device product:gta4xlwifixx model:SM_P610 device:gta4xlwifi transport_id:9
+emulator-5554          device product:sdk_phone_x86_64 model:Android_SDK_built_for_x86_64 device:generic_x86_64 transport_id:1
+
+==model==
+SM-P610
+==release==
+13
+==sdk==
+33
+==deviceprop==
+gta4xlwifi
+==brand==
+samsung
+==wm_size==
+Physical size: 1200x2000
+==wm_density==
+Physical density: 240
+==mem==
+Applications Memory Usage (in Kilobytes):
+Uptime: 192539416 Realtime: 316399243
+
+
+Total RSS by process:

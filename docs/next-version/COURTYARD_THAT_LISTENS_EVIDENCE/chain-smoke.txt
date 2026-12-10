@@ -1,0 +1,23 @@
+Automated Node VM smoke (browser-stubbed; not visual validation)
+
+Command: node --input-type=commonjs (inline harness loading index.html script, boot stubbed for canvas/context, then direct object/resonance calls)
+
+Observed sequence:
+- Water pulse at connector (x=0,z=30,strength=0.9):
+  - water.ripples=1 glow=0.72 linked=true
+  - fountain.state=NOTICING waterSignal=0.54 glow=0.00
+  - wall.state=DORMANT revealed=0.00
+  - symbol.state=HIDDEN
+- Fountain-area pulse (x=0,z=37.5,strength=0.95):
+  - fountain.state=AWAKENED
+  - wall.state=AWAKENED revealed=0.72
+  - symbol.state=REVEALING
+- Discovery keys/events recorded:
+  - water_memory:waterChannel
+  - water_activated:waterChannel
+  - fountain_awakened:courtyardFountain
+  - wall_listened:listeningWall
+  - symbol_revealed:hiddenSymbol
+  (plus incidental existing ambient reactions: plant_grown, moth_approached, bell_rung, triple_echo)
+
+Conclusion: courtyard chain is reachable by code path (water/fountain -> wall -> symbol) with discovery recording. This does not prove visual readability/timing in-browser.

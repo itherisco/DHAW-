@@ -1,0 +1,80 @@
+12-09 18:59:08.776 I/Capacitor/Console(18063): File: https://localhost/ - Line 4805 - Msg: [DiscoveryManager] Initialized
+12-09 18:59:08.801 I/Capacitor/Console(18063): File: https://localhost/ - Line 5444 - Msg: [SaveManager] No save data found
+12-09 18:59:08.803 I/Capacitor/Console(18063): File: https://localhost/ - Line 5597 - Msg: [ShareManager] Initialized (native sharing available)
+12-09 18:59:08.804 I/Capacitor/Console(18063): File: https://localhost/ - Line 5689 - Msg: [NewNightManager] Initialized with seed: 1796839214338 mood: Moonlit Clear
+12-09 18:59:08.822 I/Capacitor/Console(18063): File: https://localhost/ - Line 6656 - Msg: [Dhaw Engine] Booting... Stage 3
+12-09 18:59:08.826 I/Capacitor/Console(18063): File: https://localhost/ - Line 5444 - Msg: [SaveManager] No save data found
+12-09 18:59:08.833 I/Capacitor/Console(18063): File: https://localhost/ - Line 5444 - Msg: [SaveManager] No save data found
+12-09 18:59:08.851 D/SurfaceFlinger( 5062):      DEVICE | 0x7384a34c00 | 0102 | RGBA_8888    |    0.0    0.0 1200.0 2000.0 |    0    0 1200 2000 | com.dhaw.game/com.dhaw.game.MainActivity$_18063#31968
+12-09 18:59:08.867 D/SurfaceFlinger( 5062):      DEVICE | 0x7384a34c00 | 0102 | RGBA_8888    |    0.0    0.0 1200.0 2000.0 |    0    0 1200 2000 | com.dhaw.game/com.dhaw.game.MainActivity$_18063#31968
+12-09 18:59:08.917 D/InsetsController(18063): cancelAnimation of types: 3, animType: 1, host: com.dhaw.game/com.dhaw.game.MainActivity, from:android.view.InsetsController.notifyFinished:1426 android.view.InsetsAnimationThreadControlRunner$1.lambda$notifyFinished$0$android-view-InsetsAnimationThreadControlRunner$1:84 android.view.InsetsAnimationThreadControlRunner$1$$ExternalSyntheticLambda1.run:4 
+12-09 18:59:08.918 I/chromium(18120): [INFO:media/base/audio_latency.cc:142] audioHardwareBufferSize = 192
+12-09 18:59:08.930 I/Capacitor/Console(18063): File: https://localhost/ - Line 4805 - Msg: [DiscoveryManager] Initialized
+12-09 18:59:08.931 I/Capacitor/Console(18063): File: https://localhost/ - Line 5597 - Msg: [ShareManager] Initialized (native sharing available)
+12-09 18:59:08.933 I/Capacitor/Console(18063): File: https://localhost/ - Line 5689 - Msg: [NewNightManager] Initialized with seed: 1796839214459 mood: Moonlit Clear
+12-09 18:59:08.937 I/Capacitor/Console(18063): File: https://localhost/ - Line 2224 - Msg: [Resonance.register] worm -> metalCan,interactiveWindow,bell,hiddenSymbol,waterChannel,courtyardFountain,listeningWall,wallMurals,balconyLanterns,passageGate,dawnAltar
+12-09 18:59:08.937 I/Capacitor/Console(18063): File: https://localhost/ - Line 2224 - Msg: [Resonance.register] metalCan -> bell
+12-09 18:59:08.938 I/Capacitor/Console(18063): File: https://localhost/ - Line 2224 - Msg: [Resonance.register] bell -> interactiveWindow
+12-09 18:59:08.939 I/Capacitor/Console(18063): File: https://localhost/ - Line 2224 - Msg: [Resonance.register] interactiveWindow -> hiddenSymbol
+12-09 18:59:08.939 I/Capacitor/Console(18063): File: https://localhost/ - Line 2224 - Msg: [Resonance.register] waterChannel -> metalCan,bell,courtyardFountain,listeningWall
+12-09 18:59:08.940 I/Capacitor/Console(18063): File: https://localhost/ - Line 2224 - Msg: [Resonance.register] listeningWall -> hiddenSymbol
+12-09 18:59:08.941 I/Capacitor/Console(18063): File: https://localhost/ - Line 2224 - Msg: [Resonance.register] courtyardFountain -> waterChannel,nightBlooms,listeningWall
+12-09 18:59:08.941 I/Capacitor/Console(18063): File: https://localhost/ - Line 2224 - Msg: [Resonance.register] worm -> metalCan,interactiveWindow,bell,hiddenSymbol,waterChannel,courtyardFountain,listeningWall,wallMurals,balconyLanterns,passageGate,dawnAltar,moths,nightBlooms,wallPlants,environmentalMemory,passageGlyphs,dustMotes
+12-09 18:59:08.942 I/Capacitor/Console(18063): File: https://localhost/ - Line 2224 - Msg: [Resonance.register] metalCan -> bell,moths,nightBlooms
+12-09 18:59:08.943 I/Capacitor/Console(18063): File: https://localhost/ - Line 2224 - Msg: [Resonance.register] bell -> interactiveWindow,nightBlooms,wallPlants
+12-09 18:59:08.944 I/Capacitor/Console(18063): File: https://localhost/ - Line 2224 - Msg: [Resonance.register] interactiveWindow -> hiddenSymbol,wallPlants,nightBlooms
+12-09 18:59:08.944 I/Capacitor/Console(18063): File: https://localhost/ - Line 2224 - Msg: [Resonance.register] hiddenSymbol -> passageGlyphs,environmentalMemory
+12-09 18:59:08.945 I/Capacitor/Console(18063): File: https://localhost/ - Line 2224 - Msg: [Resonance.register] waterChannel -> metalCan,bell,courtyardFountain,listeningWall,wallPlants,moths
+12-09 18:59:08.946 I/Capacitor/Console(18063): File: https://localhost/ - Line 2224 - Msg: [Resonance.register] nightBlooms -> moths,environmentalMemory
+12-09 18:59:08.947 I/Capacitor/Console(18063): File: https://localhost/ - Line 2224 - Msg: [Resonance.register] passageGlyphs -> environmentalMemory
+12-09 18:59:08.947 I/Capacitor/Console(18063): File: https://localhost/ - Line 2224 - Msg: [Resonance.register] wallMurals -> environmentalMemory,nightBlooms
+12-09 18:59:08.948 I/Capacitor/Console(18063): File: https://localhost/ - Line 2224 - Msg: [Resonance.register] balconyLanterns -> moths,environmentalMemory
+12-09 18:59:08.949 D/com.dhaw.game(18063): PlayerBase::PlayerBase()
+12-09 18:59:09.043 D/FirebaseSessions(18210): Dependency to CRASHLYTICS added.
+12-09 18:59:09.072 D/Capacitor(18063): Handling local request: https://localhost/favicon.ico
+12-09 18:59:09.168 I/FirebaseCrashlytics(18210): Initializing Firebase Crashlytics 20.0.3 for com.twitter.android
+12-09 18:59:09.200 D/FirebaseSessions(18210): Subscriber CRASHLYTICS registered.
+12-09 18:59:09.203 I/AudioPolicyEffectException( 5055): MySpaceHandler::checkDetachCondition media 1, ring 0, mp 0
+12-09 18:59:09.203 I/AudioPolicyEffectException( 5055): MySpace detach value 1
+12-09 18:59:09.328 V/DynamiteModule(18210): Dynamite loader version >= 2, using loadModule2NoCrashUtils
+12-09 18:59:09.366 D/FirebaseSessions(18210): Notified CRASHLYTICS of new session a98183e71134410da3390624b0209215
+12-09 18:59:09.374 I/FirebaseCrashlytics(18210): Saved version control info
+12-09 18:59:09.385 I/com.dhaw.game(18063): Compiler allocated 6246KB to compile void android.view.ViewRootImpl.performTraversals()
+12-09 18:59:09.765 I/ActivityManager( 5341): Start proc 18307:com.google.android.webview:webview_service/u0a220 for service {com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+12-09 18:59:09.826 I/webview_service(18307): Using generational CollectorTypeCC GC.
+12-09 18:59:09.889 I/ActivityManager( 5341): DSS OFF for com.google.android.webview
+12-09 18:59:09.930 D/nativeloader(18307): Configuring clns-4 for other apk /system_ext/framework/androidx.window.extensions.jar. target_sdk_version=36, uses_libraries=ALL, library_path=/data/app/~~xftr9gse0l0wJ7_-YZVT8A==/com.google.android.webview-Ro536aHUzoFwXLvuTaw9jg==/lib/arm64:/data/app/~~xftr9gse0l0wJ7_-YZVT8A==/com.google.android.webview-Ro536aHUzoFwXLvuTaw9jg==/base.apk!/lib/arm64-v8a, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.webview
+12-09 18:59:09.936 D/nativeloader(18307): Configuring clns-5 for other apk /data/app/~~xftr9gse0l0wJ7_-YZVT8A==/com.google.android.webview-Ro536aHUzoFwXLvuTaw9jg==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~xftr9gse0l0wJ7_-YZVT8A==/com.google.android.webview-Ro536aHUzoFwXLvuTaw9jg==/lib/arm64:/data/app/~~xftr9gse0l0wJ7_-YZVT8A==/com.google.android.webview-Ro536aHUzoFwXLvuTaw9jg==/base.apk!/lib/arm64-v8a, permitted_path=/data:/mnt/expand:/data/user/0/com.google.android.webview
+12-09 18:59:09.952 V/GraphicsEnvironment(18307): ANGLE Developer option for 'com.google.android.webview' set to: 'default'
+12-09 18:59:09.953 V/GraphicsEnvironment(18307): ANGLE GameManagerService for com.google.android.webview: false
+12-09 18:59:09.963 I/cr_WebViewApkApp(18307): version=158.0.8127.92 (812709203) minSdkVersion=29 processName=com.google.android.webview:webview_service splits=<none>
+12-09 18:59:12.566 D/SGM:GameManager( 5341): identifyGamePackage. com.dhaw.game, mCurrentUserId: 0, callerUserId: 0, callingMethodInfo: com.android.server.ssrm.SortingMachine.isGame(SortingMachine.java:162)
+12-09 18:59:12.566 D/SGM:PkgDataHelper( 5341): getGamePkgData(). com.dhaw.game
+12-09 18:59:12.946 D/ProfileInstaller(18063): Installing profile for com.dhaw.game
+12-09 18:59:14.341 D/SGM:GameManager( 5341): identifyForegroundApp. com.dhaw.game, mCurrentUserId: 0, callerUserId: 150
+12-09 18:59:14.342 D/SGM:GameManager( 5341): identifyForegroundApp. com.dhaw.game, mCurrentUserId: 0, callerUserId: 0
+12-09 18:59:14.342 D/SGM:PkgDataHelper( 5341): getGamePkgData(). com.dhaw.game
+12-09 18:59:14.342 D/SGM:PkgDataHelper( 5341): getGamePkgData(). com.dhaw.game
+12-09 18:59:14.562 I/com.dhaw.game(18063): hiddenapi: Accessing hidden method Landroid/view/MotionEvent;->getEventTimeNano()J (runtime_flags=0, domain=platform, api=unsupported) from LWV/si1; (domain=app, TargetSdkVersion=36) using reflection: allowed
+12-09 18:59:14.571 E/com.dhaw.game(18063): hiddenapi: Accessing hidden method Landroid/view/MotionEvent;->getHistoricalEventTimeNano(I)J (runtime_flags=0, domain=platform, api=max-target-o) from LWV/si1; (domain=app, TargetSdkVersion=36) using reflection: denied
+12-09 18:59:14.650 E/Capacitor/Console(18063): File: https://localhost/ - Line 290 - Msg: Blocked call to navigator.vibrate because user hasn't tapped on the frame or any embedded frame yet: https://www.chromestatus.com/feature/5644273861001216.
+12-09 18:59:14.651 I/Capacitor/Console(18063): File: https://localhost/ - Line 4850 - Msg: [DiscoveryManager] New discovery: celebration lantern_lit lantern_2 profile: [object Object]
+12-09 18:59:14.651 E/Capacitor/Console(18063): File: https://localhost/ - Line 290 - Msg: Blocked call to navigator.vibrate because user hasn't tapped on the frame or any embedded frame yet: https://www.chromestatus.com/feature/5644273861001216.
+12-09 18:59:14.652 I/Capacitor/Console(18063): File: https://localhost/ - Line 4850 - Msg: [DiscoveryManager] New discovery: celebration lantern_lit lantern_3 profile: [object Object]
+12-09 18:59:15.599 E/Capacitor/Console(18063): File: https://localhost/ - Line 290 - Msg: Blocked call to navigator.vibrate because user hasn't tapped on the frame or any embedded frame yet: https://www.chromestatus.com/feature/5644273861001216.
+12-09 18:59:16.722 I/com.dhaw.game(18063): Background concurrent copying GC freed 7909KB AllocSpace bytes, 34(1248KB) LOS objects, 57% free, 4527KB/10MB, paused 192us,78us total 283.660ms
+12-09 18:59:19.761 I/Capacitor/Console(18063): File: https://localhost/ - Line 1876 - Msg: [Worm] Secret spiral activated!
+12-09 18:59:19.762 E/Capacitor/Console(18063): File: https://localhost/ - Line 290 - Msg: Blocked call to navigator.vibrate because user hasn't tapped on the frame or any embedded frame yet: https://www.chromestatus.com/feature/5644273861001216.
+12-09 18:59:19.763 I/Capacitor/Console(18063): File: https://localhost/ - Line 4850 - Msg: [DiscoveryManager] New discovery: celebration secret_spiral worm profile: [object Object]
+12-09 18:59:19.764 I/Capacitor/Console(18063): File: https://localhost/ - Line 4850 - Msg: [DiscoveryManager] New discovery: celebration spark_collected sparks profile: [object Object]
+12-09 18:59:20.012 I/Capacitor/Console(18063): File: https://localhost/ - Line 2227 - Msg: [Resonance.emit] PULSE from worm
+12-09 18:59:20.016 I/Capacitor/Console(18063): File: https://localhost/ - Line 4850 - Msg: [DiscoveryManager] New discovery: celebration moth_approached moths profile: [object Object]
+12-09 18:59:20.017 I/Capacitor/Console(18063): File: https://localhost/ - Line 4850 - Msg: [DiscoveryManager] New discovery: awakening plant_grown wallPlants profile: [object Object]
+12-09 18:59:20.020 I/Capacitor/Console(18063): File: https://localhost/ - Line 4850 - Msg: [DiscoveryManager] New discovery: celebration bell_rung bell profile: [object Object]
+12-09 18:59:20.021 I/Capacitor/Console(18063): File: https://localhost/ - Line 4850 - Msg: [DiscoveryManager] New discovery: unraveling water_memory waterChannel profile: [object Object]
+12-09 18:59:20.022 I/Capacitor/Console(18063): File: https://localhost/ - Line 4850 - Msg: [DiscoveryManager] New discovery: awakening water_activated waterChannel profile: [object Object]
+12-09 18:59:20.023 I/Capacitor/Console(18063): File: https://localhost/ - Line 4850 - Msg: [DiscoveryManager] New discovery: unraveling wall_listened listeningWall profile: [object Object]
+12-09 18:59:20.023 I/Capacitor/Console(18063): File: https://localhost/ - Line 2227 - Msg: [Resonance.emit] WALL_LISTEN from listeningWall
+12-09 18:59:20.027 I/Capacitor/Console(18063): File: https://localhost/ - Line 4850 - Msg: [DiscoveryManager] New discovery: celebration triple_echo worm profile: [object Object]
+12-09 18:59:20.028 I/Capacitor/Console(18063): File: https://localhost/ - Line 4850 - Msg: [DiscoveryManager] New discovery: unraveling symbol_revealed hiddenSymbol profile: [object Object]
+12-09 18:59:20.030 I/Capacitor/Console(18063): File: https://localhost/ - Line 4850 - Msg: [DiscoveryManager] New discovery: unraveling gate_unsealed passageGate profile: [object Object]

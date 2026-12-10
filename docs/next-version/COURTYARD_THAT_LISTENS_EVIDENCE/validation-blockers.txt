@@ -1,0 +1,16 @@
+Validation blockers (2026-12-09, local shell / Hyprland Wayland session)
+
+Visible browser:
+- Firefox installed (/usr/bin/firefox) and launched visibly (window title: "Dhaw — The Sleeping City — Mozilla Firefox").
+- Local static server started with existing tool: `python3 -m http.server 4173 --bind 127.0.0.1` (HTTP 200 for /index.html).
+- Screenshot captured of visible Firefox window showing Dhaw loaded (docs/next-version/COURTYARD_THAT_LISTENS_EVIDENCE/browser-visible-load.png).
+- BLOCKER for gameplay interaction: no pointer-input injection tool available (no ydotool/dotool/xdotool/wlrctl; hyprctl dispatch has no mouse click dispatcher). Game input is pointer-only (no keyboard controls found in index.html). Could not perform normal pointer/touch-equivalent FLOW/GATHER/PULSE/stillness/revisit actions.
+- No JS console/state mutation/test shortcuts used.
+
+Android:
+- adb installed; `adb devices -l` empty.
+- `adb mdns services` discovered SM-P610 endpoints:
+  - adb-R52R207X6DN-zTuunc	_adb-tls-connect._tcp	192.168.100.12:38927
+  - adb-R52R207X6DN-zTuunc (2)	_adb-tls-connect._tcp	192.168.100.12:39633
+- Connection attempts to both current advertised endpoints failed (connection refused / failed to connect). See docs/next-version/COURTYARD_THAT_LISTENS_EVIDENCE/adb-connect-attempt.txt.
+- No device authorization reset, no app data wipe, no uninstall attempted.

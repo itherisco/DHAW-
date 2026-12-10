@@ -1,0 +1,4 @@
+Validation note:
+- Real Samsung SM-P610 was NOT connected/authorized in this session (both currently advertised wireless ADB TLS connect endpoints refused; adb devices shows only emulator-5554). No APK was installed, no app data touched, no on-device gameplay executed.
+- An emulator (emulator-5554, Android SDK built for x86_64) was present but was intentionally NOT used for validation because the task requires real-device validation.
+- One minimal non-gameplay repo change was made during validation: eslint.config.mjs gained readonly globals for the pre-existing dirty-tree courtyard test harness (Resonance/WaterChannel/CourtyardFountain/ListeningWall/HiddenSymbol/MetalCan/InteractiveWindow/Bell/GameState/Input) so the existing lint command could run. No gameplay source, assets, dependencies, or tests were changed.

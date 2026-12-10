@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.dhaw.game/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.dhaw.game/.MainActivity
+TotalTime: 2131
+WaitTime: 2162
+Complete

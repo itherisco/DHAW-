@@ -1,0 +1,10 @@
+APK / install verification (2026-12-09)
+- Built APK: android/app/build/outputs/apk/debug/app-debug.apk
+- Expected SHA-256: 0af6f99e70754590132fa2049fc1361f5960fada241e311cfc55f12c7e77bfb2
+- Actual SHA-256:   0af6f99e70754590132fa2049fc1361f5960fada241e311cfc55f12c7e77bfb2 (MATCH)
+- Package: com.dhaw.game  versionCode=1 versionName=1.0  minSdk=26 targetSdk=36  label=Dhaw
+- Signer #1: C=US, O=Android, CN=Android Debug; SHA-256 47559a63039419d5485342c3b48405cc6f6e6878b2760d7e665295d17dc1d3f9
+- Device install (adb install -r, no uninstall/clear): Success
+- Preinstall: firstInstallTime=2026-12-05 18:03:54 lastUpdateTime=2026-12-09 00:50:30 signature=fa9fbb1f
+- Postinstall: firstInstallTime=2026-12-05 18:03:54 lastUpdateTime=2026-12-09 18:57:29 signature=fa9fbb1f (data preserved)
+- Installed base.apk pulled from device; byte-identical to built APK (same SHA256). Embedded assets/public/index.html SHA256 ba705f33e232d3237434fd4539bc98cf03dc0af8b577171f6895756a5390690f.

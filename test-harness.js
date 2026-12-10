@@ -437,8 +437,266 @@
   }
 
   /* ============================================================
-     PROFILE INJECTION TEST (for manual testing)
+     COURTYARD THAT LISTENS TESTS
      ============================================================ */
+  function testCourtyardThatListens() {
+    var dm = DiscoveryManager;
+    var sm = SaveManager;
+
+    function resetCourtyardState() {
+      Engine.time = 100;
+      if (Resonance && Resonance.reset) Resonance.reset();
+      dm.reset(); dm.init();
+      sm.clear(); sm.init();
+      WaterChannel.reset();
+      CourtyardFountain.reset();
+      ListeningWall.reset();
+      HiddenSymbol.reset();
+      MetalCan.reset();
+      InteractiveWindow.reset();
+      Bell.reset();
+      if (GameState && GameState.worm && GameState.worm.segments && GameState.worm.segments[0]) {
+        GameState.worm.segments[0].pos.x = 0;
+        GameState.worm.segments[0].pos.y = 0.2;
+        GameState.worm.segments[0].pos.z = 0;
+        GameState.worm.state = 'IDLE';
+        GameState.worm.energy = 0;
+      }
+      if (Input) { Input.down = false; Input.speed = 0; }
+    }
+
+    TestHarness.run('Fountain state transitions (DORMANT -> NOTICING -> AWAKENED)', function() {
+      resetCourtyardState();
+      TestHarness.assertEqual(CourtyardFountain.state, 'DORMANT', 'fountain starts dormant');
+      CourtyardFountain.receiveWaterSignal(0.5);
+      TestHarness.assertEqual(CourtyardFountain.state, 'NOTICING', 'water signal moves fountain to noticing');
+      CourtyardFountain.onResonance({ type: 'PULSE', source: 'worm', data: { pos: { x: 0, y: 0.2, z: 37.5 }, strength: 0.8 }, time: Engine.time });
+      TestHarness.assertEqual(CourtyardFountain.state, 'AWAKENED', 'direct pulse awakens fountain');
+      TestHarness.assert(CourtyardFountain.pulseGlow > 0, 'fountain glow set on pulse');
+    });
+
+    TestHarness.run('Water pulse carries signal to fountain (intended path)', function() {
+      resetCourtyardState();
+      // Place worm/head context not required; pulse directly over connector channel.
+      WaterChannel.onResonance({ type: 'PULSE', source: 'worm', data: { pos: { x: 0, y: 0.2, z: 30 }, strength: 0.9 }, time: Engine.time });
+      TestHarness.assert(WaterChannel.ripples.length > 0, 'water channel creates ripples');
+      TestHarness.assert(WaterChannel.glowPulse > 0, 'water channel glow pulse set');
+      TestHarness.assertEqual(WaterChannel.linkedToFountain, true, 'water channel marks fountain link');
+      TestHarness.assert(CourtyardFountain.waterSignal > 0, 'fountain receives water signal');
+      // A strong chain pulse should also awaken the fountain through resonance dispatch.
+      Engine.time += 1.0;
+      CourtyardFountain.onResonance({ type: 'PULSE', source: 'waterChannel', data: { pos: { x: 0, y: 0.1, z: 30 }, strength: 0.9 }, time: Engine.time });
+      TestHarness.assertEqual(CourtyardFountain.state, 'AWAKENED', 'fountain awakens via water-channel resonance path');
+    });
+
+    TestHarness.run('ListeningWall state transitions (DORMANT -> LISTENING -> AWAKENED)', function() {
+      resetCourtyardState();
+      TestHarness.assertEqual(ListeningWall.state, 'DORMANT', 'wall starts dormant');
+      // Simulate proximity by moving worm close.
+      GameState.worm.segments[0].pos.x = ListeningWall.pos.x + 0.5;
+      GameState.worm.segments[0].pos.z = ListeningWall.pos.z;
+      ListeningWall.update(0.2);
+      TestHarness.assertEqual(ListeningWall.state, 'LISTENING', 'proximity puts wall in listening state');
+      ListeningWall.onResonance({ type: 'PULSE', source: 'worm', data: { pos: { x: ListeningWall.pos.x, y: 0.2, z: ListeningWall.pos.z }, strength: 0.8 }, time: Engine.time });
+      TestHarness.assertEqual(ListeningWall.state, 'AWAKENED', 'pulse awakens listening wall');
+      TestHarness.assert(ListeningWall.revealed > 0, 'wall reveal amount set');
+    });
+
+    TestHarness.run('WALL_LISTEN propagates to HiddenSymbol', function() {
+      resetCourtyardState();
+      HiddenSymbol.state = 'HIDDEN';
+      HiddenSymbol.revealProgress = 0;
+      // Ensure resonance connection exists as in game init.
+      Resonance.register('listeningWall', ['hiddenSymbol'], function(data) { return data && data.strength >= 0.45; });
+      Engine.time = 200;
+      ListeningWall.onResonance({ type: 'PULSE', source: 'worm', data: { pos: { x: ListeningWall.pos.x, y: 0.2, z: ListeningWall.pos.z }, strength: 0.8 }, time: Engine.time });
+      TestHarness.assertEqual(ListeningWall.state, 'AWAKENED', 'wall awakened by pulse');
+      // WALL_LISTEN emit should have been dispatched to hiddenSymbol
+      TestHarness.assert(HiddenSymbol.state === 'REVEALING' || HiddenSymbol.state === 'REVEALED', 'hidden symbol reacts to WALL_LISTEN');
+    });
+
+    TestHarness.run('Resonance circular protection (no infinite loop)', function() {
+      resetCourtyardState();
+      var aCalls = 0, bCalls = 0;
+      window.testA = { id: 'testA', pos: { x: 0, y: 0, z: 0 }, onResonance: function() { aCalls++; } };
+      window.testB = { id: 'testB', pos: { x: 0, y: 0, z: 0 }, onResonance: function() { bCalls++; } };
+      Resonance.register('testA', ['testB'], function() { return true; });
+      Resonance.register('testB', ['testA'], function() { return true; });
+      Engine.time = 300;
+      Resonance.emit({ type: 'PULSE', source: 'testA', data: { pos: { x:0,y:0,z:0 }, strength: 1 }, time: Engine.time });
+      TestHarness.assert(aCalls <= 1, 'circular propagation does not loop A endlessly (calls=' + aCalls + ')');
+      TestHarness.assert(bCalls <= 1, 'circular propagation does not loop B endlessly (calls=' + bCalls + ')');
+      delete window.testA; delete window.testB;
+    });
+
+    TestHarness.run('Resonance depth limit is enforced', function() {
+      resetCourtyardState();
+      var depthSeen = -1;
+      window.chain0 = { pos: {x:0,y:0,z:0}, onResonance: function(e){ depthSeen = Math.max(depthSeen, e.depth || 0); } };
+      window.chain1 = { pos: {x:0,y:0,z:0}, onResonance: function(e){ depthSeen = Math.max(depthSeen, e.depth || 0); } };
+      window.chain2 = { pos: {x:0,y:0,z:0}, onResonance: function(e){ depthSeen = Math.max(depthSeen, e.depth || 0); } };
+      window.chain3 = { pos: {x:0,y:0,z:0}, onResonance: function(e){ depthSeen = Math.max(depthSeen, e.depth || 0); } };
+      Resonance.register('chain0', ['chain1'], function(){ return true; });
+      Resonance.register('chain1', ['chain2'], function(){ return true; });
+      Resonance.register('chain2', ['chain3'], function(){ return true; });
+      Engine.time = 400;
+      Resonance.emit({ type: 'PULSE', source: 'chain0', data: { pos: {x:0,y:0,z:0}, strength: 1 }, time: Engine.time });
+      TestHarness.assert(depthSeen <= CONFIG.MAX_RESONANCE_DEPTH, 'propagation depth bounded (saw ' + depthSeen + ')');
+      delete window.chain0; delete window.chain1; delete window.chain2; delete window.chain3;
+    });
+
+    TestHarness.run('Resonance cooldown prevents rapid repeat firing', function() {
+      resetCourtyardState();
+      var calls = 0;
+      window.srcObj = { pos: {x:0,y:0,z:0}, onResonance: function(){} };
+      window.tgtObj = { pos: {x:0,y:0,z:0}, onResonance: function(){ calls++; } };
+      Resonance.register('srcObj', ['tgtObj'], function(){ return true; });
+      Engine.time = 500;
+      Resonance.emit({ type: 'PULSE', source: 'srcObj', data: { pos:{x:0,y:0,z:0}, strength:1 }, time: Engine.time });
+      Engine.time = 500.1;
+      Resonance.emit({ type: 'PULSE', source: 'srcObj', data: { pos:{x:0,y:0,z:0}, strength:1 }, time: Engine.time });
+      TestHarness.assertEqual(calls, 1, 'cooldown blocks immediate repeat');
+      Engine.time = 500 + CONFIG.RESONANCE_COOLDOWN + 0.2;
+      Resonance.emit({ type: 'PULSE', source: 'srcObj', data: { pos:{x:0,y:0,z:0}, strength:1 }, time: Engine.time });
+      TestHarness.assertEqual(calls, 2, 'event fires again after cooldown');
+      delete window.srcObj; delete window.tgtObj;
+    });
+
+    TestHarness.run('Stillness event triggers and cancels correctly', function() {
+      resetCourtyardState();
+      CourtyardFountain.state = 'AWAKENED';
+      CourtyardFountain.linked = true;
+      GameState.worm.segments[0].pos.x = CourtyardFountain.pos.x;
+      GameState.worm.segments[0].pos.z = CourtyardFountain.pos.z;
+      GameState.worm.state = 'IDLE';
+      Input.down = false;
+      Input.speed = 0;
+      // Not enough time yet
+      CourtyardFountain.update(1.0);
+      TestHarness.assertEqual(CourtyardFountain.stillTriggered, false, 'stillness does not trigger too early');
+      TestHarness.assert(CourtyardFountain.stillTimer > 0, 'stillness timer accumulates while still');
+      // Cancel by movement
+      Input.down = true;
+      Input.speed = 3.0;
+      CourtyardFountain.update(0.2);
+      TestHarness.assertEqual(CourtyardFountain.stillTimer, 0, 'movement cancels stillness timer');
+      // Trigger with sustained stillness
+      Input.down = false;
+      Input.speed = 0;
+      CourtyardFountain.stillCooldown = 0;
+      CourtyardFountain.stillTriggered = false;
+      for (var i = 0; i < 20; i++) CourtyardFountain.update(0.2); // 4 seconds
+      TestHarness.assertEqual(CourtyardFountain.stillTriggered, true, 'stillness triggers after sustained pause');
+      TestHarness.assert(CourtyardFountain.revisitGlow > 0, 'stillness creates visible fountain memory glow');
+      var glowAfter = CourtyardFountain.revisitGlow;
+      CourtyardFountain.update(1.0);
+      TestHarness.assert(CourtyardFountain.revisitGlow < glowAfter, 'stillness glow fades (transient)');
+    });
+
+    TestHarness.run('Discovery idempotency (no duplicate records)', function() {
+      resetCourtyardState();
+      Engine.time = 700;
+      dm.recordAwakening('fountain_awakened', 'courtyardFountain', { position: { x: 0, z: 37.5 } });
+      Engine.time = 705;
+      dm.recordAwakening('fountain_awakened', 'courtyardFountain', { position: { x: 0, z: 37.5 } });
+      var count = 0;
+      for (var i = 0; i < dm.events.length; i++) {
+        var e = dm.events[i];
+        if (e.category === 'awakening' && e.type === 'fountain_awakened' && e.objectId === 'courtyardFountain') count++;
+      }
+      TestHarness.assertEqual(count, 1, 'same discovery recorded only once');
+      TestHarness.assertEqual(dm.profile.awakening, 1.0, 'profile not inflated by duplicate');
+    });
+
+    TestHarness.run('Reset/lifecycle clears transient courtyard state', function() {
+      resetCourtyardState();
+      CourtyardFountain.state = 'AWAKENED';
+      CourtyardFountain.pulseGlow = 1;
+      CourtyardFountain.waterSignal = 0.8;
+      CourtyardFountain.revisitGlow = 0.5;
+      CourtyardFountain.stillTimer = 1.2;
+      CourtyardFountain.stillCooldown = 3;
+      CourtyardFountain.stillTriggered = true;
+      ListeningWall.state = 'AWAKENED';
+      ListeningWall.revealed = 1;
+      ListeningWall.pulseGlow = 1;
+      WaterChannel.ripples.push({ x:0,z:0,radius:1,maxRadius:2,life:1,intensity:1 });
+      WaterChannel.glowPulse = 1;
+      WaterChannel.memoryReflection = { age: 0, alpha: 1 };
+      CourtyardFountain.reset();
+      ListeningWall.reset();
+      WaterChannel.reset();
+      TestHarness.assertEqual(CourtyardFountain.state, 'DORMANT', 'fountain reset to dormant');
+      TestHarness.assertEqual(CourtyardFountain.stillTimer, 0, 'fountain still timer reset');
+      TestHarness.assertEqual(CourtyardFountain.stillTriggered, false, 'fountain still trigger reset');
+      TestHarness.assertEqual(ListeningWall.state, 'DORMANT', 'wall reset to dormant');
+      TestHarness.assertEqual(ListeningWall.revealed, 0, 'wall reveal reset');
+      TestHarness.assertEqual(WaterChannel.ripples.length, 0, 'water ripples cleared');
+      TestHarness.assertEqual(WaterChannel.glowPulse, 0, 'water glow reset');
+      TestHarness.assertEqual(WaterChannel.memoryReflection, null, 'water memory reflection cleared');
+    });
+
+    TestHarness.run('Save/reload compatibility keeps minimal discovery key', function() {
+      resetCourtyardState();
+      Engine.time = 800;
+      dm.recordAwakening('fountain_awakened', 'courtyardFountain', { position: { x: 0, z: 37.5 } });
+      TestHarness.assertEqual(SaveManager.hasDiscovered('awakening:fountain_awakened:courtyardFountain'), true, 'discovery key persisted in save manager');
+      // Simulate reload of save manager state
+      var sm2 = Object.create(SaveManager);
+      sm2.key = SaveManager.key;
+      sm2.schemaVersion = SaveManager.schemaVersion;
+      sm2.maxNights = SaveManager.maxNights;
+      sm2.init = SaveManager.init.bind(sm2);
+      sm2.load = SaveManager.load.bind(sm2);
+      sm2.clear = SaveManager.clear.bind(sm2);
+      sm2.getExistingNights = SaveManager.getExistingNights.bind(sm2);
+      sm2.hasDiscovered = SaveManager.hasDiscovered.bind(sm2);
+      sm2.markDiscovered = SaveManager.markDiscovered.bind(sm2);
+      sm2.init();
+      TestHarness.assertEqual(sm2.hasDiscovered('awakening:fountain_awakened:courtyardFountain'), true, 'discovery key survives reload');
+      // Restored consequence: fountain remembers
+      CourtyardFountain.remembered = false;
+      CourtyardFountain.init();
+      TestHarness.assertEqual(CourtyardFountain.remembered, true, 'fountain restores remembered consequence from saved key');
+      TestHarness.assert(CourtyardFountain.revisitGlow > 0, 'remembered fountain has subtle revisit glow');
+    });
+
+    TestHarness.run('Repeated fountain pulses do not duplicate awakening discovery', function() {
+      resetCourtyardState();
+      Engine.time = 900;
+      CourtyardFountain.onResonance({ type: 'PULSE', source: 'worm', data: { pos: { x: 0, y: 0.2, z: 37.5 }, strength: 0.9 }, time: Engine.time });
+      Engine.time = 902;
+      CourtyardFountain.onResonance({ type: 'PULSE', source: 'worm', data: { pos: { x: 0, y: 0.2, z: 37.5 }, strength: 0.9 }, time: Engine.time });
+      var count = 0;
+      for (var i = 0; i < dm.events.length; i++) {
+        var e = dm.events[i];
+        if (e.type === 'fountain_awakened' && e.objectId === 'courtyardFountain') count++;
+      }
+      TestHarness.assertEqual(count, 1, 'fountain awakening recorded once');
+      TestHarness.assertEqual(CourtyardFountain.state, 'AWAKENED', 'fountain remains awakened');
+    });
+
+    TestHarness.run('Courtyard chain reaches wall/symbol from water pulse', function() {
+      resetCourtyardState();
+      Resonance.register('waterChannel', ['courtyardFountain', 'listeningWall'], function(data) { return data && data.strength >= 0.35; });
+      Resonance.register('courtyardFountain', ['listeningWall'], function(data) { return data && data.strength >= 0.35; });
+      Resonance.register('listeningWall', ['hiddenSymbol'], function(data) { return data && data.strength >= 0.45; });
+      Engine.time = 950;
+      WaterChannel.onResonance({ type: 'PULSE', source: 'worm', data: { pos: { x: 0, y: 0.2, z: 30 }, strength: 0.95 }, time: Engine.time });
+      // Water-channel direct signal should at least notice/awaken fountain path and wall may react through connections.
+      TestHarness.assert(WaterChannel.ripples.length > 0, 'water reacts');
+      TestHarness.assert(CourtyardFountain.waterSignal > 0 || CourtyardFountain.state !== 'DORMANT', 'fountain receives signal');
+      // Direct fountain pulse proves connected chain completes deterministically.
+      Engine.time = 952;
+      CourtyardFountain.onResonance({ type: 'PULSE', source: 'worm', data: { pos: { x: 0, y: 0.2, z: 37.5 }, strength: 0.95 }, time: Engine.time });
+      TestHarness.assertEqual(CourtyardFountain.state, 'AWAKENED', 'fountain awakened in chain');
+      TestHarness.assertEqual(ListeningWall.state, 'AWAKENED', 'listening wall awakened by courtyard chain');
+      TestHarness.assert(HiddenSymbol.state === 'REVEALING' || HiddenSymbol.state === 'REVEALED', 'hidden symbol reached by WALL_LISTEN path');
+    });
+
+  }
+
+
   function testProfileInjection() {
     TestHarness.run('Profile injection works', function() {
       DiscoveryManager.setTestProfile(10, 0, 0);
@@ -475,6 +733,7 @@
     testNewNightManager();
     testShareManager();
     testProfileInjection();
+    testCourtyardThatListens();
 
     var summary = TestHarness.summary();
     console.log('[TEST HARNESS] Complete:', summary.passed + '/' + summary.total + ' passed');

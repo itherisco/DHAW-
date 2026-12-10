@@ -1,0 +1,25 @@
+56cdb67f48b02c934772addaca9841848f7dfadafbb16a750e43f224f7e43e6b  android/app/build/outputs/apk/debug/app-debug.apk
+---
+-rw-r--r-- 1 bss bss 4.6M Dec  8 21:16 android/app/build/outputs/apk/debug/app-debug.apk
+---
+{
+  "version": 3,
+  "artifactType": {
+    "type": "APK",
+    "kind": "Directory"
+  },
+  "applicationId": "com.dhaw.game",
+  "variantName": "debug",
+  "elements": [
+    {
+      "type": "SINGLE",
+      "filters": [],
+      "attributes": [],
+      "versionCode": 1,
+      "versionName": "1.0",
+      "outputFile": "app-debug.apk"
+    }
+  ],
+  "elementType": "File",
+  "minSdkVersionForDexing": 26
+}

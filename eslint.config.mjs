@@ -58,7 +58,17 @@ export default [
         Moths: "readonly",
         NightBlooms: "readonly",
         WallPlants: "readonly",
-        createRNG: "readonly"
+        createRNG: "readonly",
+        Resonance: "readonly",
+        WaterChannel: "readonly",
+        CourtyardFountain: "readonly",
+        ListeningWall: "readonly",
+        HiddenSymbol: "readonly",
+        MetalCan: "readonly",
+        InteractiveWindow: "readonly",
+        Bell: "readonly",
+        GameState: "readonly",
+        Input: "readonly"
       }
     },
     rules: {

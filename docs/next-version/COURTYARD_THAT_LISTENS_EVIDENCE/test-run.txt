@@ -1,0 +1,419 @@
+[MetalCan] Initialized at -2.5 -10
+[InteractiveWindow] Initialized at 3.5 -8
+[Bell] Initialized at -1.5 -5
+[HiddenSymbol] Initialized at 0 15
+[WaterChannel] Initialized
+[Moths] Initialized 6 moths
+[NightBlooms] Initialized 8 blooms
+[WallPlants] Initialized 12 plants
+[EnvironmentalMemory] Initialized
+[PassageGlyphs] Initialized 7 glyphs
+[Sparks] Initialized
+[DiscoveryManager] Initialized
+[SaveManager] No save data found
+[ShareManager] Initialized (native sharing unavailable; web fallback active)
+[NewNightManager] Initialized with seed: 1796825546312 mood: Moonlit Clear
+[Dhaw Engine] Booting... Stage 3
+[SaveManager] No save data found
+[SaveManager] No save data found
+Audio init failed
+[DiscoveryManager] Initialized
+[ShareManager] Initialized (native sharing unavailable; web fallback active)
+[NewNightManager] Initialized with seed: 1796825546360 mood: Moonlit Clear
+[Resonance.register] worm -> metalCan,interactiveWindow,bell,hiddenSymbol,waterChannel,courtyardFountain,listeningWall,wallMurals,balconyLanterns,passageGate,dawnAltar
+[Resonance.register] metalCan -> bell
+[Resonance.register] bell -> interactiveWindow
+[Resonance.register] interactiveWindow -> hiddenSymbol
+[Resonance.register] waterChannel -> metalCan,bell,courtyardFountain,listeningWall
+[Resonance.register] listeningWall -> hiddenSymbol
+[Resonance.register] courtyardFountain -> waterChannel,nightBlooms,listeningWall
+[Resonance.register] worm -> metalCan,interactiveWindow,bell,hiddenSymbol,waterChannel,courtyardFountain,listeningWall,wallMurals,balconyLanterns,passageGate,dawnAltar,moths,nightBlooms,wallPlants,environmentalMemory,passageGlyphs,dustMotes
+[Resonance.register] metalCan -> bell,moths,nightBlooms
+[Resonance.register] bell -> interactiveWindow,nightBlooms,wallPlants
+[Resonance.register] interactiveWindow -> hiddenSymbol,wallPlants,nightBlooms
+[Resonance.register] hiddenSymbol -> passageGlyphs,environmentalMemory
+[Resonance.register] waterChannel -> metalCan,bell,courtyardFountain,listeningWall,wallPlants,moths
+[Resonance.register] nightBlooms -> moths,environmentalMemory
+[Resonance.register] passageGlyphs -> environmentalMemory
+[Resonance.register] wallMurals -> environmentalMemory,nightBlooms
+[Resonance.register] balconyLanterns -> moths,environmentalMemory
+[TEST HARNESS] Loaded. Call runDhawTests() to execute.
+[TEST HARNESS] Starting Stage 4 automated tests...
+[TEST RUN] DiscoveryManager initial state
+[DiscoveryManager] Initialized
+[TEST PASS] initialized flag set
+[TEST PASS] awakening starts at 0 (expected: 0, actual: 0)
+[TEST PASS] unraveling starts at 0 (expected: 0, actual: 0)
+[TEST PASS] celebration starts at 0 (expected: 0, actual: 0)
+[TEST PASS] no events initially (expected: 0, actual: 0)
+[TEST RUN] DiscoveryManager records awakening
+[DiscoveryManager] Initialized
+[DiscoveryManager] New discovery: awakening can_awakened metalCan profile: { awakening: 1, unraveling: 0, celebration: 0 }
+[TEST PASS] one event recorded (expected: 1, actual: 1)
+[TEST PASS] category is awakening (expected: awakening, actual: awakening)
+[TEST PASS] first time flag set (expected: true, actual: true)
+[TEST PASS] awakening profile incremented (expected: 1, actual: 1)
+[TEST RUN] DiscoveryManager spam prevention
+[DiscoveryManager] Initialized
+[DiscoveryManager] New discovery: awakening can_awakened metalCan profile: { awakening: 1, unraveling: 0, celebration: 0 }
+[TEST PASS] only first event recorded (spam filtered) (expected: 1, actual: 1)
+[TEST PASS] profile not inflated by spam (expected: 1, actual: 1)
+[TEST RUN] DiscoveryManager profile normalization
+[DiscoveryManager] Initialized
+[DiscoveryManager] New discovery: awakening can_awakened metalCan profile: { awakening: 1, unraveling: 0, celebration: 0 }
+[DiscoveryManager] New discovery: unraveling symbol_revealed hiddenSymbol profile: { awakening: 1, unraveling: 1, celebration: 0 }
+[DiscoveryManager] New discovery: celebration bell_rung bell profile: { awakening: 1, unraveling: 1, celebration: 1 }
+[TEST PASS] profile sums to 1 (expected ~1, actual: 1)
+[TEST PASS] awakening ~1/3 (expected ~0.3333333333333333, actual: 0.3333333333333333)
+[TEST PASS] unraveling ~1/3 (expected ~0.3333333333333333, actual: 0.3333333333333333)
+[TEST PASS] celebration ~1/3 (expected ~0.3333333333333333, actual: 0.3333333333333333)
+[TEST RUN] DiscoveryManager ending selection - clear winner
+[DiscoveryManager] Initialized
+[TEST PASS] awakening wins when dominant (expected: awakening, actual: awakening)
+[TEST PASS] unraveling wins when dominant (expected: unraveling, actual: unraveling)
+[TEST PASS] celebration wins when dominant (expected: celebration, actual: celebration)
+[TEST RUN] DiscoveryManager ending selection - tie breaking
+[DiscoveryManager] Initialized
+[TEST PASS] awakening wins tie over unraveling (expected: awakening, actual: awakening)
+[TEST PASS] awakening wins 3-way tie (expected: awakening, actual: awakening)
+[TEST PASS] awakening wins near-tie (expected: awakening, actual: awakening)
+[TEST RUN] DiscoveryManager minimum evidence threshold
+[DiscoveryManager] Initialized
+[TEST PASS] falls back to awakening when all below threshold (expected: awakening, actual: awakening)
+[TEST PASS] awakening selected when it meets threshold (expected: awakening, actual: awakening)
+[TEST RUN] EndingManager initial state
+[TEST PASS] initial phase is NONE (expected: NONE, actual: NONE)
+[TEST PASS] no current ending (expected: null, actual: null)
+[TEST RUN] EndingManager transitions
+[EndingManager] Starting ending: awakening
+[TEST PASS] phase becomes TRANSITION (expected: TRANSITION, actual: TRANSITION)
+[TEST PASS] currentEnding set (expected: awakening, actual: awakening)
+[TEST PASS] still in TRANSITION at halfway (expected: TRANSITION, actual: TRANSITION)
+[TEST PASS] transition progress at 0.5 (expected ~0.5, actual: 0.5)
+[EndingManager] Transition complete, starting presentation
+[TEST PASS] phase advances to PRESENTATION (expected: PRESENTATION, actual: PRESENTATION)
+[TEST PASS] transition complete (expected: 1, actual: 1)
+[TEST PASS] presentation progress at 0.5 (expected ~0.5, actual: 0.5)
+[EndingManager] Presentation complete
+[TEST PASS] phase becomes COMPLETE (expected: COMPLETE, actual: COMPLETE)
+[TEST PASS] isComplete returns true
+[TEST RUN] EndingManager restart prevention
+[EndingManager] Starting ending: awakening
+[TEST PASS] first ending preserved (expected: awakening, actual: awakening)
+[TEST PASS] phase unchanged (expected: TRANSITION, actual: TRANSITION)
+[TEST RUN] NightArtwork initialization
+[TEST PASS] canvas created
+[TEST PASS] width 1080 (expected: 1080, actual: 1080)
+[TEST PASS] height 1440 (expected: 1440, actual: 1440)
+[TEST PASS] context created
+[TEST RUN] NightArtwork generate collects data
+[NightArtwork] Generated artwork data: {
+  path: [],
+  pulses: [],
+  blooms: [],
+  glyphs: [],
+  objects: [],
+  ending: 'awakening',
+  profile: { awakening: 0.5, unraveling: 0.25, celebration: 0.25 },
+  timestamp: 1796825480910
+}
+[TEST PASS] generated flag set
+[TEST PASS] data populated
+[TEST PASS] path is array
+[TEST RUN] NightArtwork render produces canvas
+[TEST PASS] returns canvas
+[TEST PASS] output width 1080 (expected: 1080, actual: 1080)
+[TEST PASS] output height 1440 (expected: 1440, actual: 1440)
+[TEST RUN] NightArtwork toDataURL produces PNG
+[TEST PASS] returns string
+[TEST PASS] PNG data URL
+[TEST RUN] NightArtwork ending-specific styles
+[NightArtwork] Generated artwork data: {
+  path: [],
+  pulses: [],
+  blooms: [],
+  glyphs: [],
+  objects: [],
+  ending: 'awakening',
+  profile: { awakening: 0.5, unraveling: 0.25, celebration: 0.25 },
+  timestamp: 1796825480972
+}
+[TEST PASS] awakening renders
+[NightArtwork] Generated artwork data: {
+  path: [],
+  pulses: [],
+  blooms: [],
+  glyphs: [],
+  objects: [],
+  ending: 'unraveling',
+  profile: { awakening: 0.5, unraveling: 0.25, celebration: 0.25 },
+  timestamp: 1796825480973
+}
+[TEST PASS] unraveling renders
+[NightArtwork] Generated artwork data: {
+  path: [],
+  pulses: [],
+  blooms: [],
+  glyphs: [],
+  objects: [],
+  ending: 'celebration',
+  profile: { awakening: 0.5, unraveling: 0.25, celebration: 0.25 },
+  timestamp: 1796825480973
+}
+[TEST PASS] celebration renders
+[TEST RUN] SaveManager schema version
+[SaveManager] Loaded save: 0 nights completed
+[TEST PASS] schema version matches CONFIG (expected: 1, actual: 1)
+[TEST RUN] SaveManager save and load cycle
+[SaveManager] No save data found
+[SaveManager] Saved night #1
+[TEST PASS] save returns true
+[TEST PASS] nightCount incremented (expected: 1, actual: 1)
+[SaveManager] Loaded save: 1 nights completed
+[TEST PASS] nightCount persists after restart (expected: 1, actual: 1)
+[TEST RUN] SaveManager ten-night rotation
+[SaveManager] No save data found
+[SaveManager] Saved night #1
+[SaveManager] Saved night #2
+[SaveManager] Saved night #3
+[SaveManager] Saved night #4
+[SaveManager] Saved night #5
+[SaveManager] Saved night #6
+[SaveManager] Saved night #7
+[SaveManager] Saved night #8
+[SaveManager] Saved night #9
+[SaveManager] Saved night #10
+[SaveManager] Saved night #11
+[SaveManager] Saved night #12
+[TEST PASS] total nights recorded (expected: 12, actual: 12)
+[TEST PASS] only max nights kept (expected: 10, actual: 10)
+[TEST PASS] exactly 10 nights retained (expected: 10, actual: 10)
+[TEST RUN] SaveManager corrupted data handling
+[SaveManager] Load failed: SyntaxError: Unexpected token 'o', "not valid json" is not valid JSON
+    at JSON.parse (<anonymous>)
+    at Object.load (eval at <anonymous> (/home/bss/Work/DHAW-/test-runner.js:163:3), <anonymous>:5367:29)
+    at Object.init (eval at <anonymous> (/home/bss/Work/DHAW-/test-runner.js:163:3), <anonymous>:5360:12)
+    at Object.eval (eval at <anonymous> (/home/bss/Work/DHAW-/test-runner.js:167:3), <anonymous>:334:10)
+    at Object.run (eval at <anonymous> (/home/bss/Work/DHAW-/test-runner.js:167:3), <anonymous>:39:12)
+    at testSaveManager (eval at <anonymous> (/home/bss/Work/DHAW-/test-runner.js:167:3), <anonymous>:327:17)
+    at runAllTests (eval at <anonymous> (/home/bss/Work/DHAW-/test-runner.js:167:3), <anonymous>:732:5)
+    at Timeout._onTimeout (/home/bss/Work/DHAW-/test-runner.js:171:28)
+    at listOnTimeout (node:internal/timers:685:17)
+    at process.processTimers (node:internal/timers:618:7)
+[TEST PASS] corrupted data handled gracefully (expected: 0, actual: 0)
+[TEST RUN] SaveManager missing artwork handling
+[SaveManager] No save data found
+[SaveManager] Saved night #1
+[TEST PASS] save succeeds without artwork
+[TEST RUN] NewNightManager seed generation
+[NewNightManager] Initialized with seed: 1796825546526 mood: Misty Alley
+[TEST PASS] seed is number
+[TEST PASS] seed is positive
+[TEST RUN] NewNightManager deterministic variation
+[TEST PASS] RNG deterministic with same seed (expected: 0.9797282677609473, actual: 0.9797282677609473)
+[TEST PASS] RNG deterministic with same seed (expected: 0.3067522644996643, actual: 0.3067522644996643)
+[TEST PASS] RNG deterministic with same seed (expected: 0.484205421525985, actual: 0.484205421525985)
+[TEST PASS] RNG deterministic with same seed (expected: 0.817934412509203, actual: 0.817934412509203)
+[TEST PASS] RNG deterministic with same seed (expected: 0.5094283693470061, actual: 0.5094283693470061)
+[TEST PASS] RNG deterministic with same seed (expected: 0.34747186047025025, actual: 0.34747186047025025)
+[TEST PASS] RNG deterministic with same seed (expected: 0.07375754183158278, actual: 0.07375754183158278)
+[TEST PASS] RNG deterministic with same seed (expected: 0.7663964673411101, actual: 0.7663964673411101)
+[TEST PASS] RNG deterministic with same seed (expected: 0.9968264393974096, actual: 0.9968264393974096)
+[TEST PASS] RNG deterministic with same seed (expected: 0.8250224851071835, actual: 0.8250224851071835)
+[TEST PASS] different seeds produce different sequences
+[TEST RUN] NewNightManager variation bounds
+[NewNightManager] Initialized with seed: 1796825546527 mood: Misty Alley
+[NewNightManager] Starting new night...
+[Moths] Initialized 6 moths
+[NightBlooms] Initialized 8 blooms
+[WallPlants] Initialized 12 plants
+[PassageGlyphs] Initialized 7 glyphs
+[NewNightManager] Applied world variation
+[NewNightManager] New night started, seed: 1796825612064 mood: Misty Alley
+[TEST PASS] moth x variation within bounds
+[TEST PASS] moth z variation within bounds
+[TEST PASS] moth x variation within bounds
+[TEST PASS] moth z variation within bounds
+[TEST PASS] moth x variation within bounds
+[TEST PASS] moth z variation within bounds
+[TEST PASS] moth x variation within bounds
+[TEST PASS] moth z variation within bounds
+[TEST PASS] moth x variation within bounds
+[TEST PASS] moth z variation within bounds
+[TEST PASS] moth x variation within bounds
+[TEST PASS] moth z variation within bounds
+[TEST RUN] ShareManager init
+[ShareManager] Initialized (native sharing unavailable; web fallback active)
+[TEST PASS] sharing initially false
+[TEST RUN] ShareManager fallback creates download link
+[TEST PASS] returns Promise
+[TEST RUN] Profile injection works
+[TEST PASS] pure awakening profile (expected: awakening, actual: awakening)
+[TEST PASS] pure unraveling profile (expected: unraveling, actual: unraveling)
+[TEST PASS] pure celebration profile (expected: celebration, actual: celebration)
+[TEST PASS] tie goes to awakening (expected: awakening, actual: awakening)
+[TEST PASS] awakening wins tie (expected: awakening, actual: awakening)
+[TEST PASS] unraveling wins tie (expected: unraveling, actual: unraveling)
+[TEST RUN] Fountain state transitions (DORMANT -> NOTICING -> AWAKENED)
+[DiscoveryManager] Initialized
+[SaveManager] No save data found
+[TEST PASS] fountain starts dormant (expected: DORMANT, actual: DORMANT)
+[TEST PASS] water signal moves fountain to noticing (expected: NOTICING, actual: NOTICING)
+[DiscoveryManager] New discovery: awakening fountain_awakened courtyardFountain profile: { awakening: 1, unraveling: 0, celebration: 0 }
+[Resonance.emit] PULSE from courtyardFountain
+[DiscoveryManager] New discovery: unraveling water_memory waterChannel profile: { awakening: 1, unraveling: 1, celebration: 0 }
+[DiscoveryManager] New discovery: awakening water_activated waterChannel profile: { awakening: 2, unraveling: 1, celebration: 0 }
+[DiscoveryManager] New discovery: unraveling wall_listened listeningWall profile: { awakening: 2, unraveling: 2, celebration: 0 }
+[Resonance.emit] WALL_LISTEN from listeningWall
+[DiscoveryManager] New discovery: celebration triple_echo worm profile: { awakening: 2, unraveling: 2, celebration: 1 }
+[DiscoveryManager] New discovery: celebration bell_rung bell profile: { awakening: 2, unraveling: 2, celebration: 2 }
+[DiscoveryManager] New discovery: awakening plant_grown wallPlants profile: { awakening: 3, unraveling: 2, celebration: 2 }
+[DiscoveryManager] New discovery: celebration moth_approached moths profile: { awakening: 3, unraveling: 2, celebration: 3 }
+[TEST PASS] direct pulse awakens fountain (expected: AWAKENED, actual: AWAKENED)
+[TEST PASS] fountain glow set on pulse
+[TEST RUN] Water pulse carries signal to fountain (intended path)
+[DiscoveryManager] Initialized
+[SaveManager] No save data found
+[DiscoveryManager] New discovery: unraveling water_memory waterChannel profile: { awakening: 0, unraveling: 1, celebration: 0 }
+[DiscoveryManager] New discovery: awakening water_activated waterChannel profile: { awakening: 1, unraveling: 1, celebration: 0 }
+[TEST PASS] water channel creates ripples
+[TEST PASS] water channel glow pulse set
+[TEST PASS] water channel marks fountain link (expected: true, actual: true)
+[TEST PASS] fountain receives water signal
+[DiscoveryManager] New discovery: awakening fountain_awakened courtyardFountain profile: { awakening: 2, unraveling: 1, celebration: 0 }
+[Resonance.emit] PULSE from courtyardFountain
+[DiscoveryManager] New discovery: unraveling wall_listened listeningWall profile: { awakening: 2, unraveling: 2, celebration: 0 }
+[Resonance.emit] WALL_LISTEN from listeningWall
+[DiscoveryManager] New discovery: celebration triple_echo worm profile: { awakening: 2, unraveling: 2, celebration: 1 }
+[DiscoveryManager] New discovery: celebration bell_rung bell profile: { awakening: 2, unraveling: 2, celebration: 2 }
+[DiscoveryManager] New discovery: awakening plant_grown wallPlants profile: { awakening: 3, unraveling: 2, celebration: 2 }
+[DiscoveryManager] New discovery: celebration moth_approached moths profile: { awakening: 3, unraveling: 2, celebration: 3 }
+[DiscoveryManager] New discovery: unraveling symbol_revealed hiddenSymbol profile: { awakening: 3, unraveling: 3, celebration: 3 }
+[TEST PASS] fountain awakens via water-channel resonance path (expected: AWAKENED, actual: AWAKENED)
+[TEST RUN] ListeningWall state transitions (DORMANT -> LISTENING -> AWAKENED)
+[DiscoveryManager] Initialized
+[SaveManager] No save data found
+[TEST PASS] wall starts dormant (expected: DORMANT, actual: DORMANT)
+[TEST PASS] proximity puts wall in listening state (expected: LISTENING, actual: LISTENING)
+[DiscoveryManager] New discovery: unraveling wall_listened listeningWall profile: { awakening: 0, unraveling: 1, celebration: 0 }
+[Resonance.emit] WALL_LISTEN from listeningWall
+[DiscoveryManager] New discovery: unraveling symbol_revealed hiddenSymbol profile: { awakening: 0, unraveling: 2, celebration: 0 }
+[DiscoveryManager] New discovery: celebration triple_echo worm profile: { awakening: 0, unraveling: 2, celebration: 1 }
+[TEST PASS] pulse awakens listening wall (expected: AWAKENED, actual: AWAKENED)
+[TEST PASS] wall reveal amount set
+[TEST RUN] WALL_LISTEN propagates to HiddenSymbol
+[DiscoveryManager] Initialized
+[SaveManager] No save data found
+[Resonance.register] listeningWall -> hiddenSymbol
+[DiscoveryManager] New discovery: unraveling wall_listened listeningWall profile: { awakening: 0, unraveling: 1, celebration: 0 }
+[Resonance.emit] WALL_LISTEN from listeningWall
+[DiscoveryManager] New discovery: unraveling symbol_revealed hiddenSymbol profile: { awakening: 0, unraveling: 2, celebration: 0 }
+[DiscoveryManager] New discovery: celebration triple_echo worm profile: { awakening: 0, unraveling: 2, celebration: 1 }
+[TEST PASS] wall awakened by pulse (expected: AWAKENED, actual: AWAKENED)
+[TEST PASS] hidden symbol reacts to WALL_LISTEN
+[TEST RUN] Resonance circular protection (no infinite loop)
+[DiscoveryManager] Initialized
+[SaveManager] No save data found
+[Resonance.register] testA -> testB
+[Resonance.register] testB -> testA
+[Resonance.emit] PULSE from testA
+[TEST PASS] circular propagation does not loop A endlessly (calls=0)
+[TEST PASS] circular propagation does not loop B endlessly (calls=1)
+[TEST RUN] Resonance depth limit is enforced
+[DiscoveryManager] Initialized
+[SaveManager] No save data found
+[Resonance.register] chain0 -> chain1
+[Resonance.register] chain1 -> chain2
+[Resonance.register] chain2 -> chain3
+[Resonance.emit] PULSE from chain0
+[TEST PASS] propagation depth bounded (saw 3)
+[TEST RUN] Resonance cooldown prevents rapid repeat firing
+[DiscoveryManager] Initialized
+[SaveManager] No save data found
+[Resonance.register] srcObj -> tgtObj
+[Resonance.emit] PULSE from srcObj
+[Resonance.emit] PULSE from srcObj
+[TEST PASS] cooldown blocks immediate repeat (expected: 1, actual: 1)
+[Resonance.emit] PULSE from srcObj
+[TEST PASS] event fires again after cooldown (expected: 2, actual: 2)
+[TEST RUN] Stillness event triggers and cancels correctly
+[DiscoveryManager] Initialized
+[SaveManager] No save data found
+[TEST PASS] stillness does not trigger too early (expected: false, actual: false)
+[TEST PASS] stillness timer accumulates while still
+[TEST PASS] movement cancels stillness timer (expected: 0, actual: 0)
+[DiscoveryManager] New discovery: celebration fountain_stillness courtyardFountain profile: { awakening: 0, unraveling: 0, celebration: 1 }
+[TEST PASS] stillness triggers after sustained pause (expected: true, actual: true)
+[TEST PASS] stillness creates visible fountain memory glow
+[TEST PASS] stillness glow fades (transient)
+[TEST RUN] Discovery idempotency (no duplicate records)
+[DiscoveryManager] Initialized
+[SaveManager] No save data found
+[DiscoveryManager] New discovery: awakening fountain_awakened courtyardFountain profile: { awakening: 1, unraveling: 0, celebration: 0 }
+[TEST PASS] same discovery recorded only once (expected: 1, actual: 1)
+[TEST PASS] profile not inflated by duplicate (expected: 1, actual: 1)
+[TEST RUN] Reset/lifecycle clears transient courtyard state
+[DiscoveryManager] Initialized
+[SaveManager] No save data found
+[TEST PASS] fountain reset to dormant (expected: DORMANT, actual: DORMANT)
+[TEST PASS] fountain still timer reset (expected: 0, actual: 0)
+[TEST PASS] fountain still trigger reset (expected: false, actual: false)
+[TEST PASS] wall reset to dormant (expected: DORMANT, actual: DORMANT)
+[TEST PASS] wall reveal reset (expected: 0, actual: 0)
+[TEST PASS] water ripples cleared (expected: 0, actual: 0)
+[TEST PASS] water glow reset (expected: 0, actual: 0)
+[TEST PASS] water memory reflection cleared (expected: null, actual: null)
+[TEST RUN] Save/reload compatibility keeps minimal discovery key
+[DiscoveryManager] Initialized
+[SaveManager] No save data found
+[DiscoveryManager] New discovery: awakening fountain_awakened courtyardFountain profile: { awakening: 1, unraveling: 0, celebration: 0 }
+[TEST PASS] discovery key persisted in save manager (expected: true, actual: true)
+[SaveManager] Loaded save: 0 nights completed
+[TEST PASS] discovery key survives reload (expected: true, actual: true)
+[TEST PASS] fountain restores remembered consequence from saved key (expected: true, actual: true)
+[TEST PASS] remembered fountain has subtle revisit glow
+[TEST RUN] Repeated fountain pulses do not duplicate awakening discovery
+[DiscoveryManager] Initialized
+[SaveManager] No save data found
+[DiscoveryManager] New discovery: awakening fountain_awakened courtyardFountain profile: { awakening: 1, unraveling: 0, celebration: 0 }
+[DiscoveryManager] New discovery: celebration triple_echo worm profile: { awakening: 1, unraveling: 0, celebration: 1 }
+[Resonance.emit] PULSE from courtyardFountain
+[DiscoveryManager] New discovery: unraveling water_memory waterChannel profile: { awakening: 1, unraveling: 1, celebration: 1 }
+[DiscoveryManager] New discovery: awakening water_activated waterChannel profile: { awakening: 2, unraveling: 1, celebration: 1 }
+[DiscoveryManager] New discovery: unraveling wall_listened listeningWall profile: { awakening: 2, unraveling: 2, celebration: 1 }
+[Resonance.emit] WALL_LISTEN from listeningWall
+[DiscoveryManager] New discovery: celebration bell_rung bell profile: { awakening: 2, unraveling: 2, celebration: 2 }
+[DiscoveryManager] New discovery: awakening plant_grown wallPlants profile: { awakening: 3, unraveling: 2, celebration: 2 }
+[DiscoveryManager] New discovery: celebration moth_approached moths profile: { awakening: 3, unraveling: 2, celebration: 3 }
+[DiscoveryManager] New discovery: unraveling symbol_revealed hiddenSymbol profile: { awakening: 3, unraveling: 3, celebration: 3 }
+[Resonance.emit] PULSE from courtyardFountain
+[Resonance.emit] WALL_LISTEN from listeningWall
+[DiscoveryManager] New discovery: awakening window_lit interactiveWindow profile: { awakening: 4, unraveling: 3, celebration: 3 }
+[TEST PASS] fountain awakening recorded once (expected: 1, actual: 1)
+[TEST PASS] fountain remains awakened (expected: AWAKENED, actual: AWAKENED)
+[TEST RUN] Courtyard chain reaches wall/symbol from water pulse
+[DiscoveryManager] Initialized
+[SaveManager] No save data found
+[Resonance.register] waterChannel -> metalCan,bell,courtyardFountain,listeningWall,wallPlants,moths
+[Resonance.register] courtyardFountain -> waterChannel,nightBlooms,listeningWall
+[Resonance.register] listeningWall -> hiddenSymbol
+[DiscoveryManager] New discovery: unraveling water_memory waterChannel profile: { awakening: 0, unraveling: 1, celebration: 0 }
+[DiscoveryManager] New discovery: awakening water_activated waterChannel profile: { awakening: 1, unraveling: 1, celebration: 0 }
+[TEST PASS] water reacts
+[TEST PASS] fountain receives signal
+[DiscoveryManager] New discovery: awakening fountain_awakened courtyardFountain profile: { awakening: 2, unraveling: 1, celebration: 0 }
+[DiscoveryManager] New discovery: celebration triple_echo worm profile: { awakening: 2, unraveling: 1, celebration: 1 }
+[Resonance.emit] PULSE from courtyardFountain
+[DiscoveryManager] New discovery: unraveling wall_listened listeningWall profile: { awakening: 2, unraveling: 2, celebration: 1 }
+[Resonance.emit] WALL_LISTEN from listeningWall
+[DiscoveryManager] New discovery: celebration bell_rung bell profile: { awakening: 2, unraveling: 2, celebration: 2 }
+[DiscoveryManager] New discovery: awakening plant_grown wallPlants profile: { awakening: 3, unraveling: 2, celebration: 2 }
+[DiscoveryManager] New discovery: celebration moth_approached moths profile: { awakening: 3, unraveling: 2, celebration: 3 }
+[DiscoveryManager] New discovery: unraveling symbol_revealed hiddenSymbol profile: { awakening: 3, unraveling: 3, celebration: 3 }
+[TEST PASS] fountain awakened in chain (expected: AWAKENED, actual: AWAKENED)
+[TEST PASS] listening wall awakened by courtyard chain (expected: AWAKENED, actual: AWAKENED)
+[TEST PASS] hidden symbol reached by WALL_LISTEN path
+[TEST SUMMARY] Passed: 140 Failed: 0 Total: 140
+[TEST HARNESS] Complete: 140/140 passed
+
+[TEST SUMMARY] Passed: 140 Failed: 0 Total: 140

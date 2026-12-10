@@ -1,0 +1,30 @@
+==avahi-browse-current==
++ wlp3s0 IPv6 adb-R52R207X6DN-zTuunc (2)                    _adb-tls-connect._tcp local
++ wlp3s0 IPv6 adb-R52R207X6DN-zTuunc                        _adb-tls-connect._tcp local
++ wlp3s0 IPv4 adb-R52R207X6DN-zTuunc (2)                    _adb-tls-connect._tcp local
++ wlp3s0 IPv4 adb-R52R207X6DN-zTuunc                        _adb-tls-connect._tcp local
+= wlp3s0 IPv6 adb-R52R207X6DN-zTuunc (2)                    _adb-tls-connect._tcp local
+   hostname = [Android-3.local]
+   address = [192.168.100.12]
+   port = [39633]
+   txt = ["api=" "name=SM-P610" "v=1"]
+= wlp3s0 IPv6 adb-R52R207X6DN-zTuunc                        _adb-tls-connect._tcp local
+   hostname = [Android-3.local]
+   address = [192.168.100.12]
+   port = [38927]
+   txt = ["api=" "name=SM-P610" "v=1"]
+= wlp3s0 IPv4 adb-R52R207X6DN-zTuunc (2)                    _adb-tls-connect._tcp local
+   hostname = [Android-3.local]
+   address = [192.168.100.12]
+   port = [39633]
+   txt = ["api=" "name=SM-P610" "v=1"]
+= wlp3s0 IPv4 adb-R52R207X6DN-zTuunc                        _adb-tls-connect._tcp local
+   hostname = [Android-3.local]
+   address = [192.168.100.12]
+   port = [38927]
+   txt = ["api=" "name=SM-P610" "v=1"]
+==adb-mdns-current==
+List of discovered mdns services
+adb-R52R207X6DN-zTuunc	_adb-tls-connect._tcp	192.168.100.12:38927
+adb-R52R207X6DN-zTuunc (2)	_adb-tls-connect._tcp	192.168.100.12:39633
+

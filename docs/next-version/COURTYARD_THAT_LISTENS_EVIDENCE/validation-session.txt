@@ -1,0 +1,14 @@
+2026-12-09T16:51:38+01:00
+branch=next-version/living-medina-p0
+head=c6e7d66
+status:
+ M index.html
+ M test-harness.js
+ M test-runner.js
+ M www/index.html
+?? docs/next-version/COURTYARD_THAT_LISTENS_EVIDENCE/
+?? docs/next-version/COURTYARD_THAT_LISTENS_IMPLEMENTATION.md
+?? docs/next-version/COURTYARD_THAT_LISTENS_TEST_REPORT.md
+?? docs/next-version/COURTYARD_THAT_LISTENS_VISUAL_REPORT.md
+no pointer dispatch tool found
+firefox=/usr/bin/firefox

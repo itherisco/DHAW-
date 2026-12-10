@@ -1,0 +1,24 @@
+0af6f99e70754590132fa2049fc1361f5960fada241e311cfc55f12c7e77bfb2  android/app/build/outputs/apk/debug/app-debug.apk
+---
+-rw-r--r-- 1 bss bss 4.6M Dec  9 18:29 android/app/build/outputs/apk/debug/app-debug.apk
+---
+package: name='com.dhaw.game' versionCode='1' versionName='1.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+sdkVersion:'26'
+targetSdkVersion:'36'
+uses-permission: name='android.permission.VIBRATE'
+uses-permission: name='android.permission.WAKE_LOCK'
+uses-permission: name='com.dhaw.game.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+application-label:'Dhaw'
+application-label-af:'Dhaw'
+application-label-am:'Dhaw'
+application-label-ar:'Dhaw'
+application-label-as:'Dhaw'
+application-label-az:'Dhaw'
+application-label-be:'Dhaw'
+application-label-bg:'Dhaw'
+application-label-bn:'Dhaw'
+application-label-bs:'Dhaw'
+application-label-ca:'Dhaw'
+application-label-cs:'Dhaw'
+application-label-da:'Dhaw'
+application-label-de:'Dhaw'
