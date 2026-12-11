@@ -569,19 +569,25 @@
       GameState.worm.segments[0].pos.x = CourtyardFountain.pos.x;
       GameState.worm.segments[0].pos.z = CourtyardFountain.pos.z;
       GameState.worm.state = 'IDLE';
-      Input.down = false;
+      // Simulate an intentional trusted player hold (gesture active, pointer still).
+      Input.down = true;
+      Input.id = 1;
+      Input.playerGestureActive = true;
+      Input.gestureReleaseUntil = 0;
       Input.speed = 0;
       // Not enough time yet
       CourtyardFountain.update(1.0);
       TestHarness.assertEqual(CourtyardFountain.stillTriggered, false, 'stillness does not trigger too early');
       TestHarness.assert(CourtyardFountain.stillTimer > 0, 'stillness timer accumulates while still');
-      // Cancel by movement
+      // Cancel by movement (gesture still active but moving)
       Input.down = true;
       Input.speed = 3.0;
       CourtyardFountain.update(0.2);
       TestHarness.assertEqual(CourtyardFountain.stillTimer, 0, 'movement cancels stillness timer');
       // Trigger with sustained stillness
-      Input.down = false;
+      Input.down = true;
+      Input.id = 1;
+      Input.playerGestureActive = true;
       Input.speed = 0;
       CourtyardFountain.stillCooldown = 0;
       CourtyardFountain.stillTriggered = false;
@@ -591,6 +597,8 @@
       var glowAfter = CourtyardFountain.revisitGlow;
       CourtyardFountain.update(1.0);
       TestHarness.assert(CourtyardFountain.revisitGlow < glowAfter, 'stillness glow fades (transient)');
+      // cleanup
+      Input.down = false; Input.id = null; Input.playerGestureActive = false; Input.speed = 0;
     });
 
     TestHarness.run('Discovery idempotency (no duplicate records)', function() {

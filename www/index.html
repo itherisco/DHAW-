@@ -284,7 +284,11 @@
 
   function finite(v, fb) { return (typeof v === 'number' && isFinite(v)) ? v : fb; }
   function safeDiv(a, b, fb) { return (b !== 0 && isFinite(a) && isFinite(b)) ? a / b : fb; }
-  function triggerHaptic(pattern) {
+  function triggerHaptic(pattern, authorized) {
+    // Haptics are feedback for a real player gesture/action. Never allow autonomous state
+    // (PLAYING phase, timers, resonance chains, proximity, discoveries) to authorize vibration.
+    var allow = (authorized === true) || (typeof Input !== 'undefined' && Input && Input.isGestureAuthorized && Input.isGestureAuthorized());
+    if (!allow) return;
     try {
       if (CONFIG.ENABLE_HAPTICS && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         navigator.vibrate(pattern);
@@ -2022,7 +2026,28 @@
   var Input = {
     down: false, id: null, screenX: 0, screenY: 0, worldX: 0, worldZ: 0,
     speed: 0, lastMoveTime: 0, lastX: 0, lastY: 0, hasInteracted: false,
+    playerGestureActive: false,
+    lastGestureTime: 0,
+    gestureReleaseUntil: 0,
     initialized: false,
+    // Reset transient pointer state when pointer is released/cancelled/lost or focus changes.
+    // Does NOT clear hasInteracted (UI-only "player has ever interacted" flag).
+    resetPointerState: function() {
+      Input.down = false;
+      Input.id = null;
+      Input.speed = 0;
+      Input.lastMoveTime = 0;
+      Input.lastX = 0;
+      Input.lastY = 0;
+      Input.screenX = 0;
+      Input.screenY = 0;
+    },
+    // True only during an active trusted pointer gesture, or briefly after a trusted release/cancel
+    // so the same gesture's release feedback (e.g. pulse haptic) can fire. Never true from PLAYING phase alone.
+    isGestureAuthorized: function() {
+      return Input.playerGestureActive === true
+        || (Input.gestureReleaseUntil > 0 && performance.now() <= Input.gestureReleaseUntil);
+    },
     // Triple-tap for debug overlay (bottom-left corner)
     tapCount: 0, lastTapTime: 0, lastTapX: 0, lastTapY: 0,
     updateWorldFromScreen: function(clientX, clientY) {
@@ -2036,7 +2061,14 @@
     init: function() { recordInit('inputInit'); if (this.initialized) return; this.initialized = true; var canvas = document.getElementById('game'); canvas.addEventListener('pointerdown', function(e) {
         if (!Audio.initialized) Audio.init();
         Audio.resume();
-        Input.hasInteracted = true;
+
+        // Only treat as a genuine player gesture when the event is trusted and has a valid pointer identity.
+        var trusted = (e && e.isTrusted === true);
+        var pointerId = (e && typeof e.pointerId === 'number') ? e.pointerId : null;
+        if (trusted && pointerId !== null) {
+          Input.hasInteracted = true;
+          Input.lastGestureTime = performance.now();
+        }
 
         // Triple-tap debug overlay (bottom-left corner, 20% of CSS screen)
         var w = (Renderer && Renderer.width) ? Renderer.width : window.innerWidth;
@@ -2164,18 +2196,29 @@
           }
         }
 
-        if (Input.id !== null) return;
-        Input.id = e.pointerId; Input.down = true;
+        // Only a trusted pointerdown with a pointer id can arm movement/gather input.
+        if (!trusted || pointerId === null) {
+          e.preventDefault();
+          return;
+        }
+        // Ignore a second active pointer (no multi-touch gesture support in this interaction model).
+        if (Input.id !== null && Input.id !== pointerId) {
+          e.preventDefault();
+          return;
+        }
+        Input.playerGestureActive = true;
+        Input.lastGestureTime = performance.now();
+        Input.id = pointerId; Input.down = true;
         Input.screenX = Input.lastX = e.clientX; Input.screenY = Input.lastY = e.clientY;
         Input.speed = 0; Input.lastMoveTime = performance.now();
-        try { canvas.setPointerCapture(e.pointerId); } catch(_) {}
+        try { canvas.setPointerCapture(pointerId); } catch(_) {}
 
         Input.updateWorldFromScreen(e.clientX, e.clientY);
         if (Worm) Worm.setTarget(Input.worldX, Input.worldZ);
         e.preventDefault();
       }, { passive: false });
       canvas.addEventListener('pointermove', function(e) {
-        if (Input.id !== e.pointerId) return;
+        if (Input.id === null || Input.id !== e.pointerId) return;
         var now = performance.now(); var dx = e.clientX - Input.screenX; var dy = e.clientY - Input.screenY;
         var dt = Math.max(0.001, (now - Input.lastMoveTime) / 1000);
         Input.speed = Math.sqrt(dx*dx + dy*dy) / dt * 0.01;
@@ -2185,13 +2228,29 @@
         e.preventDefault();
       }, { passive: false });
       function endPointer(e) {
-        if (Input.id !== e.pointerId) return;
-        Input.down = false; Input.id = null; Input.speed = 0;
-        try { canvas.releasePointerCapture(e.pointerId); } catch(_) {}
-        e.preventDefault();
+        // Always end gesture authorization on pointer release/cancel for the active pointer.
+        if (Input.id !== null && e && typeof e.pointerId === 'number' && e.pointerId !== Input.id) return;
+        Input.playerGestureActive = false;
+        // Brief window allows the same gesture's release action (e.g. GATHER->PULSE) to emit haptic feedback.
+        Input.gestureReleaseUntil = performance.now() + 350;
+        Input.resetPointerState();
+        try { if (e && typeof e.pointerId === 'number') canvas.releasePointerCapture(e.pointerId); } catch(_) {}
+        if (e && e.preventDefault) e.preventDefault();
+      }
+      function clearPointerState() {
+        Input.playerGestureActive = false;
+        Input.gestureReleaseUntil = 0;
+        Input.resetPointerState();
       }
       canvas.addEventListener('pointerup', endPointer, { passive: false });
       canvas.addEventListener('pointercancel', endPointer, { passive: false });
+      canvas.addEventListener('lostpointercapture', function(e) {
+        if (Input.id !== null && e && typeof e.pointerId === 'number' && e.pointerId !== Input.id) return;
+        clearPointerState();
+      });
+      window.addEventListener('blur', clearPointerState);
+      window.addEventListener('pagehide', clearPointerState);
+      document.addEventListener('visibilitychange', function() { if (document.hidden) clearPointerState(); });
       canvas.addEventListener('contextmenu', function(e){ e.preventDefault(); });
       document.addEventListener('gesturestart', function(e){ e.preventDefault(); });
     },
@@ -2253,6 +2312,10 @@
           if (!conn.lastFired) conn.lastFired = {};
           var srcObj = window[ev.source];
           var propData = (srcObj && srcObj.pos) ? { pos: srcObj.pos, strength: (ev.data && ev.data.strength ? ev.data.strength : 0.5) * 0.85 } : ev.data;
+          if (ev && ev.data && ev.data.playerCaused) {
+            if (!propData || typeof propData !== 'object') propData = { playerCaused: true };
+            else propData.playerCaused = true;
+          }
           var firedAny = false;
           for (var t = 0; t < conn.targets.length; t++) {
             var target = conn.targets[t];
@@ -2301,7 +2364,8 @@
   function onWormPulse(pos, strength) {
     if (World && World.pulseLightNear) World.pulseLightNear(pos, strength, '#ffe8b0');
     if (EnvironmentalMemory && EnvironmentalMemory.recordPulse) EnvironmentalMemory.recordPulse(pos.x, pos.z, strength);
-    Resonance.emit({ type: 'PULSE', source: 'worm', data: { pos: pos, strength: strength }, time: Engine.time });
+    var playerCaused = !!(typeof Input !== 'undefined' && Input && Input.isGestureAuthorized && Input.isGestureAuthorized());
+    Resonance.emit({ type: 'PULSE', source: 'worm', data: { pos: pos, strength: strength, playerCaused: playerCaused }, time: Engine.time });
   }
   function onResonanceEvent(targetId, event) { if (window[targetId] && window[targetId].onResonance) window[targetId].onResonance(event); }
   // window.onWormPulse and window.onResonanceEvent will be set in boot() after Capacitor bridge is ready
@@ -3008,8 +3072,10 @@
       }
       var wormSpeed = (worm && worm.vel) ? Math.hypot(worm.vel.x || 0, worm.vel.z || 0) : 0;
       var still = speed < 0.06 && wormSpeed < 0.08 && (!worm || worm.state !== 'GATHER');
+      // Intentional stillness: only counts after the player has held a trusted gesture still for the dwell.
+      var playerStill = (typeof Input !== 'undefined' && Input && Input.isGestureAuthorized && Input.isGestureAuthorized() && speed < 0.06 && wormSpeed < 0.08 && (!worm || worm.state !== 'GATHER'));
       var canStillReact = this.state === 'AWAKENED' && d < 3.2 && this.stillCooldown <= 0 && !this.stillTriggered;
-      if (canStillReact && still) {
+      if (canStillReact && playerStill) {
         this.stillTimer += dt;
         if (this.stillTimer >= 2.4) {
           this.stillTimer = 0;
@@ -3025,7 +3091,7 @@
         }
       } else {
         this.stillTimer = 0;
-        if (d > 4.2 || !still) this.stillTriggered = false;
+        if (d > 4.2 || !playerStill) this.stillTriggered = false;
       }
 
       // Revisit consequence: a discovered fountain keeps a faint memory when re-entered.
@@ -3547,6 +3613,7 @@
         World.pulseLightNear(event.data.pos, event.data.strength || 0.4, '#ffdca0');
       }
       var reacted = false;
+      var playerCaused = !!(event && event.data && event.data.playerCaused);
       for (var i = 0; i < this.list.length; i++) {
         var m = this.list[i];
         var dx = m.pos.x - event.data.pos.x;
@@ -3555,6 +3622,7 @@
         if (dist < 6) {
           m.state = 'REACTING';
           m.reactionTimer = CONFIG.MOTH_REACTION_DURATION;
+          m.playerCausedReact = playerCaused;
           m.velocity.x += (dx / (dist || 1)) * event.data.strength * 2;
           m.velocity.z += (dz / (dist || 1)) * event.data.strength * 2;
           reacted = true;
@@ -4545,11 +4613,13 @@
           l.glow = 0.85 + 0.15 * Math.sin(Engine.time * 3 + i);
           continue;
         }
-        // Check if an attracted/following moth flutters close under this balcony lantern
+        // Check if a pulse-reacting moth flutters close under this balcony lantern.
+        // Only REACTING moths from a player-caused pulse can ignite a lantern.
+        // Passive ambient attraction/following must not award permanent discoveries.
         if (Moths && Moths.list) {
           for (var j = 0; j < Moths.list.length; j++) {
             var m = Moths.list[j];
-            if (m.state === 'ATTRACTED' || m.state === 'FOLLOWING' || m.state === 'REACTING') {
+            if (m.state === 'REACTING' && m.playerCausedReact) {
               var d = Math.hypot(m.pos.x - l.pos.x, m.pos.z - l.pos.z);
               if (d < 3.0) {
                 this.ignite(l);
@@ -4724,7 +4794,8 @@
       if (worm && worm.segments.length && EndingManager.phase === 'NONE' && GameState.phase === 'PLAYING') {
         var head = worm.segments[0].pos;
         var dist = Math.hypot(head.x - this.pos.x, head.z - this.pos.z);
-        if (dist < 2.2 && (worm.state === 'GATHER' || !GameState.input.down)) {
+        // Require deliberate player gather near altar; do not auto-trigger from idle/autonomous presence.
+        if (dist < 2.2 && worm.state === 'GATHER' && Input && Input.down === true && Input.isGestureAuthorized && Input.isGestureAuthorized()) {
           this.holdTimer += dt;
           if (this.holdTimer >= 1.6) {
             this.triggerEnding();
@@ -6065,7 +6136,6 @@
     archiveButtons: null,
     init: function() {
       recordInit('gameStateInit');
-      SaveManager.init();
       MetaProgress.init();
       this.worm = Worm; recordInit('wormInit'); Worm.init();
       var initW = window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 390;
@@ -6083,13 +6153,13 @@
       // Initialize Enhanced Exploration systems
       WallMurals.init(); BalconyLanterns.init(); BalconyLanterns.syncFromWorld(); PassageGate.init(); DawnAltar.init();
       // Initialize Stage 4 systems.
-      // Each optional subsystem is wrapped so one failure can never
-      // prevent the core game from starting.
-      try { DiscoveryManager.init(); } catch (e) { recordError(e, 'DiscoveryManager.init'); }
-      try { EndingManager.init(); } catch (e) { recordError(e, 'EndingManager.init'); }
-      try { NightArtwork.init(); } catch (e) { recordError(e, 'NightArtwork.init'); }
-      try { ShareManager.init(); } catch (e) { recordError(e, 'ShareManager.init'); }
-      try { NewNightManager.init(); } catch (e) { recordError(e, 'NewNightManager.init'); }
+      // Defensive init: auxiliary subsystems must not prevent core boot.
+      try { if (DiscoveryManager && DiscoveryManager.init) DiscoveryManager.init(); } catch (e) { recordError(e, 'DiscoveryManager.init'); }
+      try { if (EndingManager && EndingManager.init) EndingManager.init(); } catch (e) { recordError(e, 'EndingManager.init'); }
+      try { if (NightArtwork && NightArtwork.init) NightArtwork.init(); } catch (e) { recordError(e, 'NightArtwork.init'); }
+      try { if (ShareManager && ShareManager.init) ShareManager.init(); } catch (e) { recordError(e, 'ShareManager.init'); }
+      try { if (NewNightManager && NewNightManager.init) NewNightManager.init(); } catch (e) { recordError(e, 'NewNightManager.init'); }
+
       // Register Resonance connections (propagate chain when objects awaken/activate)
       Resonance.register('worm', ['metalCan', 'interactiveWindow', 'bell', 'hiddenSymbol', 'waterChannel', 'courtyardFountain', 'listeningWall', 'wallMurals', 'balconyLanterns', 'passageGate', 'dawnAltar']);
       Resonance.register('metalCan', ['bell'], function(data) { return data.strength > 0.4 && MetalCan.state === 'AWAKENED'; });
@@ -6708,7 +6778,11 @@
     if (typeof PassageGate !== 'undefined') PassageGate.reset();
     if (typeof DawnAltar !== 'undefined') DawnAltar.reset();
     if (Resonance.reset) Resonance.reset();
-    DiscoveryManager.init(); EndingManager.init(); NightArtwork.init(); ShareManager.init(); NewNightManager.init();
+    try { if (DiscoveryManager && DiscoveryManager.init) DiscoveryManager.init(); } catch (e) { recordError(e, 'DiscoveryManager.init'); }
+    try { if (EndingManager && EndingManager.init) EndingManager.init(); } catch (e) { recordError(e, 'EndingManager.init'); }
+    try { if (NightArtwork && NightArtwork.init) NightArtwork.init(); } catch (e) { recordError(e, 'NightArtwork.init'); }
+    try { if (ShareManager && ShareManager.init) ShareManager.init(); } catch (e) { recordError(e, 'ShareManager.init'); }
+    try { if (NewNightManager && NewNightManager.init) NewNightManager.init(); } catch (e) { recordError(e, 'NewNightManager.init'); }
     // Reset camera and worm
     Camera.eye = Vec3.create(0, 2.5, 8);
     Camera.target = Vec3.create(0, 0.5, 0);
@@ -6721,11 +6795,11 @@
 
   function boot() {
     recordInit('boot');
-    // Load save data first
-    SaveManager.init();
+    // Load save data first (single canonical init point).
+    try { SaveManager.init(); } catch (e) { recordError(e, 'SaveManager.init'); }
     // Update debug div with night count
     var dbg = document.getElementById('dbg');
-    if (dbg) dbg.textContent = 'Dhaw Engine: Night ' + (SaveManager.nightCount + 1);
+    if (dbg) dbg.textContent = 'Dhaw Engine: Night ' + ((SaveManager && SaveManager.nightCount ? SaveManager.nightCount : 0) + 1);
 
     // Expose test hooks after Capacitor bridge is ready
     window.onWormPulse = onWormPulse;

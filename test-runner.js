@@ -60,18 +60,40 @@
     };
   }
 
+  function makeEventTarget(obj) {
+    var listeners = {};
+    obj.addEventListener = function(type, fn) {
+      if (!listeners[type]) listeners[type] = [];
+      listeners[type].push(fn);
+    };
+    obj.removeEventListener = function(type, fn) {
+      if (!listeners[type]) return;
+      listeners[type] = listeners[type].filter(function(f) { return f !== fn; });
+    };
+    obj.dispatchEvent = function(type, evt) {
+      var list = listeners[type] || [];
+      evt = evt || {};
+      if (!evt.type) evt.type = type;
+      if (!evt.preventDefault) evt.preventDefault = function() { evt.defaultPrevented = true; };
+      for (var i = 0; i < list.length; i++) list[i](evt);
+      return !evt.defaultPrevented;
+    };
+    obj._listeners = listeners;
+    return obj;
+  }
+
   function makeMockCanvas() {
     var ctx = makeMockCtx();
-    return {
+    var c = {
       width: 1080,
       height: 1440,
       style: {},
-      addEventListener: function() {},
       setPointerCapture: function() {},
       releasePointerCapture: function() {},
       getContext: function() { return ctx; },
       toDataURL: function() { return 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='; }
     };
+    return makeEventTarget(c);
   }
 
   var gameCanvas = makeMockCanvas();
@@ -101,7 +123,7 @@
     configurable: true
   });
 
-  var mockDocument = {
+  var mockDocument = makeEventTarget({
     body: {
       style: {},
       appendChild: function() {},
@@ -109,7 +131,6 @@
     },
     title: '',
     hidden: false,
-    addEventListener: function() {},
     createElement: function(tag) {
       if (tag === 'canvas') return makeMockCanvas();
       return { style: {}, click: function() {}, download: '', href: '', src: '', onclick: null };
@@ -119,9 +140,14 @@
       if (id === 'debugOverlay') return debugOverlayEl;
       return { style: {}, textContent: '' };
     }
-  };
+  });
 
   global.window.document = mockDocument;
+  // Keep window as an event target for blur/pagehide/resize/visibility tests.
+  var _winListeners = {};
+  global.window.addEventListener = function(type, fn) { (_winListeners[type] || (_winListeners[type]=[])).push(fn); };
+  global.window.removeEventListener = function(type, fn) { if (_winListeners[type]) _winListeners[type] = _winListeners[type].filter(function(f){return f!==fn;}); };
+  global.window.dispatchEvent = function(type, evt) { var list=_winListeners[type]||[]; evt=evt||{}; if(!evt.type) evt.type=type; if(!evt.preventDefault) evt.preventDefault=function(){evt.defaultPrevented=true;}; for(var i=0;i<list.length;i++) list[i](evt); return !evt.defaultPrevented; };
   global.document = mockDocument;
   global.performance = global.window.performance;
   global.localStorage = mockStorage;
@@ -157,7 +183,7 @@
   }
   var scriptBody = match[1].replace(
     'boot();',
-    'boot();\n  global.CONFIG = CONFIG; global.Engine = Engine; global.createRNG = createRNG; global.DiscoveryManager = DiscoveryManager; global.EndingManager = EndingManager; global.NightArtwork = NightArtwork; global.SaveManager = SaveManager; global.NewNightManager = NewNightManager; global.ShareManager = ShareManager; global.Moths = Moths; global.NightBlooms = NightBlooms; global.WallPlants = WallPlants; global.MetalCan = MetalCan; global.InteractiveWindow = InteractiveWindow; global.Bell = Bell; global.HiddenSymbol = HiddenSymbol; global.CourtyardFountain = CourtyardFountain; global.ListeningWall = ListeningWall; global.GameState = GameState; global.Camera = Camera; global.Renderer = Renderer; global.Worm = Worm; global.Input = Input; global.Resonance = Resonance; global.WaterChannel = WaterChannel; global.PassageGlyphs = PassageGlyphs; global.Sparks = Sparks; global.World = World; global.onWormPulse = onWormPulse; global.onResonanceEvent = onResonanceEvent;'
+    'boot();\n  global.CONFIG = CONFIG; global.Engine = Engine; global.createRNG = createRNG; global.DiscoveryManager = DiscoveryManager; global.EndingManager = EndingManager; global.NightArtwork = NightArtwork; global.SaveManager = SaveManager; global.NewNightManager = NewNightManager; global.ShareManager = ShareManager; global.Moths = Moths; global.NightBlooms = NightBlooms; global.WallPlants = WallPlants; global.MetalCan = MetalCan; global.InteractiveWindow = InteractiveWindow; global.Bell = Bell; global.HiddenSymbol = HiddenSymbol; global.CourtyardFountain = CourtyardFountain; global.ListeningWall = ListeningWall; global.GameState = GameState; global.Camera = Camera; global.Renderer = Renderer; global.Worm = Worm; global.Input = Input; global.Resonance = Resonance; global.WaterChannel = WaterChannel; global.PassageGlyphs = PassageGlyphs; global.Sparks = Sparks; global.World = World; global.onWormPulse = onWormPulse; global.onResonanceEvent = onResonanceEvent; global.triggerHaptic = triggerHaptic; global.Audio = Audio; global.MetaProgress = MetaProgress; global.Objects = Objects; global.BalconyLanterns = BalconyLanterns; global.WallMurals = WallMurals; global.DustMotes = DustMotes; global.gameCanvas = document.getElementById(\'game\');'
   );
 
   eval(scriptBody);
