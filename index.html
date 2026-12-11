@@ -1505,6 +1505,23 @@
         ctx.fill();
       }
     },
+    renderCelestialTwinkles: function(ctx) {
+      var t = Engine.time || 0;
+      var starRng = createRNG(0x57A9501);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (var i = 0; i < 18; i++) {
+        var sx = (starRng() * 997) % this.width;
+        var sy = (starRng() * 431) % (this.height * 0.22);
+        var twinkle = 0.5 + 0.5 * Math.sin(t * (1.5 + (i % 5) * 0.6) + i * 2.1);
+        var alpha = 0.08 + twinkle * 0.28;
+        ctx.fillStyle = 'rgba(255, 238, 195, ' + alpha.toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.arc(sx, sy, 0.8 + twinkle * 0.8, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    },
     render: function(dt, gameState) {
       var ctx = this.ctx;
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -1512,6 +1529,7 @@
       ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, this.width, this.height);
       ctx.drawImage(this.bgCanvas, 0, 0, this.width, this.height);
+      this.renderCelestialTwinkles(ctx);
       if (gameState.phase !== 'SUMMARY') {
         this.renderWorld(ctx, gameState);
         this.renderLighting(ctx, gameState);
@@ -1532,17 +1550,17 @@
     renderOnboardingCue: function(ctx, gameState) {
       if (gameState.phase !== 'PLAYING' || (Input && Input.hasInteracted)) return;
       var age = Engine.time || 0;
-      if (age > 9) return;
-      var fade = age > 6.5 ? Math.max(0, (9 - age) / 2.5) : 1;
+      if (age > 16) return;
+      var fade = age > 13.5 ? Math.max(0, (16 - age) / 2.5) : 1;
       if (fade <= 0.02) return;
       ctx.save();
-      ctx.globalAlpha = fade * 0.78;
-      ctx.font = '13px sans-serif';
+      ctx.globalAlpha = fade * 0.90;
+      ctx.font = '14px Georgia, serif';
       ctx.fillStyle = '#fff3d6';
       ctx.textAlign = 'center';
-      ctx.shadowColor = 'rgba(3, 5, 14, 0.9)';
-      ctx.shadowBlur = 4;
-      ctx.fillText('Drag to move the light  ·  Hold & release to pulse', this.width * 0.5, this.height * 0.88);
+      ctx.shadowColor = 'rgba(3, 5, 14, 0.95)';
+      ctx.shadowBlur = 6;
+      ctx.fillText('✨ Drag to guide the luminous light  ·  Hold & release to pulse and awaken the city ✨', this.width * 0.5, this.height * 0.88);
       ctx.restore();
     },
     renderWorld: function(ctx, gameState) {
@@ -9843,7 +9861,7 @@
       this.seed = Date.now() + CONFIG.NEW_NIGHT_SEED_OFFSET;
       var nights = (typeof SaveManager !== 'undefined' && SaveManager.nightCount) ? SaveManager.nightCount : 0;
       this.nightMood = CONFIG.NIGHT_MOODS[nights % CONFIG.NIGHT_MOODS.length];
-      this.moodBannerTimer = 4.5;
+      this.moodBannerTimer = 8.0;
       console.log('[NewNightManager] Initialized with seed:', this.seed, 'mood:', this.nightMood);
     },
 
@@ -9857,7 +9875,7 @@
       // Generate new seed based on night count
       this.seed = (SaveManager.nightCount + 1) * CONFIG.NEW_NIGHT_SEED_OFFSET + Date.now();
       this.nightMood = CONFIG.NIGHT_MOODS[SaveManager.nightCount % CONFIG.NIGHT_MOODS.length];
-      this.moodBannerTimer = 4.5;
+      this.moodBannerTimer = 8.0;
 
       // Reset all temporary state
       DiscoveryManager.resetForNewNight();
